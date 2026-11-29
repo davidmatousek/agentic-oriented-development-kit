@@ -201,7 +201,6 @@ All debugging sessions must:
 | Skill | When to Use |
 |-------|-------------|
 | root-cause-analyzer | Issues >30 min, unclear root cause |
-| code-execution-helper | Multi-file security scan, pattern detection |
 
 ### Integration Points
 

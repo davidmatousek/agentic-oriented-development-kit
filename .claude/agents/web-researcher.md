@@ -208,13 +208,6 @@ This agent defers to:
 - **WebSearch**: Search web for documentation and articles
 - **WebFetch**: Retrieve specific pages and documentation
 - **Read/Grep/Glob**: Analyze local documentation
-- **execute_code**: Batch documentation fetching
-
-### Skills to Invoke
-
-| Skill | When to Use |
-|-------|-------------|
-| code-execution-helper | Parallel documentation fetching (>3 pages) |
 
 ### Research Specializations
 

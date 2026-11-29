@@ -249,19 +249,9 @@ This agent defers to:
 - **Glob/Grep**: Configuration validation
 - **TodoWrite**: Task tracking
 
-### Skills to Invoke
-
-| Skill | When to Use |
-|-------|-------------|
-| code-execution-helper | Aggregating 3+ health endpoints, batch config validation |
-
 ### References
 
 Docker: project Dockerfiles | {{CLOUD_PROVIDER}}: provider docs | {{CI_PLATFORM}}: .github/workflows/ | Runbooks: docs/devops/
-
-### Code Execution
-
-Use for: 3+ health endpoints, 5+ config files. Fallback: Sequential checks.
 
 ---
 

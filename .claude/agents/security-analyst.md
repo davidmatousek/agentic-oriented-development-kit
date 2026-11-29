@@ -216,14 +216,12 @@ This agent defers to:
 - **Read/Grep/Glob**: Code analysis and pattern detection
 - **Bash**: Dependency scanning, CVE lookups
 - **WebSearch**: Security advisory research
-- **execute_code**: Batch vulnerability scanning
 
 ### Skills to Invoke
 
 | Skill | When to Use |
 |-------|-------------|
 | root-cause-analyzer | Complex security issues (>30min investigation) |
-| code-execution-helper | Parallel scanning of multiple files |
 
 ### Security Domains
 

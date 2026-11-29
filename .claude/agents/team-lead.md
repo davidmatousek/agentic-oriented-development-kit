@@ -151,7 +151,7 @@ This agent defers to:
 
 ### Available Tools
 
-- **Task**: Invoke orchestrator and specialized agents
+- **Agent**: Invoke orchestrator and specialized agents
 - **Read**: Parse specs, PRDs, and architect baselines
 - **TodoWrite**: Track governance decisions and progress
 
@@ -182,7 +182,7 @@ ITEMS: [N findings/concerns]
 DETAILS: .aod/results/team-lead.md
 ```
 
-Maximum return: 10 lines. Do NOT include review rationale, specific concerns,
+Maximum return: 15 lines / ~200 tokens. Do NOT include review rationale, specific concerns,
 recommendations, code snippets, or file contents in the return.
 
 This restriction applies ONLY when invoked as a subagent. When invoked directly

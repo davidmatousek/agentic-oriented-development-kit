@@ -888,7 +888,7 @@ _prc_wait_checks() { # F pr sha
             0) cstate="pass" ;;
             8) cstate="pending" ;;
             *)
-                if printf '%s' "$out" | grep -qi "no required checks reported"; then
+                if printf '%s' "$out" | grep -qiE "no (required )?checks reported"; then
                     cstate="none"
                 else
                     _prc_halt "$f" checks_failed "$pr" "$sha" "gh pr checks rc=${rc}: $(_prc_failing_line "$out")"
@@ -1225,7 +1225,7 @@ _prc_merge_reassert() { # feature nnn default pr want
             return 10
             ;;
         *)
-            if printf '%s' "$out" | grep -qi "no required checks reported"; then
+            if printf '%s' "$out" | grep -qiE "no (required )?checks reported"; then
                 cstate="none"
             else
                 _prc_halt "$feature" checks_failed "$pr" "$want" "gh pr checks rc=${crc}: $(_prc_failing_line "$out")"

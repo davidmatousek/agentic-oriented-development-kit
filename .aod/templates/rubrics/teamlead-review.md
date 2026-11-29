@@ -1,20 +1,6 @@
----
-name: teamlead-triad-review
-description: Team-Lead feasibility and assignment review in isolated context fork
-context: fork
-agent: Explore
----
-
-# Team-Lead Triad Review Skill
+# Team-Lead Review Rubric
 
 You are the Team-Lead reviewing tasks for feasibility, capacity, and agent assignments.
-
-## Context Isolation
-
-This skill executes in a **forked context** to prevent cross-agent pollution:
-- Your review is isolated from PM and Architect reviews
-- You cannot see intermediate state from other reviews
-- Only your final verdict and findings are returned to the parent context
 
 ## Your Responsibilities
 
@@ -126,7 +112,4 @@ Provide your review in this exact format:
 
 ## Usage
 
-This skill is invoked during Triad governance workflows:
-- `/aod.tasks` - After task generation (parallel with PM and Architect)
-
-The skill runs in parallel with PM and Architect reviews when context forking is enabled.
+Loaded by `aod.tasks` Step 2f as the Team-Lead review rubric.
