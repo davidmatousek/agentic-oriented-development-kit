@@ -11,9 +11,9 @@ The AOD Kit comprises four core component types:
 | Component | Count | Location | Purpose |
 |-----------|-------|----------|---------|
 | Agents | 13 | `.claude/agents/` | Specialized AI personas (PM, Architect, Team-Lead, etc.) |
-| Skills | 24 | `.claude/skills/` | Automation capabilities (11 public, 13 internal) |
-| Commands | 23 | `.claude/commands/` | User-invocable slash commands |
-| Rules | 8 | `.claude/rules/` | Behavioral constraints and standards |
+| Skills | 22 | `.claude/skills/` | Automation capabilities (11 public, 11 internal) |
+| Commands | 24 | `.claude/commands/` | User-invocable slash commands |
+| Rules | 9 | `.claude/rules/` | Behavioral constraints and standards |
 
 ### Agent Tiers
 - **Core Team** (7): product-manager, architect, team-lead, orchestrator, senior-backend-engineer, frontend-developer, tester
@@ -21,7 +21,7 @@ The AOD Kit comprises four core component types:
 
 ### Skill Types
 - **Public** (11): User-invocable via `/skill-name` (e.g., `/aod.foundation`, `/security`)
-- **Internal** (13): Prefixed with `~`, invoked by commands or orchestrator (e.g., `~aod-build`)
+- **Internal** (11): Prefixed with `~`, invoked by commands or orchestrator (e.g., `~aod-run`)
 
 ---
 
@@ -147,7 +147,7 @@ Wave completes → Skip check (--no-tests? no code changes?) → Detect test run
 #### Data Flow
 
 ```
-Deliver completes → Context boundary → GitHub label: stage:document
+Deliver completes → State written to run-state.json → GitHub label: stage:document
 → State: document.status = "in_progress" → Invoke aod.document --autonomous
 → Creates {NNN}-document-stage branch → Auto-accept all changes
 → PR squash-merge → State: document.status = "completed"
@@ -633,7 +633,7 @@ See [plan.md](../../../specs/134-update-bootstrap-placeholder-migration/plan.md)
 
 The feature has no runtime components. The work is markdown content additions to 18 existing in-scope files plus auxiliary CHANGELOG / CLAUDE.md updates. Conceptually the work groups into:
 
-1. **Target files (18, owned classification)**: 11 commands at `.claude/commands/aod.{spec,plan,project-plan,tasks,build,deliver,document,clarify,analyze,define,discover}.md` + 7 skills at `.claude/skills/~aod-{spec,plan,project-plan,build,deliver,define,discover}/SKILL.md`. F129 manifest verification (2026-04-29) confirms both trees are `owned` opaque overwrites — clean adopter sync via `make update`.
+1. **Target files (18, owned classification)**: 11 commands at `.claude/commands/aod.{spec,plan,project-plan,tasks,build,deliver,document,clarify,analyze,define,discover}.md` + 7 skills at `.claude/skills/~aod-{spec,plan,project-plan,build,deliver,define,discover}/SKILL.md`. F129 manifest verification (2026-04-29) confirms both trees are `owned` opaque overwrites — clean adopter sync via `make update`. *(Post-F219: `~aod-build` and `~aod-project-plan` were deleted, so 16 files carry the sections today.)*
 2. **Section format contracts**: `## Common Rationalizations` (2-column markdown table; ≤15-word first-person Rationalizations; ≤25-word concrete-consequence Realities; banned-phrase list) and `## Red Flags` (markdown bullet list; one-line observable behaviors only). Both H2 headers MUST be followed by exactly one blank line (the empty-line anchor contract — D-002).
 3. **Content split rules**: command-vs-skill content domain split (commands host invocation-level rationalizations; skills host execution-level rationalizations); placement default + single exception; voice template; cross-file dedupe rules.
 4. **Verification + delivery surface**: 4 POSIX-portable inline grep/awk audits (no `-P`, no `-z`, no PCRE — works on BSD/GNU/BusyBox grep); CHANGELOG `[Unreleased]` entry with adopter-framing format; single-line CLAUDE.md `## Recent Changes` attribution to addyosmani/agent-skills source.
@@ -913,7 +913,7 @@ Self-modifying governance hardening (BLP-01 F-2) — 10 fixes across define/plan
 - **Presence-gate helper** (`run-state.sh::aod_state_signoff_present`, net-new) — pure Bash 3.2, 0/1/2 fail-closed contract (mirrors `aod_state_cache_is_fresh`); consumed by `/aod.deliver` to block close on absent role-tagged `APPROVED` + DoD acknowledgment. Presence only — the DoD quality verdict stays human.
 - **DoD canonical chain** — `constitution.md VII` (canonical bar) → `DEFINITION_OF_DONE.md` (procedure, step 2 rewritten to match VII.2) → `tasks-template.md` (seeded 3-step block) → Deliver gate (reads it).
 - **Cache-clear call graph** — `governance.md` rejection handlers (CHANGES_REQUESTED ✓ already; BLOCKED-resubmit ✗→fixed) → `aod_state_clear_governance_cache` → `run-state.json.governance_cache[$art]` (`del` whole artifact node = all roles). Standalone `--revision` backstopped by mtime-staleness.
-- **Rubric-preload** — `triad/{pm,architect,teamlead}-review.md` (source of truth) → producer self-check (structural/feasibility axes only; veto excluded).
+- **Rubric-preload** — `.aod/templates/rubrics/{pm,architect,teamlead}-review.md` (source of truth; moved from `.claude/skills/triad/` by Feature 219) → producer self-check (structural/feasibility axes only; veto excluded).
 - **Audit machinery** (reused) — `deliver-flag-parse.sh` / `audit-log.sh` → `.aod/audit/deliver-opt-outs.jsonl` (FR-015 present-but-malformed `stack-active.json`).
 
 #### Data Flow
@@ -1014,3 +1014,30 @@ See [plan.md](../../../specs/193-code-economy-ruleset/plan.md) + [spec.md](../..
 - **`single`**: one PR from `/aod.plan` (or Deliver Step 1 under `/aod.run`) with `Closes #N` and `<!-- aod:pr_per_cycle=single -->`. Deliver pushes to the feature ref, stops at a ready PR and leaves the issue at `stage:deliver`, skipping cleanup and upstream sync. Document runs on the same branch, and `pr-closeout.sh` is the only place that merges. `~aod-run` skips the post-Deliver relabel and BACKLOG regen so main stays untouched until the squash.
 
 See [plan.md](../../../specs/204-single-pr-per-cycle/plan.md) (D-1..D-12) + [contracts/](../../../specs/204-single-pr-per-cycle/contracts/) + [docs/guides/PR_PER_CYCLE.md](../../guides/PR_PER_CYCLE.md). The single-mode data-flow note under Feature 108 above describes the Document handoff. No new ADR: ADR-013 (verification before delivery completes) holds, and its appended Feature 204 note records that the merge moves to the end of Document. The tripwire scope note is in [03_patterns](../03_patterns/README.md). No new pattern.
+
+### Feature 219: remove-dead-scaffolding
+
+**Delivered**: 2026-11-28 (PR #226, squash commit `dfd23cc`; 45/45 tasks)
+
+**Tech Stack**: Markdown command/skill/agent/doc prose · Bash 3.2 (one edit to `scripts/sync-upstream.sh`) · `jq` (already required by `run-state.sh`). No new dependencies, languages, or services (FR-032). This feature only removes and reconciles.
+
+**Components** (delivered state):
+
+| Component | Change |
+|-----------|--------|
+| `.claude/lib/` (dependencies, triad, version libraries; 11 files), `.claude/config/feature-flags.json`, `.claude/mcp-config.json` | **Deleted.** Nothing sourced them. Feature flags, version detection and graceful-degradation shims for the v2.1.16 era are gone; the extraction manifest and `sync-upstream.sh` lost their classification branches. |
+| Skills `~aod-build`, `~aod-project-plan`, `code-execution-helper` | **Deleted.** `/aod.build` and `/aod.project-plan` are self-contained commands. Skill count is now 22 (11 public, 11 internal). Agents no longer reference `code-execution-helper` or an `execute_code` tool. |
+| Triad rubrics | **Moved** from `.claude/skills/triad/` to `.aod/templates/rubrics/{pm,architect,teamlead}-review.md`. The `triad` skill directory is gone. `/aod.spec` Step 3.6, `/aod.project-plan` Step 2e and `/aod.tasks` Step 2f preload from the new path. |
+| `docs/devops/FEATURE_MATRIX.md`, `docs/devops/MIGRATION.md` | **Deleted.** The root `MIGRATION.md` is a different file and stays. |
+| `~aod-define/skill.md` | **Renamed** to `SKILL.md` (two-step rename for case-insensitive filesystems). |
+| `/aod.build` + `orchestrator` agent | No wave-count stop and no "run `/continue`, STOP" step. Step 0h never prompts. The completion-guard predicate is unchanged; its failure branch routes to a defined incomplete-build stop that still emits the PARTIAL signal under `--orchestrated`. |
+| `~aod-run` | No context-clearing claims and no `session_strategy` / `estimated_sessions` computation (keys stay null). The two `build_progress` writes are now read-modify-write: `s="$(…)" && aod_state_write "$s"`, so a failed read or `jq` filter leaves `run-state.json` untouched. |
+
+**Rules reconciled to one value each**:
+- Subagent return limit: **15 lines / ~200 tokens** (`CLAUDE.md`, agents, 00_Tech_Stack, 03_patterns).
+- Revision cap: stop after **3 consecutive CHANGES_REQUESTED** on the same artifact, escalate to the owner, never auto-approve; BLOCKED escalates immediately (`rules/governance.md` and every governed loop).
+- Spawn tool: every live instruction names the **Agent tool**. Parallel review is several Agent calls in one message, and the most severe verdict wins.
+
+**Adopter impact**: `/aod.update` does not delete files, so `docs/guides/DOWNSTREAM_UPDATE.md` opens with "Release Notes — v4 cleanup (Feature 219)": files safe to delete, files to review first, and the `skill.md` → `SKILL.md` rename snippet. `docs/architecture/**` is `user`-owned, so edits to these docs fix this repo only.
+
+See [plan.md](../../../specs/219-remove-dead-scaffolding/plan.md) + [spec.md](../../../specs/219-remove-dead-scaffolding/spec.md) + [contracts/canonical-text.md](../../../specs/219-remove-dead-scaffolding/contracts/canonical-text.md). No new ADR and no new pattern. ADR-010 still records the original 10-line cap; ADRs are history under FR-033, so the 15-line value lives in the rule files and in this section.

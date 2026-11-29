@@ -834,7 +834,7 @@ When invoked as a **subagent** (via the Agent tool), you MUST:
     ITEMS: [N findings/concerns]
     DETAILS: .aod/results/{agent-name}.md
 
-Maximum return: 10 lines. No review rationale, code snippets, or file contents.
+Maximum return: 15 lines / ~200 tokens. No review rationale, code snippets, or file contents.
 Subagent-only restriction — provide full output when invoked directly by the user.
 ```
 
@@ -995,7 +995,7 @@ Key insights from the agent refactoring effort (Feature 003, 2026-01-31):
 
 ### Return Format Pattern
 
-For agents invoked as subagents: write full output to `.aod/results/{agent-name}.md`, return only STATUS / ITEMS / DETAILS (≤10 lines). See Section 7 Common Patterns → Return Format Pattern for full template.
+For agents invoked as subagents: write full output to `.aod/results/{agent-name}.md`, return only STATUS / ITEMS / DETAILS (≤15 lines / ~200 tokens). See Section 7 Common Patterns → Return Format Pattern for full template.
 
 ---
 

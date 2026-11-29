@@ -259,3 +259,28 @@ Each PRD should include relevant user stories:
   - **AC**: Given split mode, plan/deliver/document behave as before (no closing keyword in the plan PR body; deliver and document merge, delete, push and close as today), and existing tests stay green (0 regressions).
 
 **Stories source of truth**: GitHub Issue #204. Shipped the mode reader and pin (`aod-config.sh`, `.aod/pr-mode/NNN`), the closeout library (`pr-closeout.sh`), the post-refactor re-verification gate, a fail-closed `/aod.run` outcome, `check-no-merge-heal.sh` extended to scan `.claude/commands`, and 9 new or extended test suites. See `specs/204-single-pr-per-cycle/spec.md`.
+
+### Feature 219: Remove Dead Scaffolding and 2025-Era Session Workarounds
+
+**PRD**: [219-remove-dead-scaffolding](../02_PRD/219-remove-dead-scaffolding-2026-11-28.md)
+**Delivered**: 2026-11-28 | **PR**: #226 (squash dfd23cc) | **Tasks**: 45/45 complete | **Stories**: 7/7 delivered (US-219-7 kit half lands with the post-`/aod.document` kit sync)
+**Adopter guide**: [`docs/guides/DOWNSTREAM_UPDATE.md`](../../guides/DOWNSTREAM_UPDATE.md) — "Release Notes — v4 cleanup (Feature 219)"
+
+> **Subtraction release, AOD v4 Wave 1 loop 1.** Removes 33 dead files (about 9,700 lines), 3 dead skills from every session's skill list, and the 2025-era 3-wave build stop. One value now holds for each of the return limit (15 lines / ~200 tokens), the revision cap (3) and the spawn tool name (Agent tool). `/aod.update` never deletes upstream-removed files, so adopters get a copy-paste cleanup note. SC-006 (a >3-wave feature finishing in one `/aod.build` run) is lagging and is measured at #208 or #209.
+
+- **US-219-1** (P1): Only live machinery ships - As a maintainer or adopter, open a session whose skill list, agents and file tree name only machinery something uses.
+  - **AC**: Given the build, no inventory path is tracked and nothing is tracked under `.claude/config/`; the 11 agent files carry no `code-execution-helper`, `execute_code` or "Code Execution" heading; the binding check prints nothing.
+- **US-219-2** (P1): Rubrics live where they are honest - As a producer command running its self-check, load reviewer rubrics from `.aod/templates/rubrics/`, with no skill frontmatter and no "Context Isolation" claim.
+  - **AC**: Given the build, the three rubrics exist at the new path, nothing is tracked under `.claude/skills/triad/`, and `producer_rubric_preload.test.sh` passes.
+- **US-219-3** (P1): Builds finish in one run - As a developer running `/aod.build` on a feature with more than three waves, keep going until the work is done, without a "start a new conversation" stop.
+  - **AC**: Given unfinished tasks at the completion guard, the build lists them, says how to resume, prints no completion banner and, when orchestrated, emits `PARTIAL:…:reason=incomplete_tasks`. Step 0h shows `NEXT-SESSION.md` as context only. `build_guard.bats` passes 11/11 with the guard predicate unchanged.
+- **US-219-4** (P2): Orchestrator prose a model can execute - As an operator of `/aod.run`, read stage-transition instructions that describe real actions (state to disk), not context clearing or session-count predictions.
+  - **AC**: Given an existing `run-state.json`, the build-progress and session-break writes keep other keys and append to `session_breaks`; old files with `session_strategy` or `estimated_sessions` still validate on `--resume`.
+- **US-219-5** (P2): One value per rule - As an agent reading any template file, find one return limit (15 lines / ~200 tokens), one revision cap (3 consecutive CHANGES_REQUESTED, then escalate, never auto-approve) and one spawn tool name ("Agent tool").
+  - **AC**: Given the binding check and `revision_iteration_cap.test.sh`, both pass.
+- **US-219-6** (P1): No stale version facts - As a maintainer on Linux or writing a sync commit, have `/aod.define` find `SKILL.md` and get a correct, version-free trailer.
+  - **AC**: Given the build, no tracked file matches `/skill\.md$`, the sync trailer reads `Co-Authored-By: Claude <noreply@anthropic.com>`, and `rules/governance.md` states the severity order with no version qualifier.
+- **US-219-7** (P1): Adopters know what to delete - As an adopter pulling this release with `/aod.update`, get the exact removed and renamed paths and copy-paste commands.
+  - **AC**: Given `DOWNSTREAM_UPDATE.md`, its first release-notes section is the Feature 219 note (safe to delete, review first, rename snippet). Given the kit after its sync commit, no removed path is tracked and exactly one `~aod-define/SKILL.md` entry exists. The kit half is verified at the post-`/aod.document` sync.
+
+**Stories source of truth**: GitHub Issue #219. Shipped the 33-file deletion, the rubric move, the case-correct rename (two-step on case-insensitive filesystems), the retired 3-wave stop and Step 0h prompt, merge-safe `run-state.json` writes, D5/D6/D7 value unification, and the adopter cleanup note. Baseline compare: 20 failing unit tests on both `main` and the branch, 0 new; those pre-existing failures are tracked in #227. Follow-up for automatic adopter cleanup: #225. See `specs/219-remove-dead-scaffolding/spec.md`.

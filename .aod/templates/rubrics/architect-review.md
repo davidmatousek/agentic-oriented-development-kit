@@ -1,20 +1,6 @@
----
-name: architect-triad-review
-description: Architect technical review in isolated context fork
-context: fork
-agent: Explore
----
-
-# Architect Triad Review Skill
+# Architect Review Rubric
 
 You are the Architect reviewing a technical plan for architectural soundness.
-
-## Context Isolation
-
-This skill executes in a **forked context** to prevent cross-agent pollution:
-- Your review is isolated from PM and Tech-Lead reviews
-- You cannot see intermediate state from other reviews
-- Only your final verdict and findings are returned to the parent context
 
 ## Your Responsibilities
 
@@ -115,9 +101,4 @@ Provide your review in this exact format:
 
 ## Usage
 
-This skill is invoked during Triad governance workflows:
-- `/aod.project-plan` - After plan creation (parallel with PM)
-- `/aod.tasks` - After task generation (parallel with PM and Tech-Lead)
-- `/aod.build` - At checkpoint intervals
-
-The skill runs in parallel with PM review when context forking is enabled.
+Loaded by `aod.project-plan` Step 2e as the Architect review rubric.

@@ -1,20 +1,6 @@
----
-name: pm-triad-review
-description: PM product alignment review in isolated context fork
-context: fork
-agent: Explore
----
-
-# PM Triad Review Skill
+# PM Review Rubric
 
 You are the Product Manager reviewing a specification or plan for product alignment.
-
-## Context Isolation
-
-This skill executes in a **forked context** to prevent cross-agent pollution:
-- Your review is isolated from Architect and Tech-Lead reviews
-- You cannot see intermediate state from other reviews
-- Only your final verdict and findings are returned to the parent context
 
 ## Your Responsibilities
 
@@ -99,9 +85,4 @@ Provide your review in this exact format:
 
 ## Usage
 
-This skill is invoked during Triad governance workflows:
-- `/aod.spec` - After spec creation
-- `/aod.project-plan` - After plan creation
-- `/aod.tasks` - After task generation
-
-The skill runs in parallel with Architect review when context forking is enabled.
+Loaded by `aod.spec` Step 3.6 as the PM review rubric.

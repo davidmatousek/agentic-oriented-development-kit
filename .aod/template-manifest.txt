@@ -73,25 +73,15 @@
 # -----------------------------------------------------------------------------
 # Order: glob patterns first (broad coverage), then specific file overrides.
 
-# .claude/ — agents, commands, skills, design archetypes, hooks, libraries
+# .claude/ — agents, commands, skills, design archetypes, hooks
 owned|.claude/INFRASTRUCTURE_SETUP_SUMMARY.md
 owned|.claude/README.md
 owned|.claude/agents/**
 owned|.claude/commands/**
 owned|.claude/design/**
 owned|.claude/hooks/**
-owned|.claude/lib/**
 owned|.claude/skills/**
 
-# feature-flags.json is template-owned: it declares Claude Code capability flags
-# (version gates + flag_key env vars), not adopter state — adopters toggle via the
-# AOD_* env vars, not by editing this JSON.
-owned|.claude/config/feature-flags.json
-# mcp-config.json is a {{PLACEHOLDER}} starter; which MCP servers to wire is an
-# adopter choice. `scaffold` (copy-if-missing) seeds new projects without
-# overwriting an adopter's real config — and stops /aod.update from re-shipping
-# raw placeholders (owned files are never re-substituted post-init). See #187.
-scaffold|.claude/mcp-config.json
 # settings.json ships a permissions + hooks baseline that adopters extend with
 # project-specific entries (tachi: ~90 perms vs the template's ~25). It carries
 # no {{PLACEHOLDER}} tokens and always diverges from upstream, so `merge` would

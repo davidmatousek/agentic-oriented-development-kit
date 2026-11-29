@@ -1,6 +1,6 @@
 # CLAUDE.md - {{PROJECT_NAME}}
 
-<!-- Context Budget: Target <100 lines (justified: 10-line return policy saves 9K-36K tokens/session) -->
+<!-- Context Budget: Target <100 lines (justified: return policy of 15 lines / ~200 tokens saves 9K-36K tokens/session) -->
 
 ## Core Constraints
 - **Product-Led**: Start with product vision, PRDs, and user stories

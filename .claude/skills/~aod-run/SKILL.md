@@ -90,7 +90,7 @@ Autonomous mode will:
   - Auto-select defaults for all interactive prompts
   - Auto-retry governance rejections (up to 3 attempts)
   - Halt on circuit breaker or BLOCKED (requires manual fix + resume)
-  - Split across sessions if the feature is too large
+  - Resume with `/aod.run --resume` if a run is interrupted
 
 All decisions are logged to run-state.json for post-run review.
 
@@ -125,21 +125,11 @@ This is the central orchestration logic. It runs after any entry handler has est
 1. **Read loop context**: Use Bash to read loop context via `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_get_loop_context'` — returns `{stage}|{substage}|{stage_status}` (e.g., `plan|spec|in_progress`). Parse the pipe-delimited result. **Do NOT use `aod_state_read` here** — the compound helper extracts only the 3 fields needed for routing.
 2. **Check completion**: If stage_status from step 1 indicates all stages may be complete, verify by checking all 6 stage statuses via `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_get_multi ".stages.discover.status" ".stages.define.status" ".stages.plan.status" ".stages.build.status" ".stages.deliver.status" ".stages.document.status"'`. If all show `completed`, **MANDATORY**: You MUST use the Read tool to load `references/error-recovery.md`, then follow the Lifecycle Complete instructions. Do NOT rely on memory of prior error-recovery content. If the file cannot be read, display an error and STOP. **Note**: If `.stages.document.status` returns null (legacy 5-stage state file), treat as `pending`.
 3. **Determine next stage**: Use the `current_stage` and `stage_status` from step 1. If status is `"completed"`, advance to the next stage in sequence: `discover` → `define` → `plan` → `build` → `deliver` → `document`
-4. **Handle Plan substages**: If `current_stage` is `plan`, use the `substage` from step 1 and cycle through `spec` → `project_plan` → `tasks`. Only advance past Plan when all 3 substages complete. **When advancing between substages, apply context boundary** (see Plan Substage Tracking step 3a) to clear previous substage content and retain only approval metadata.
+4. **Handle Plan substages**: If `current_stage` is `plan`, use the `substage` from step 1 and cycle through `spec` → `project_plan` → `tasks`. Only advance past Plan when all 3 substages complete. When advancing between substages, follow the stage transition rule (step 11a); the next substage reads its artifacts from disk.
 5. **Write pre-stage checkpoint**: Update state with `current_stage` status = `"in_progress"` and current timestamp. Write atomically via `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_write '"'"'<json>'"'"''`.
 6. **Display stage map**: Show current progress (see [Stage Map Display](#stage-map-display))
 7. **Display transition message**: Show formatted header for the stage about to execute (see [Transition Messages](#transition-messages))
-7a. **Aggressive pre-Build boundary**: If the stage about to execute is `build`, apply an extra-aggressive context boundary before invocation:
-    1. Summarize all prior stages into a compact metadata block (~500 tokens max):
-       - Feature: `{feature_id}` - `{feature_name}`
-       - Branch: `{branch}`
-       - Spec: `{path}` (APPROVED by PM)
-       - Plan: `{path}` (APPROVED by PM + Architect)
-       - Tasks: `{path}` (APPROVED by PM + Architect + Team-Lead)
-       - Wave count: `{N}`
-    2. Clear ALL prior stage content from working context
-    3. Build skill reads its own context (tasks.md, plan.md, assignments) fresh
-    4. Display: `"[Pre-Build boundary] Prior stages summarized (~500 tokens). Build reads context fresh."`
+7a. **Pre-Build transition**: Follow step 11a. The Build skill reads tasks.md, plan.md and agent-assignments.md from disk.
 8. **Invoke stage skill**: Use the Skill tool to invoke the appropriate stage skill (see [Stage Skill Mapping](#stage-skill-mapping)). Pass required context (idea text, issue number, artifact paths from prior stages).
 9. **Detect governance result**: After the skill returns, first check the governance cache via `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_get_governance_cache "{artifact}" "{reviewer}"'`. If the cache returns a verdict (not `"null"`), use the cached result. If the cache returns `"null"`, **MANDATORY**: You MUST use the Read tool to load `references/governance.md` before proceeding with governance gate detection. Do NOT rely on memory of prior governance content. If the file cannot be read, display an error and STOP. Follow the Governance Gate Detection and Governance Tier instructions from that file. Apply tier-specific rules.
 
@@ -157,15 +147,7 @@ This is the central orchestration logic. It runs after any entry handler has est
     - **BLOCKED**: Follow the Blocked Handling instructions in `references/governance.md` (re-read if not already loaded).
     - **No governance gate for this stage/tier**: Mark completed, continue
 11. **Write post-stage checkpoint**: Update state with completion status, artifacts, governance results, timestamp. Write atomically via `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_write '"'"'<json>'"'"''`.
-11a. **Apply context boundary** (all stage transitions): When advancing from one stage to the next:
-    1. Display: `"[Context boundary] Clearing {completed_stage} context"`
-    2. Retain ONLY from the completed stage:
-       - `status` (APPROVED / completed)
-       - `artifact_paths` (list of file paths)
-       - `feature_id`, `github_issue`, `branch`
-       - governance verdict summary (one line per reviewer)
-    3. The next stage skill will re-read any artifacts it needs via Read tool
-    4. Skill file content from the completed stage is NOT carried forward
+11a. **Stage transition** (all stage transitions): The completed stage's results are already in `run-state.json` (status, artifact paths, governance verdicts; step 11). The next stage reads its inputs from disk: artifacts via the Read tool, state via `aod_state_get` / `aod_state_get_multi`. Do not rely on earlier conversation content for artifact text; re-read the file.
 12. **Update GitHub Issue label**: If `gh` available, update stage label (see [GitHub Integration](#github-integration))
 13. **Loop**: Return to step 1
 
@@ -199,39 +181,11 @@ The Plan stage contains 3 substages executed in strict sequence. The orchestrato
    - If `"pending"` or `"in_progress"`: This is the active substage to execute
 
 3. **Substage advancement logic**:
-   - `spec` completed → set `current_substage = "project_plan"`, set `stages.plan.substages.project_plan.status = "in_progress"`. **Apply context boundary** (see step 3a).
-   - `project_plan` completed → set `current_substage = "tasks"`, set `stages.plan.substages.tasks.status = "in_progress"`. **Apply context boundary** (see step 3a).
+   - `spec` completed → set `current_substage = "project_plan"`, set `stages.plan.substages.project_plan.status = "in_progress"`. Follow the stage transition rule (step 11a).
+   - `project_plan` completed → set `current_substage = "tasks"`, set `stages.plan.substages.tasks.status = "in_progress"`. Follow the stage transition rule (step 11a).
    - `tasks` completed → set `current_substage = null`, mark overall Plan stage as `"completed"`, set `stages.plan.completed_at = {now}`
 
-3a. **Context boundary at substage transitions** (FR-013, FR-014, FR-015, FR-016) — *retained for context thrift; prevents accumulation even with 1M window*:
-
-   When advancing from one substage to the next (spec → project_plan, or project_plan → tasks), apply a context boundary to prevent context accumulation:
-
-   **Step 1 - Display boundary message**:
-   ```
-   [Context boundary] Clearing {previous_substage} context
-   ```
-   Where `{previous_substage}` is `spec` or `project_plan`.
-
-   **Step 2 - Extract and retain only approval metadata**:
-   From the completed substage, retain only:
-   - `status`: The approval status (e.g., "APPROVED")
-   - `artifact_path`: Path to the artifact (e.g., `specs/{NNN}-*/spec.md`)
-   - `feature_id`: The 3-digit feature ID (e.g., "047")
-
-   These values are already persisted in `run-state.json` under `stages.plan.substages.{substage}` and do not require re-extraction.
-
-   **Step 3 - Clear previous substage full content**:
-   The previous substage's artifact content (spec.md or plan.md full text) is NOT carried forward. The next substage skill will read its own required context fresh.
-
-   **Step 4 - On-demand re-read available**:
-   If the next substage explicitly needs details from a prior artifact, it can re-read the artifact using the path stored in metadata. This is NOT automatic — the substage skill must explicitly invoke the Read tool with the artifact path from `stages.plan.substages.{prior_substage}.artifacts`.
-
-   **Example boundary output**:
-   ```
-   [Context boundary] Clearing spec context
-   Retained metadata: {status: "APPROVED", artifact_path: "specs/047-*/spec.md", feature_id: "047"}
-   ```
+3a. **Substage transition**: Follow the stage transition rule (step 11a). The substage state (`current_substage` and its status in `stages.plan.substages`) is written by the checkpoint in step 4. The next substage reads its artifacts from disk, using the paths in `stages.plan.substages.{prior_substage}.artifacts`.
 
 4. **Write substage checkpoint**: After each substage transition, write state atomically. This ensures that if the session dies between substages, the orchestrator can resume at the correct substage.
 
@@ -349,29 +303,20 @@ Right after step 4 (`git checkout -b {branch}`), run `source .aod/scripts/bash/a
 3. Mark overall Plan stage as completed
 4. Write updated state atomically
 
-**After Plan:tasks completes (continued) — Size Estimation Display**:
+**After Plan:tasks completes (continued) — Build Display**:
 
-After recording Plan:tasks artifacts and before the Core Loop advances to Build, perform a size estimation:
+After recording Plan:tasks artifacts and before the Core Loop advances to Build:
 
 1. Read `agent-assignments.md` from `specs/{NNN}-*/agent-assignments.md`
 2. Count the number of waves (sections labeled "Wave 1", "Wave 2", etc.)
-3. Apply the heuristic:
-   - `wave_count <= 3` → `session_strategy = "one-shot"`, `estimated_sessions = 1`
-   - `wave_count <= 6` → `session_strategy = "cautious"`, `estimated_sessions = 2`
-   - `wave_count > 6` → `session_strategy = "multi-session"`, `estimated_sessions = ceil(wave_count / 3)`
-4. Update state with the estimation:
+3. Initialize build progress in state (read-modify-write; other keys are kept):
    ```
-   bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_write '"'"'{"session_strategy":"{strategy}","estimated_sessions":{N},"build_progress":{"total_waves":{wave_count},"completed_waves":0,"session_breaks":[]}}'"'"''
+   bash -c 'source .aod/scripts/bash/run-state.sh && s="$(aod_state_read | jq ".build_progress = {total_waves: {wave_count}, completed_waves: 0, session_breaks: []}")" && aod_state_write "$s"'
    ```
-5. Display the build estimate:
-
+4. Display:
    ```
-   --- BUILD ESTIMATE ---
+   --- BUILD ---
    Waves: {wave_count}
-   Estimated sessions: {estimated_sessions}
-
-   {If wave_count <= 3: "Expected to complete in this session."}
-   {If wave_count > 3: "May require ~{estimated_sessions} sessions. The orchestrator will auto-break and resume if needed."}
    ```
 
 **After Build completes**:
@@ -385,7 +330,7 @@ After recording Plan:tasks artifacts and before the Core Loop advances to Build,
    - Log in error_log with type `"build_incomplete"` and message including wave progress
    - Update `build_progress` in state:
      ```
-     bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_write '"'"'{"build_progress":{"total_waves":{total},"completed_waves":{N},"session_breaks":[{"session":{session_count},"waves_completed":"{range}","timestamp":"{now}"}]}}'"'"''
+     bash -c 'source .aod/scripts/bash/run-state.sh && s="$(aod_state_read | jq ".build_progress.total_waves = {total} | .build_progress.completed_waves = {N}")" && aod_state_write "$s" && aod_state_append ".build_progress.session_breaks" '"'"'{"session":{session_count},"waves_completed":"{range}","timestamp":"{now}"}'"'"''
      ```
    - Log the session break decision to `autonomous_decisions`:
      ```
@@ -398,15 +343,8 @@ After recording Plan:tasks artifacts and before the Core Loop advances to Build,
      Feature: {feature_name} (#{github_issue})
      Build: Wave {N}/{total_waves} complete ({completed_tasks}/{total_tasks} tasks)
 
-     The remaining waves require a new conversation.
-
-     To continue:
-       /aod.run --resume
-
-     The orchestrator will pick up from Wave {N+1} automatically.
-
-     Resume prompt (copy-paste):
-       claude "Resume aod.run for #{github_issue} — {feature_name}. Run /aod.run --resume"
+     Build stopped before all tasks completed: {cause from the AOD_BUILD_RESULT reason, or "unknown"}.
+     Resolve the cause shown above, then run `/aod.run --resume`.
      ```
    - **STOP** — Do NOT continue to Deliver. Exit the Core Loop.
 6. **If completed == total**: Mark Build as completed, continue to Deliver
@@ -705,32 +643,16 @@ Capture stage errors and significant events in the state file's `error_log` arra
 
 ### Adaptive Session Management
 
-The orchestrator adapts its session strategy based on feature size. Small features complete in one session; large features automatically split across sessions when context runs out.
+Builds run every wave in one invocation. If a build stops before all tasks complete, the orchestrator records a session break and the user resumes with `/aod.run --resume`.
 
-**Size Estimation Heuristic** (executed after Plan:tasks completes, before Build):
-
-```
-wave_count = count of waves in agent-assignments.md
-
-if wave_count <= 3:
-  session_strategy = "one-shot"
-  estimated_sessions = 1
-elif wave_count <= 6:
-  session_strategy = "cautious"
-  estimated_sessions = 2
-else:
-  session_strategy = "multi-session"
-  estimated_sessions = ceil(wave_count / 3)
-```
-
-**Session breaks are reactive, not predictive**: Token heuristics don't work — Claude Code doesn't expose token usage to skills. Instead, `aod.build` runs waves until either all complete (`AOD_BUILD_RESULT:COMPLETE`) or context degrades (`AOD_BUILD_RESULT:PARTIAL`). Post-build verification in the orchestrator then triggers a session break if tasks remain incomplete.
+**Session breaks are reactive, not predictive**: Token heuristics don't work — Claude Code doesn't expose token usage to skills. Instead, `aod.build` runs waves until either all complete (`AOD_BUILD_RESULT:COMPLETE`) or stops early (`AOD_BUILD_RESULT:PARTIAL`). Post-build verification in the orchestrator then triggers a session break if tasks remain incomplete.
 
 **State fields for session management**:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `session_strategy` | string | `"one-shot"`, `"cautious"`, or `"multi-session"` — set after Plan:tasks |
-| `estimated_sessions` | number | Estimated session count from heuristic |
+| `session_strategy` | string or null | Legacy; no longer written. Kept null for compatibility |
+| `estimated_sessions` | number or null | Legacy; no longer written. Kept null for compatibility |
 | `build_progress` | object | `{total_waves, completed_waves, session_breaks[]}` — updated after each build run |
 | `autonomous_decisions` | array | Log of automated decisions (session breaks, auto-retries) for post-run review |
 

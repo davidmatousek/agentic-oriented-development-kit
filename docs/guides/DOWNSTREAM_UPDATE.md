@@ -10,6 +10,49 @@
 
 ---
 
+## Release Notes — v4 cleanup (Feature 219)
+
+This release removes dead scaffolding and renames one skill file. `/aod.update` does not delete files that upstream removed, so clean up your project with the steps below.
+
+### Safe to delete
+
+Upstream removed these paths and nothing reads them. Run from your repo root:
+
+```bash
+git rm -r --ignore-unmatch .claude/lib/
+git rm -r --ignore-unmatch .claude/config/feature-flags.json
+git rm -r --ignore-unmatch .claude/skills/~aod-build/
+git rm -r --ignore-unmatch .claude/skills/~aod-project-plan/
+git rm -r --ignore-unmatch .claude/skills/code-execution-helper/
+git rm -r --ignore-unmatch .claude/skills/triad/
+```
+
+### Review first
+
+You own these files, so `/aod.update` leaves them alone. Check them before you delete anything:
+
+- `docs/devops/FEATURE_MATRIX.md` and `docs/devops/MIGRATION.md`: upstream removed both. Delete them if you have not customized them.
+- `.claude/mcp-config.json`: Claude Code does not read this file. If it holds real servers, move them to `.mcp.json`, the file Claude Code reads, then delete it.
+- The `AOD_*` feature-flag environment variables are now no-ops. You can unset them.
+
+### Rename skill.md to SKILL.md
+
+`.claude/skills/~aod-define/skill.md` is now `SKILL.md`. This snippet leaves only `SKILL.md` tracked on case-sensitive and case-insensitive checkouts, before or after `/aod.update`:
+
+```bash
+d='.claude/skills/~aod-define'; names="$(command ls "$d")"
+if printf '%s\n' "$names" | grep -qx 'skill.md' && printf '%s\n' "$names" | grep -qx 'SKILL.md'; then
+  git rm -q "$d/skill.md" && git add "$d/SKILL.md"   # case-sensitive FS, after /aod.update added SKILL.md
+elif git ls-files --error-unmatch "$d/skill.md" >/dev/null 2>&1; then
+  git mv "$d/skill.md" "$d/skill.md.tmp" && git mv "$d/skill.md.tmp" "$d/SKILL.md"
+fi
+git ls-files "$d"   # expect only .claude/skills/~aod-define/SKILL.md
+```
+
+Automated deletion propagation for `/aod.update` is tracked in [#225](https://github.com/davidmatousek/product-led-spec-kit/issues/225).
+
+---
+
 ## Release Notes — Stack Pack Test Contract
 
 This release introduces a **stack pack test contract requirement**: every app-stack pack's `STACK.md` must declare a machine-readable contract block under Section 7 (Testing Conventions) so `/aod.deliver` can validate E2E tests deterministically. See [`docs/stacks/TEST_COMMAND_CONTRACT.md`](../stacks/TEST_COMMAND_CONTRACT.md) for the canonical schema, examples, and lint exit codes.

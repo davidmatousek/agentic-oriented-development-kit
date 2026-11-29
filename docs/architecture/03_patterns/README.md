@@ -1122,7 +1122,7 @@ The core tension: governance reviews are valuable because they are thorough. Tru
 Decouple the subagent's work product from its return to the main context using **file-based offloading**:
 
 1. The subagent writes its complete findings to `.aod/results/{agent-name}.md` before returning
-2. The subagent returns only a brief status summary to the main context: STATUS + ITEMS count + DETAILS file path, capped at 10 lines
+2. The subagent returns only a brief status summary to the main context: STATUS + ITEMS count + DETAILS file path, capped at 15 lines / ~200 tokens
 3. The main agent reads the results file on-demand when it needs to act on specific findings (e.g., when CHANGES_REQUESTED)
 4. Results files use overwrite semantics -- each invocation replaces the prior file, keeping only the current review
 
@@ -1150,7 +1150,7 @@ ITEMS: [N findings/concerns]
 DETAILS: .aod/results/architect.md
 ```
 
-Maximum return: 10 lines. Do NOT include review rationale, specific concerns,
+Maximum return: 15 lines / ~200 tokens. Do NOT include review rationale, specific concerns,
 recommendations, code snippets, or file contents in the return.
 
 This restriction applies ONLY when invoked as a subagent. When invoked directly

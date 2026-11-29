@@ -197,7 +197,6 @@ This agent defers to:
 - **Read/Write**: Design documentation creation
 - **WebFetch**: Design pattern research
 - **TodoWrite**: Track design tasks
-- **execute_code**: Batch design validation
 
 ### Skills to Invoke
 

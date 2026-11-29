@@ -58,7 +58,7 @@ Production environment serves live users. All changes require careful validation
 
 ```bash
 # 1. Invoke devops agent (REQUIRED)
-# Use Task tool or agent command
+# Use Agent tool or agent command
 
 # 2. DevOps agent reads:
 #    - docs/architecture/04_deployment_environments/production.md
