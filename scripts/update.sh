@@ -267,6 +267,22 @@ UPDATE_MANIFEST_DRIFT=0
 # unambiguous under bash 3.2 `${var%%...}` / `${var#...}` parsing.
 UPDATE_OPERATIONS=()
 UPDATE_START_TS=""
+
+# Model settings state (feature 208, plan D-B). Filled by
+# aod_update_personalize_upstream; read by the preview and JSON renderers.
+# UPDATE_MODELS_EVENTS is newline-separated C3 machine lines
+# (`[models] <kind> <fields>`, plus the hook's own `[models] info <what>` lines),
+# deduplicated in first-seen order. Initialized here so `set -u` holds when the
+# hook is skipped (no installed C3).
+UPDATE_MODELS_EVENTS=""
+UPDATE_MODELS_SO_DISABLED=0   # 1 → no file is "settings-only" (update-preview §Hook rules 8)
+UPDATE_MODELS_BUILT=0         # 1 once _aod_update_models_build has run
+UPDATE_MODELS_SO_PATHS=""     # newline-separated settings-only agent paths
+UPDATE_MODELS_SO_COUNT=0
+UPDATE_MODELS_ROUTED=""       # events that survive routing + one-row-per-key, in table order
+UPDATE_MODELS_CUSTOM=0        # N for " (N custom settings)"
+UPDATE_MODELS_TRIGGERS=0      # 1 when a section-triggering row exists
+UPDATE_MODELS_D2_PENDING=0    # 1 → print footer D2 after a successful apply
 # Field separator used in UPDATE_OPERATIONS entries. Kept as a variable so the
 # parser helpers can reference it consistently.
 UPDATE_OP_SEP=$'\t'
@@ -978,6 +994,236 @@ aod_update_fetch() {
 }
 
 # =============================================================================
+# Personalize phase (feature 208, plan D-B) — between fetch and plan
+# =============================================================================
+#
+# One hook, `aod_update_personalize_upstream`, edits ONLY files under
+# $UPDATE_UPSTREAM_DIR (the fetched copy, inside $UPDATE_RUN_DIR). It creates and
+# deletes nothing, and it runs in dry-run too, so the adopter tree is never
+# touched (AC-2g). Two steps:
+#   1. fill {{PLACEHOLDERS}} in the fetched `personalized` files, so an adopter
+#      whose files are already substituted compares equal (FR-018);
+#   2. apply aod.models.yaml to the fetched agents with the adopter's INSTALLED
+#      models-sync.sh, and collect its machine lines into UPDATE_MODELS_EVENTS.
+#
+# update-preview.md §Hook rules are the contract for step 2: subprocess only,
+# rc captured without tripping `set -e`, files tested before C3 is called, each
+# run's rc mapped to an `info` event, stdout read only on success.
+
+# Append a non-empty line (or lines) to UPDATE_MODELS_EVENTS.
+_aod_update_models_add() {
+    if [ -z "${1:-}" ]; then
+        return 0
+    fi
+    UPDATE_MODELS_EVENTS="${UPDATE_MODELS_EVENTS}${1}"$'\n'
+}
+
+# Keep only the machine lines whose kind is in $1 (space-separated). Input on stdin.
+_aod_update_models_keep() {
+    awk -v kinds=" $1 " '$1 == "[models]" && index(kinds, " " $2 " ") > 0 { print }'
+}
+
+# Step 1: placeholder pre-fill (FR-018). Skipped when the adopter has no
+# personalization.env. Symlinked paths are skipped (never read): the validate
+# phase's no-symlink scan stays the single authority for that exit code.
+_aod_update_prefill_placeholders() {
+    local env_path="$UPDATE_ADOPTER_ROOT/.aod/personalization.env"
+    if [ ! -f "$env_path" ]; then
+        return 0
+    fi
+
+    local manifest="$UPDATE_UPSTREAM_DIR/.aod/template-manifest.txt"
+    local tracked="$UPDATE_RUN_DIR/prefill-tracked.txt"
+    local candidates="$UPDATE_RUN_DIR/prefill-candidates.txt"
+    local hits="$UPDATE_RUN_DIR/prefill-hits.txt"
+    local rel
+
+    # A failure here is reported by the plan phase (same command); stay quiet.
+    if ! git -C "$UPDATE_UPSTREAM_DIR" ls-files > "$tracked" 2>/dev/null; then
+        return 0
+    fi
+
+    # Regular, non-symlink files only: `[ -L ]` runs before any grep touches them.
+    {
+        while IFS= read -r rel || [ -n "$rel" ]; do
+            if [ -z "$rel" ]; then continue; fi
+            if [ -L "$UPDATE_UPSTREAM_DIR/$rel" ] || [ ! -f "$UPDATE_UPSTREAM_DIR/$rel" ]; then
+                continue
+            fi
+            # The substitute library writes through the fixed side file "<file>.tmp",
+            # and that redirect follows a symlink the fetched tree controls (G2-CP R1).
+            # Skip any candidate whose side file is present: it is simply not
+            # pre-filled and falls back to the stage-time path, and the validate
+            # phase's no-symlink scan stays the authority for the diagnostic.
+            if [ -e "$UPDATE_UPSTREAM_DIR/$rel.tmp" ] || [ -L "$UPDATE_UPSTREAM_DIR/$rel.tmp" ]; then
+                continue
+            fi
+            printf '%s\0' "$rel"
+        done < "$tracked"
+    } > "$candidates"
+
+    : > "$hits"
+    if [ -s "$candidates" ]; then
+        # One grep pass over every candidate; a non-match (rc 1) is normal.
+        ( cd "$UPDATE_UPSTREAM_DIR" && xargs -0 grep -lIF -e '{{' -- < "$candidates" ) > "$hits" 2>/dev/null || true
+    fi
+
+    # Keep the `personalized` ones. The category lookup re-parses the manifest on
+    # every call (about 80 ms), and a real tree has a couple of hundred files
+    # containing `{{`. So pre-filter with the manifest's `personalized|` globs,
+    # parsed once and matched with `case` (`*` there also crosses `/`, so it only
+    # ever over-selects; `?` `[` `]` are escaped below because the manifest matcher
+    # treats them literally while `case` would treat them as glob characters, which
+    # could under-select), and run the authoritative lookup on that short list only.
+    # Any non-zero category rc (5 uncategorized, 1 internal) is skipped silently so
+    # the plan phase stays the single reporter of coverage violations
+    # (KB 54 / F132: bracket with set +e).
+    local pers_globs="" pat matched
+    set +e
+    pers_globs="$(aod_template_parse_manifest "$manifest" 2>/dev/null | awk -F'|' '$1 == "personalized" { g = substr($0, 14); gsub(/[][?]/, "\\\\&", g); print g }')"
+    set -e
+    if [ -z "$pers_globs" ]; then
+        return 0
+    fi
+    local substitute_list="" winning cat_rc pdir pphys up_phys
+    up_phys="$( (unset CDPATH; cd "$UPDATE_UPSTREAM_DIR" 2>/dev/null && pwd -P) )" || up_phys=""
+    if [ -z "$up_phys" ]; then
+        return 0
+    fi
+    while IFS= read -r rel || [ -n "$rel" ]; do
+        if [ -z "$rel" ]; then continue; fi
+        matched=0
+        while IFS= read -r pat || [ -n "$pat" ]; do
+            if [ -z "$pat" ]; then continue; fi
+            # shellcheck disable=SC2254
+            case "$rel" in
+                $pat) matched=1; break ;;
+            esac
+        done <<EOF
+$pers_globs
+EOF
+        if [ "$matched" = "0" ]; then continue; fi
+        set +e
+        winning="$(aod_template_category_for_path "$rel" "$manifest" 2>/dev/null)"
+        cat_rc=$?
+        set -e
+        if [ "$cat_rc" != "0" ]; then continue; fi
+        if [ "${winning%%|*}" != "personalized" ]; then continue; fi
+        # Defense in depth (the leaf `-L` test above does not cover a symlinked
+        # parent directory): the candidate's parent must resolve physically under
+        # the fetched tree, else it is not pre-filled.
+        case "$rel" in
+            */*) pdir="${rel%/*}" ;;
+            *) pdir="." ;;
+        esac
+        pphys="$( (unset CDPATH; cd "$UPDATE_UPSTREAM_DIR/$pdir" 2>/dev/null && pwd -P) )" || pphys=""
+        case "$pphys" in
+            "$up_phys" | "$up_phys"/*) ;;
+            *) continue ;;
+        esac
+        if [ -z "$substitute_list" ]; then
+            substitute_list="$UPDATE_UPSTREAM_DIR/$rel"
+        else
+            substitute_list="$substitute_list
+$UPDATE_UPSTREAM_DIR/$rel"
+        fi
+    done < "$hits"
+
+    if [ -n "$substitute_list" ]; then
+        export AOD_PERSONALIZATION_ENV_PATH="$env_path"
+        local sub_rc=0
+        printf '%s\n' "$substitute_list" | aod_template_update_stage_substitute || sub_rc=$?
+        if [ "$sub_rc" != "0" ]; then
+            # Same rc stage uses today (3 / 8 / 1); staging is preserved.
+            exit "$sub_rc"
+        fi
+    fi
+    return 0
+}
+
+# Step 2: model settings (FR-018, FR-019). Never aborts update.sh (FR-027).
+_aod_update_models_hook() {
+    local c3="$UPDATE_ADOPTER_ROOT/.aod/scripts/bash/models-sync.sh"
+    local c1="$UPDATE_ADOPTER_ROOT/aod.models.yaml"
+    local c2_old="$UPDATE_ADOPTER_ROOT/.aod/templates/aod.models.template.yaml"
+    local c2_new="$UPDATE_UPSTREAM_DIR/.aod/templates/aod.models.template.yaml"
+    local err="$UPDATE_RUN_DIR/models-sync.err"
+
+    # Only INSTALLED code runs (AC-2h). No regular installed C3 → skip silently.
+    if [ ! -f "$c3" ] || [ -L "$c3" ]; then
+        return 0
+    fi
+
+    # C3 gives exit 3 for both "missing" and "refused", so test C1 first.
+    # `[ -e ] || [ -L ]`: a dangling symlink is present (and refused by C3).
+    if [ ! -e "$c1" ] && [ ! -L "$c1" ]; then
+        _aod_update_models_add "[models] info config-missing"
+        return 0
+    fi
+
+    local out rc
+    local check_ev="" sync_ev="" offers_ev="" info_ev="" sync_rc=0
+
+    # Run 1: --check on the adopter's tree, fetched agents as the --also source.
+    rc=0
+    out="$(bash "$c3" --check --machine --root "$UPDATE_ADOPTER_ROOT" --config "$c1" \
+        --also "$UPDATE_UPSTREAM_DIR/.claude/agents" 2>>"$err" </dev/null)" || rc=$?
+    case "$rc" in
+        0|1) check_ev="$(printf '%s\n' "$out" | _aod_update_models_keep 'pending differs unlisted notfound invalid override custom')" ;;
+        3)   info_ev="${info_ev}[models] info config-refused"$'\n' ;;
+        4)   info_ev="${info_ev}[models] info check-refused"$'\n'; UPDATE_MODELS_SO_DISABLED=1 ;;
+        *)   info_ev="${info_ev}[models] info models-error $rc"$'\n'; UPDATE_MODELS_SO_DISABLED=1 ;;
+    esac
+
+    # Run 2: apply the settings to the FETCHED agents (the only write C3 makes).
+    rc=0
+    out="$(bash "$c3" sync --machine --root "$UPDATE_UPSTREAM_DIR" --config "$c1" --skip-invalid \
+        --also "$UPDATE_ADOPTER_ROOT/.claude/agents" 2>>"$err" </dev/null)" || rc=$?
+    sync_rc="$rc"
+    case "$rc" in
+        0) sync_ev="$(printf '%s\n' "$out" | _aod_update_models_keep 'changed invalid notfound override')" ;;
+        1) info_ev="${info_ev}[models] info models-error 1"$'\n'; UPDATE_MODELS_SO_DISABLED=1 ;;
+        3) info_ev="${info_ev}[models] info config-refused"$'\n' ;;
+        4) info_ev="${info_ev}[models] info agent-refused"$'\n'; UPDATE_MODELS_SO_DISABLED=1 ;;
+        *) info_ev="${info_ev}[models] info models-error $rc"$'\n'; UPDATE_MODELS_SO_DISABLED=1 ;;
+    esac
+
+    # Run 3: new-default offers, only when both template references are regular,
+    # non-symlink, readable files. A first update (no adopter C2) shows no offers,
+    # and an --offers exit 3 can then only come from C1.
+    if [ -f "$c2_old" ] && [ ! -L "$c2_old" ] && [ -r "$c2_old" ] \
+        && [ -f "$c2_new" ] && [ ! -L "$c2_new" ] && [ -r "$c2_new" ]; then
+        rc=0
+        out="$(bash "$c3" --offers "$c2_old" "$c2_new" --machine --root "$UPDATE_ADOPTER_ROOT" \
+            --config "$c1" 2>>"$err" </dev/null)" || rc=$?
+        case "$rc" in
+            0)   offers_ev="$(printf '%s\n' "$out" | _aod_update_models_keep 'offer yours')" ;;
+            3)   info_ev="${info_ev}[models] info config-refused"$'\n' ;;
+            *)   info_ev="${info_ev}[models] info models-error $rc"$'\n' ;;
+        esac
+    fi
+
+    # Rule 8: a sync pass that failed applied nothing, so drop every event whose
+    # tail claims an apply or a keep.
+    if [ "$sync_rc" != "0" ]; then
+        check_ev="$(printf '%s\n' "$check_ev" | awk '$1 == "[models]" && ($2 == "pending" || $2 == "differs" || $2 == "invalid") { next } { print }')"
+    fi
+
+    # Order: check, sync, offers, info. First-seen order survives the dedup.
+    UPDATE_MODELS_EVENTS="$(printf '%s\n%s\n%s\n%s\n' "$check_ev" "$sync_ev" "$offers_ev" "$info_ev" \
+        | awk 'NF && !seen[$0]++')"
+    if [ -n "$UPDATE_MODELS_EVENTS" ]; then
+        UPDATE_MODELS_EVENTS="${UPDATE_MODELS_EVENTS}"$'\n'
+    fi
+    return 0
+}
+
+aod_update_personalize_upstream() {
+    _aod_update_prefill_placeholders
+    _aod_update_models_hook
+}
+
+# =============================================================================
 # Plan phase (cli-contract.md steps 10-13)
 # =============================================================================
 
@@ -1108,8 +1354,12 @@ $path"
                 action="skip"
                 ;;
             scaffold)
-                # P0: copy-if-missing. Skip if adopter already has it.
-                if [ -e "$UPDATE_ADOPTER_ROOT/$path" ]; then
+                # P0: copy-if-missing. Skip if adopter already has it. A symlink
+                # (even a dangling one) counts as present: `[ -e ]` alone would
+                # treat a dangling link as missing and the update would replace
+                # the person's link with template values (feature 208, update-preview
+                # §Hook rules 3).
+                if [ -e "$UPDATE_ADOPTER_ROOT/$path" ] || [ -L "$UPDATE_ADOPTER_ROOT/$path" ]; then
                     action="skip"
                 else
                     action="copy"
@@ -1325,6 +1575,386 @@ _aod_update_category_counts() {
     printf 'merge %d %d %d %d\n' "$merge_added" "$merge_modified" "$merge_removed" "$merge_unchanged"
 }
 
+# =============================================================================
+# Model settings (feature 208, plan D-B) — settings-only files, routing, section
+# =============================================================================
+# update-preview.md is the single authority for every string below.
+
+# Print the first column-0 `<key>:` line inside the frontmatter (line-1 `---` to
+# the next column-0 `---`), CR stripped. rc 1 when the file has no frontmatter or
+# no such line. Callers never pass a symlink.
+_aod_update_fm_line() {
+    awk -v k="$2" '
+        { sub(/\r$/, "") }
+        NR == 1 { if ($0 == "---") { fm = 1; next } else { exit 1 } }
+        fm && $0 == "---" { exit 1 }
+        fm && index($0, k ":") == 1 { print; found = 1; exit 0 }
+        END { exit (found ? 0 : 1) }
+    ' "$1"
+}
+
+# `<key>: <value>` line → value with surrounding blanks trimmed; empty → `-`;
+# inner spaces → `_` (machine fields never contain spaces).
+_aod_update_fm_value() {
+    local v="${1#*:}"
+    v="${v#"${v%%[![:space:]]*}"}"
+    v="${v%"${v##*[![:space:]]}"}"
+    v="${v//[ $'\t']/_}"
+    # The line comes from the fetched tree (untrusted): keep only
+    # [A-Za-z0-9._-] (anything else -> ?) and cap at 64 chars.
+    local LC_ALL=C
+    v="${v//[!A-Za-z0-9._-]/?}"
+    v="${v:0:64}"
+    if [ -z "$v" ]; then v="-"; fi
+    printf '%s' "$v"
+}
+
+# Display-safe agent NAME (same rule as models-sync.sh _aod_models_safe_name):
+# space/tab -> _, any byte outside [A-Za-z0-9._-] -> ?, never capped.
+_aod_update_safe_name() {
+    local v="$1"
+    v="${v//[ $'\t']/_}"
+    local LC_ALL=C
+    v="${v//[!A-Za-z0-9._-]/?}"
+    printf '%s' "$v"
+}
+
+# The file with column-0 `model:`/`effort:` lines removed INSIDE the frontmatter
+# only. Body lines are never stripped.
+_aod_update_strip_fm_settings() {
+    awk '
+        NR == 1 { if ($0 ~ /^---\r?$/) { fm = 1 } print; next }
+        fm && $0 ~ /^---\r?$/ { fm = 0; print; next }
+        fm && ($0 ~ /^model:/ || $0 ~ /^effort:/) { next }
+        { print }
+    ' "$1"
+}
+
+# -----------------------------------------------------------------------------
+# _aod_update_settings_only <path>   (FR-020)
+# -----------------------------------------------------------------------------
+# True (rc 0) when <path> is `.claude/agents/[a-z0-9]*.md` and the adopter and
+# fetched files are byte-equal once the frontmatter model/effort lines are
+# removed on both sides. False whenever UPDATE_MODELS_SO_DISABLED=1 (update-preview
+# §Hook rules 8: the per-key explanations weren't computed). Symlinks never count.
+# -----------------------------------------------------------------------------
+_aod_update_settings_only() {
+    local path="${1:-}"
+    if [ "$UPDATE_MODELS_SO_DISABLED" != "0" ]; then
+        return 1
+    fi
+    case "$path" in
+        .claude/agents/[a-z0-9]*.md) ;;
+        *) return 1 ;;
+    esac
+    case "${path#.claude/agents/}" in
+        */*) return 1 ;;
+    esac
+    local a="$UPDATE_ADOPTER_ROOT/$path"
+    local b="$UPDATE_UPSTREAM_DIR/$path"
+    if [ -L "$a" ] || [ -L "$b" ] || [ ! -f "$a" ] || [ ! -f "$b" ]; then
+        return 1
+    fi
+    cmp -s <(_aod_update_strip_fm_settings "$a") <(_aod_update_strip_fm_settings "$b")
+}
+
+# Lines of UPDATE_MODELS_EVENTS whose kind is $1 (and, for `info`, whose first
+# field is $2).
+_aod_update_models_select() {
+    printf '%s\n' "$UPDATE_MODELS_EVENTS" | awk -v k="$1" -v s="${2:-}" \
+        '$1 == "[models]" && $2 == k && (s == "" || $3 == s)'
+}
+
+# -----------------------------------------------------------------------------
+# _aod_update_models_build
+# -----------------------------------------------------------------------------
+# Turns UPDATE_MODELS_EVENTS plus the operations list into UPDATE_MODELS_ROUTED:
+# the events that survive routing and the one-row-per-agent-and-key rule, in the
+# routing table's order, with `reset` events added for settings-only agents.
+# Must run in the main shell (sets globals). Memoized; call after plan.
+#
+# Rank for one agent and key: invalid > pending/differs > offer/yours > reset > changed.
+# -----------------------------------------------------------------------------
+_aod_update_models_build() {
+    if [ "$UPDATE_MODELS_BUILT" = "1" ]; then
+        return 0
+    fi
+    UPDATE_MODELS_BUILT=1
+
+    local NL=$'\n'
+    local op path cat winning change action
+    local agent key aline uline old new
+    local so_paths="$NL" so_count=0 reset_cands=""
+
+    # Settings-only agents and the keys that differ (reset candidates).
+    for op in "${UPDATE_OPERATIONS[@]}"; do
+        IFS="$UPDATE_OP_SEP" read -r path cat winning change action <<< "$op"
+        if [ "$action:$change" != "copy:modified" ]; then continue; fi
+        if ! _aod_update_settings_only "$path"; then continue; fi
+        agent="${path##*/}"
+        agent="${agent%.md}"
+        # Display only (the path above is what gets read): the name comes from the
+        # fetched tree, so map it like models-sync.sh does: whitespace -> _, bytes
+        # outside [A-Za-z0-9._-] -> ?, never capped (a name is matched, not just shown).
+        agent="$(_aod_update_safe_name "$agent")"
+        so_paths="${so_paths}${path}${NL}"
+        so_count=$((so_count + 1))
+        for key in model effort; do
+            aline="$(_aod_update_fm_line "$UPDATE_ADOPTER_ROOT/$path" "$key")" || aline=""
+            uline="$(_aod_update_fm_line "$UPDATE_UPSTREAM_DIR/$path" "$key")" || uline=""
+            if [ "$aline" = "$uline" ]; then continue; fi
+            old="-"; new="-"
+            if [ -n "$aline" ]; then old="$(_aod_update_fm_value "$aline")"; fi
+            if [ -n "$uline" ]; then new="$(_aod_update_fm_value "$uline")"; fi
+            reset_cands="${reset_cands}${agent} ${key} ${old} ${new}${NL}"
+        done
+    done
+    UPDATE_MODELS_SO_PATHS="$so_paths"
+    UPDATE_MODELS_SO_COUNT="$so_count"
+
+    local claims="$NL"
+    local k_inv="" k_pend="" k_diff="" k_reset="" k_offer="" k_yours="" k_changed=""
+    local _t kind f1 f2 f3 f4 af
+
+    # Rank 1: invalid. Always a row. It claims every key the adopter's agent file
+    # sets, except for a duplicate (the earlier line applies) or a nameless line.
+    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
+        if [ -z "$kind" ]; then continue; fi
+        k_inv="${k_inv}[models] invalid ${f1} ${f2} ${f3} ${f4}${NL}"
+        if [ "$f2" = "duplicate" ] || [ "$f3" = "-" ]; then continue; fi
+        af="$UPDATE_ADOPTER_ROOT/.claude/agents/$f3.md"
+        if [ -f "$af" ] && [ ! -L "$af" ]; then
+            for key in model effort; do
+                if _aod_update_fm_line "$af" "$key" >/dev/null; then
+                    claims="${claims}${f3} ${key}${NL}"
+                fi
+            done
+        fi
+    done <<EOF
+$(_aod_update_models_select invalid)
+EOF
+
+    # Rank 2: pending, differs.
+    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
+        if [ -z "$kind" ]; then continue; fi
+        case "$claims" in
+            *"${NL}${f1} ${f2}${NL}"*) continue ;;
+        esac
+        claims="${claims}${f1} ${f2}${NL}"
+        k_pend="${k_pend}[models] pending ${f1} ${f2} ${f3} ${f4}${NL}"
+    done <<EOF
+$(_aod_update_models_select pending)
+EOF
+    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
+        if [ -z "$kind" ]; then continue; fi
+        case "$claims" in
+            *"${NL}${f1} ${f2}${NL}"*) continue ;;
+        esac
+        claims="${claims}${f1} ${f2}${NL}"
+        k_diff="${k_diff}[models] differs ${f1} ${f2} ${f3} ${f4}${NL}"
+    done <<EOF
+$(_aod_update_models_select differs)
+EOF
+
+    # Rank 3: offer, yours (from --offers).
+    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
+        if [ -z "$kind" ]; then continue; fi
+        case "$claims" in
+            *"${NL}${f1} ${f2}${NL}"*) continue ;;
+        esac
+        claims="${claims}${f1} ${f2}${NL}"
+        k_offer="${k_offer}[models] offer ${f1} ${f2} ${f3} ${f4}${NL}"
+    done <<EOF
+$(_aod_update_models_select offer)
+EOF
+    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
+        if [ -z "$kind" ]; then continue; fi
+        case "$claims" in
+            *"${NL}${f1} ${f2}${NL}"*) continue ;;
+        esac
+        claims="${claims}${f1} ${f2}${NL}"
+        k_yours="${k_yours}[models] yours ${f1} ${f2} ${f3} ${f4}${NL}"
+    done <<EOF
+$(_aod_update_models_select yours)
+EOF
+
+    # Rank 4: reset (settings-only files only).
+    while IFS=' ' read -r f1 f2 f3 f4; do
+        if [ -z "$f1" ]; then continue; fi
+        case "$claims" in
+            *"${NL}${f1} ${f2}${NL}"*) continue ;;
+        esac
+        claims="${claims}${f1} ${f2}${NL}"
+        k_reset="${k_reset}[models] reset ${f1} ${f2} ${f3} ${f4}${NL}"
+    done <<EOF
+$reset_cands
+EOF
+
+    # Rank 5: changed (renders as `yours … (template: …)`).
+    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
+        if [ -z "$kind" ]; then continue; fi
+        case "$claims" in
+            *"${NL}${f1} ${f2}${NL}"*) continue ;;
+        esac
+        claims="${claims}${f1} ${f2}${NL}"
+        k_changed="${k_changed}[models] changed ${f1} ${f2} ${f3} ${f4}${NL}"
+    done <<EOF
+$(_aod_update_models_select changed)
+EOF
+
+    # Assemble in the routing table's order.
+    local routed="" g trig=0 w
+    for w in config-missing config-refused agent-refused check-refused models-error; do
+        g="$(_aod_update_models_select info "$w")"
+        if [ -n "$g" ]; then
+            routed="${routed}${g}${NL}"
+            trig=1
+        fi
+    done
+    local grp
+    for grp in "$k_inv" "$(_aod_update_models_select notfound)" "$k_pend" "$k_diff" "$k_reset" "$k_offer" "$k_yours"; do
+        if [ -n "$grp" ]; then
+            routed="${routed}${grp}"
+            case "$grp" in *"$NL") ;; *) routed="${routed}${NL}" ;; esac
+            trig=1
+        fi
+    done
+    routed="${routed}${k_changed}"
+    g="$(_aod_update_models_select override)"
+    if [ -n "$g" ]; then
+        routed="${routed}${g}${NL}"
+        trig=1
+    fi
+
+    # custom N: a missing line means 0. Only N > 0 is routed (JSON) or shown.
+    local custom_n=0
+    g="$(_aod_update_models_select custom)"
+    if [ -n "$g" ]; then
+        IFS=' ' read -r _t kind custom_n _t <<< "$g"
+    fi
+    case "$custom_n" in
+        ''|*[!0-9]*) custom_n=0 ;;
+    esac
+    if [ "$custom_n" -gt 0 ]; then
+        routed="${routed}[models] custom ${custom_n}${NL}"
+    fi
+
+    UPDATE_MODELS_CUSTOM="$custom_n"
+    UPDATE_MODELS_ROUTED="$routed"
+    UPDATE_MODELS_TRIGGERS="$trig"
+}
+
+# " (N custom settings)" when N > 0, else empty. Needs _aod_update_models_build first.
+_aod_update_custom_suffix() {
+    if [ "$UPDATE_MODELS_CUSTOM" -gt 0 ]; then
+        printf ' (%s custom settings)' "$UPDATE_MODELS_CUSTOM"
+    fi
+}
+
+# One `invalid` row from `<line> <reason> <agent> <value>` alone.
+_aod_update_models_invalid_row() {
+    local n="$1" reason="$2" agent="$3" value="$4"
+    case "$reason" in
+        bad-effort)
+            printf "  invalid    aod.models.yaml line %s: effort '%s' not allowed (allowed: low medium high xhigh max); %s keeps its current value until fixed\n" "$n" "$value" "$agent" ;;
+        bad-model)
+            printf "  invalid    aod.models.yaml line %s: model '%s' not allowed (allowed: opus sonnet haiku fable inherit); %s keeps its current value until fixed\n" "$n" "$value" "$agent" ;;
+        pinned-id)
+            printf "  invalid    aod.models.yaml line %s: pinned model IDs aren't allowed; use an alias (opus sonnet haiku fable inherit); %s keeps its current value until fixed\n" "$n" "$agent" ;;
+        duplicate)
+            printf '  invalid    aod.models.yaml line %s: %s is listed more than once; this line is ignored and the earlier line applies\n' "$n" "$agent" ;;
+        bad-name)
+            printf "  invalid    aod.models.yaml line %s: agent name '%s' must be lowercase letters, digits and hyphens; the line is ignored, so the agent it was meant for uses template values until it's fixed\n" "$n" "$value" ;;
+        malformed)
+            if [ "$agent" = "-" ]; then
+                printf "  invalid    aod.models.yaml line %s can't be read and is ignored; the agent it was meant for uses template values until it's fixed\n" "$n"
+            else
+                printf "  invalid    aod.models.yaml line %s: expected '<agent>: { model: <m>, effort: <e> }'; %s keeps its current value until fixed\n" "$n" "$agent"
+            fi ;;
+        *)
+            printf "  invalid    aod.models.yaml line %s can't be used and is ignored\n" "$n" ;;
+    esac
+}
+
+# -----------------------------------------------------------------------------
+# _aod_update_models_render_section
+# -----------------------------------------------------------------------------
+# Prints "Model settings (aod.models.yaml):" and its rows when at least one
+# section-triggering row exists; prints nothing otherwise. Must run in the main
+# shell: it sets UPDATE_MODELS_D2_PENDING for the post-apply footer.
+# -----------------------------------------------------------------------------
+_aod_update_models_render_section() {
+    _aod_update_models_build
+    if [ "$UPDATE_MODELS_TRIGGERS" != "1" ]; then
+        return 0
+    fi
+
+    local _t kind f1 f2 f3 f4 var_kind
+    local differs_printed=0 offer_printed=0
+
+    echo "Model settings (aod.models.yaml):"
+    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
+        case "$kind" in
+            info)
+                case "$f1" in
+                    config-missing)
+                        echo "  aod.models.yaml not found; this update restores it with template values" ;;
+                    config-refused)
+                        echo "  aod.models.yaml is a symbolic link or can't be read; AOD won't follow links, so your settings aren't applied and agents take template values. Replace it with a regular file." ;;
+                    agent-refused)
+                        echo "  an agent file or folder is a symbolic link, can't be read or written, or has no frontmatter; your model settings weren't applied, so agents take template values" ;;
+                    check-refused)
+                        echo "  an agent file or folder in this project is a symbolic link, can't be read, or has no frontmatter, so pending and differs checks were skipped; run /aod.models to see which" ;;
+                    models-error)
+                        printf "  model settings couldn't be checked (models-sync.sh exit %s); agents take template values\n" "$f2" ;;
+                esac ;;
+            invalid)
+                _aod_update_models_invalid_row "$f1" "$f2" "$f3" "$f4" ;;
+            notfound)
+                printf "  not found  no agent named '%s'; line %s can be deleted. If it was renamed, add a line for the new name\n" "$f1" "$f2" ;;
+            pending)
+                printf '  pending    %-14s %-12s (in aod.models.yaml, not applied yet; this update applies it)\n' "$f1" "$f2 $f4" ;;
+            differs)
+                differs_printed=1
+                printf "  differs    %-14s agent file says %s %s, aod.models.yaml says %s (this update applies %s)\n" "$f1" "$f2" "$f3" "$f4" "$f4" ;;
+            reset)
+                if [ "$f3" = "-" ]; then f3="not set"; fi
+                if [ "$f4" = "-" ]; then f4="not set"; fi
+                printf '  reset      %-14s %s %s → %s (not set in aod.models.yaml; this update applies the template value)\n' "$f1" "$f2" "$f3" "$f4" ;;
+            offer)
+                offer_printed=1
+                printf "  new default: %s %s %s → %s (you're on the old default)\n" "$f1" "$f2" "$f3" "$f4" ;;
+            yours)
+                printf '  yours      %-14s %-12s (template now ships %s)\n' "$f1" "$f2 $f3" "$f4" ;;
+            changed)
+                if [ "$f3" = "-" ]; then f3="not set"; fi
+                printf '  yours      %-14s %-12s (template: %s)\n' "$f1" "$f2 $f4" "$f3" ;;
+            override)
+                case "$f1" in
+                    *MODEL*) var_kind="model" ;;
+                    *)       var_kind="effort" ;;
+                esac
+                printf "  note: %s=%s overrides every agent's %s; unset it to use these settings\n" "$f1" "$f2" "$var_kind" ;;
+        esac
+    done <<EOF
+$UPDATE_MODELS_ROUTED
+EOF
+
+    # Footers (frozen strings): D1 then A1. D2 is past tense, so an applying
+    # --yes run prints it after aod_update_apply succeeds, not here.
+    if [ "$differs_printed" = "1" ]; then
+        if [ "$UPDATE_YES" = "1" ] && [ "$UPDATE_MODE" = "apply" ]; then
+            UPDATE_MODELS_D2_PENDING=1
+        else
+            echo "  To keep an agent file's value instead of aod.models.yaml's, answer no and run /aod.models first."
+        fi
+    fi
+    if [ "$offer_printed" = "1" ]; then
+        echo "  To adopt one later: /aod.models set <agent> <key> <value> (after this update, this notice won't appear again)."
+    fi
+    return 0
+}
+
 # -----------------------------------------------------------------------------
 # aod_update_preview_human (T070)
 # -----------------------------------------------------------------------------
@@ -1348,16 +1978,27 @@ aod_update_preview_human() {
     local writes
     writes="$(_aod_update_count_writes)"
 
-    # Short-cut: no pending writes → "already up to date".
+    # Model settings events → routed rows (feature 208). Main shell: sets globals.
+    _aod_update_models_build
+
+    # Short-cut: no pending writes → "already up to date". The Model settings
+    # section still prints first when it has a row (an invalid line, a not-found
+    # line, an override, a missing settings file); nothing is written either way.
     if [ "$writes" = "0" ]; then
+        local custom_sfx
+        custom_sfx="$(_aod_update_custom_suffix)"
         cat <<EOF
 AOD-kit update: upstream → downstream
 
 Current pin:  ${AOD_VERSION_VERSION:-<untagged>}  (sha ${AOD_VERSION_SHA}, manifest sha256 ${AOD_VERSION_MANIFEST_SHA256})
 Target:       ${UPDATE_NEW_TAG:-<untagged>}  (sha ${UPDATE_NEW_SHA}, manifest sha256 ${UPDATE_NEW_MANIFEST_SHA})
 
-Already up to date — 0 added, 0 modified, 0 removed.
+Already up to date${custom_sfx} — 0 added, 0 modified, 0 removed.
 EOF
+        if [ "$UPDATE_MODELS_TRIGGERS" = "1" ]; then
+            echo ""
+            _aod_update_models_render_section
+        fi
         return 0
     fi
 
@@ -1379,7 +2020,13 @@ EOF
     _aod_update_category_counts | while read -r line; do
         # Each line: "<category> <a> <m> <r> <u>"
         set -- $line
-        printf '%-13s %-6s %-9s %-8s %s\n' "$1" "$2" "$3" "$4" "$5"
+        local modified_cell="$3"
+        # Settings-only agents stay counted as owned Modified (apply still writes
+        # them) but are listed in the Model settings section, so annotate.
+        if [ "$1" = "owned" ] && [ "$UPDATE_MODELS_SO_COUNT" -gt 0 ]; then
+            modified_cell="$3 ($UPDATE_MODELS_SO_COUNT in Model settings)"
+        fi
+        printf '%-13s %-6s %-9s %-8s %s\n' "$1" "$2" "$modified_cell" "$4" "$5"
     done
     echo "user          —      —         —        —        (hidden by policy)"
     echo "ignore        —      —         —        —        (not inspected)"
@@ -1394,12 +2041,17 @@ EOF
     # each section contiguous and correctly labelled regardless of path order.
     local op path category winning change_type action
     local printed_any=0 printed_header
+    local nl=$'\n'
 
     # Pass 1 — owned (will be overwritten verbatim).
     printed_header=0
     for op in "${UPDATE_OPERATIONS[@]}"; do
         IFS="$UPDATE_OP_SEP" read -r path category winning change_type action <<< "$op"
         if [ "$category:$action" != "owned:copy" ]; then continue; fi
+        # Settings-only agents are listed in the Model settings section instead.
+        case "$UPDATE_MODELS_SO_PATHS" in
+            *"${nl}${path}${nl}"*) continue ;;
+        esac
         if [ "$printed_header" = "0" ]; then
             if [ "$printed_any" = "1" ]; then echo ""; fi
             echo "Owned changes (will be overwritten):"
@@ -1442,6 +2094,12 @@ EOF
         printf '  ! %s\n' "$path"
     done
     echo ""
+
+    # Model settings section: settings-only agents, new defaults, invalid lines.
+    if [ "$UPDATE_MODELS_TRIGGERS" = "1" ]; then
+        _aod_update_models_render_section
+        echo ""
+    fi
 }
 
 # -----------------------------------------------------------------------------
@@ -1656,9 +2314,29 @@ aod_update_render_json() {
     drift_obj="$(_aod_update_render_manifest_drift_json)"
     summary_obj="$(_aod_update_render_summary_json)"
 
-    # warnings/errors — currently both empty; populate future signal as needed.
+    # warnings[]: one `models: <kind> <fields>` string per routed Model settings
+    # event, in the routing table's order (FR-026). `changed` and `unlisted` never
+    # appear; `custom` appears only when N > 0 (the build drops it at 0).
+    _aod_update_models_build
     local warnings_array="[]"
     local errors_array="[]"
+    local warn_body="" warn_line
+    while IFS= read -r warn_line || [ -n "$warn_line" ]; do
+        case "$warn_line" in
+            "[models] "*) ;;
+            *) continue ;;
+        esac
+        case "$warn_line" in
+            "[models] changed "*|"[models] unlisted "*) continue ;;
+        esac
+        aod_template_json_array_append warn_body \
+            "\"$(aod_template_json_escape "models: ${warn_line#"[models] "}")\""
+    done <<EOF
+$UPDATE_MODELS_ROUTED
+EOF
+    if [ -n "$warn_body" ]; then
+        warnings_array="[${warn_body}]"
+    fi
 
     # Assemble via the envelope helper. Keys with @raw suffix emit value
     # literally (for numbers/arrays/objects).
@@ -1861,6 +2539,7 @@ aod_update_main() {
     fi
 
     aod_update_fetch
+    aod_update_personalize_upstream
     aod_update_plan
     aod_update_validate
     aod_update_stage
@@ -1914,7 +2593,7 @@ aod_update_main() {
 
     if [ "$writes" = "0" ]; then
         # Nothing to apply — don't churn version pin.
-        echo "[done ] Already up to date; nothing to apply."
+        echo "[done ] Already up to date$(_aod_update_custom_suffix); nothing to apply."
         exit 0
     fi
 
@@ -1927,6 +2606,12 @@ aod_update_main() {
     fi
 
     aod_update_apply
+
+    # D2 is past tense, so it prints only once the apply has returned 0. A failed
+    # apply exits inside aod_update_apply and never reaches this line.
+    if [ "$UPDATE_MODELS_D2_PENDING" = "1" ]; then
+        echo "This update applied aod.models.yaml's value. To go back to the agent file's value: /aod.models set <agent> <key> <value>."
+    fi
 
     local end_ts duration
     end_ts="$(date -u +%s)"

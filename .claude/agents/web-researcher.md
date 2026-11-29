@@ -1,6 +1,7 @@
 ---
 name: web-researcher
-model: haiku
+model: sonnet
+effort: medium
 description: "Technical research, library evaluation, and best practices investigation. Use for comparing technologies, researching APIs, and finding documentation."
 version: 2.0.0
 changelog:

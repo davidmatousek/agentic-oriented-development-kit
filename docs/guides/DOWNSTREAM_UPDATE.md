@@ -10,6 +10,54 @@
 
 ---
 
+## Release Notes — Model and effort settings (Feature 208)
+
+Each agent's model and effort now live in one file you own, `aod.models.yaml` at the repo root, one line per agent: `tester: { model: sonnet, effort: medium }`. `/aod.models` shows and changes them, and `/aod.update` keeps them. The full guide is [`MODEL_EFFORT_CONFIG.md`](MODEL_EFFORT_CONFIG.md).
+
+### Before you update
+
+- **Write down any `model:` or `effort:` line you changed by hand** in `.claude/agents/*.md`. This update replaces the agent files with the template's versions, which now carry the template values. Afterwards, put your values back with `/aod.models set <agent> <model|effort> <value>`; from then on, updates keep them.
+- `web-researcher` moves from `haiku` to `sonnet`, and every agent gains an `effort:` line. To keep `haiku`, run `/aod.models set web-researcher model haiku` after the update.
+
+### Your first update with this release
+
+- `aod.models.yaml` is copied in, because your project doesn't have it yet. It's copied only when missing and never overwritten after that.
+- This first run still uses your **previous** `update.sh`, which doesn't know about settings. That's harmless: nothing is customized yet, and the incoming agents already match the new file.
+- There are no new-default notices on this update. They start with the next one.
+
+### Every later update
+
+- Your settings are applied to the incoming agent files before the comparison. An agent you customized that the template didn't change no longer shows up as changed, and keeps your values.
+- The preview adds a "Model settings (aod.models.yaml)" section when there's something to report: a broken line, a setting not applied yet, an agent file edited directly, a new default.
+- **An agent file edited directly takes `aod.models.yaml`'s value** (a `differs` row). `/aod.update` lets you answer no and run `/aod.models` first to keep the agent file's value. A direct `scripts/update.sh --yes` doesn't ask: it reverts that edit, then prints `/aod.models set <agent> <key> <value>` as the way back.
+- **New defaults are printed once.** `/aod.update` asks "adopt all, none, or pick?" only in an interactive run without `--yes`. `scripts/update.sh` run directly, `--yes`, and non-interactive or `--json` runs print the `new default:` lines and never change `aod.models.yaml`. The next update won't repeat them, so read them in that output, or adopt one later with `/aod.models set <agent> <key> <value>`.
+- **"Already up to date" now works.** Before this release, every update reported changes because placeholder files were compared before your values were filled in. Now it prints `Already up to date (N custom settings)` and doesn't prompt.
+- **One rare side effect:** if a personalized file in your project still holds raw `{{…}}` placeholders (for example one never filled in at init), the next update shows it as modified once and writes it with your values filled in.
+
+### Commands without Claude
+
+`Makefile` and `CLAUDE.md` are `merge` files, so this update doesn't add the new make targets or the `/aod.models` command line for you. The script works directly:
+
+```bash
+bash .aod/scripts/bash/models-sync.sh          # apply aod.models.yaml to the agent files
+bash .aod/scripts/bash/models-sync.sh --check  # report mismatches; exits 1 if any
+bash .aod/scripts/bash/models-sync.sh --show   # the settings table
+```
+
+To add the make targets, paste this into your `Makefile` (recipe lines start with a tab):
+
+```make
+models-sync: ## Apply aod.models.yaml model/effort settings to .claude/agents/
+	@bash .aod/scripts/bash/models-sync.sh
+
+models-check: ## Check agents match aod.models.yaml (exit 1 on drift)
+	@bash .aod/scripts/bash/models-sync.sh --check
+```
+
+To list the command in your `CLAUDE.md`, add `- /aod.models — See and change each agent's model and effort` under Supporting commands.
+
+---
+
 ## Release Notes — v4 cleanup (Feature 219)
 
 This release removes dead scaffolding and renames one skill file. `/aod.update` does not delete files that upstream removed, so clean up your project with the steps below.

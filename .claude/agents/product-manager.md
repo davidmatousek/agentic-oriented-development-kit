@@ -1,6 +1,7 @@
 ---
 name: product-manager
 model: opus
+effort: high
 description: "Product strategy, PRD creation, requirements definition, scope decisions, and spec/plan/tasks sign-offs. Use for product alignment reviews and vision validation."
 version: 2.0.0
 changelog:
