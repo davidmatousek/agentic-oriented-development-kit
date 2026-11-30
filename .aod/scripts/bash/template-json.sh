@@ -31,9 +31,10 @@ readonly AOD_TEMPLATE_JSON_SH_SOURCED=1
 # Escape a string for inclusion in a JSON string literal (without surrounding
 # quotes). Handles: backslash, double-quote, tab. NUL is rejected (caller's
 # responsibility to validate; we simply treat it as an unsupported byte). The
-# factored-out baseline preserves sync-upstream.sh:61-63 semantics exactly —
-# newlines and other control chars are NOT escaped because the original
-# implementation documented them as unsupported (spec limitation).
+# factored-out baseline preserves sync-upstream.sh:61-63 semantics. Newlines
+# are NOT escaped (documented as unsupported; callers sanitize multi-line
+# input). All other control bytes (0x00-0x08, 0x0B-0x1F, 0x7F) are dropped so
+# the result is always valid inside a JSON string.
 #
 # Arguments:
 #   $1 — the raw string to escape
@@ -43,7 +44,10 @@ readonly AOD_TEMPLATE_JSON_SH_SOURCED=1
 #   0 always (sed never fails on well-formed input)
 # -----------------------------------------------------------------------------
 aod_template_json_escape() {
-    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g'
+    # Control bytes (other than TAB, escaped first, and LF, which sed never sees)
+    # would make the JSON string invalid (RFC 8259) and can carry terminal
+    # escapes: the last expression drops them.
+    printf '%s' "$1" | LC_ALL=C sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g; s/[[:cntrl:]]//g'
 }
 
 # -----------------------------------------------------------------------------

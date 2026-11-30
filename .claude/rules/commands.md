@@ -43,6 +43,7 @@ Use Triad commands for governance, quality gates, and multi-agent collaboration.
 /aod.status              # Regenerate BACKLOG.md and show lifecycle stage summary
 /aod.roadmap             # Scaffold quarterly roadmap from completed PRDs with PM sign-off
 /aod.okrs                # Scaffold OKR document with standard template and PM sign-off
+/aod.models              # See and change each agent's model and effort (aod.models.yaml); sync, set, or ask in plain language
 ```
 
 ### Orchestration & Lifecycle Commands

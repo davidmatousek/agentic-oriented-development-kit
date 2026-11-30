@@ -136,6 +136,7 @@ Production ({{PRODUCTION_PLATFORM}}):
 - [CI/CD Guide](CI_CD_GUIDE.md) — includes manifest-coverage + extract-coverage + stack-contract workflows, bash:3.2 Docker pattern, BATS harness, update-script env vars
 - [Downstream Template Update Guide](../guides/DOWNSTREAM_UPDATE.md) — authoritative adopter walkthrough for `make update` / `/aod.update`
 - [PLSK Maintainer Guide](../guides/PLSK_MAINTAINER_GUIDE.md) — authoritative walkthrough for extraction + sync-upstream (feature 128)
+- [Model & Effort Configuration Guide](../guides/MODEL_EFFORT_CONFIG.md) — `aod.models.yaml`, `make models-sync` / `make models-check`, and which environment variables override agent settings (feature 208)
 - [Stack Pack Test Contract Guide](../stacks/TEST_COMMAND_CONTRACT.md) — authoring guide for the `<!-- BEGIN: aod-test-contract -->` block guarded by `stack-contract.yml` (feature 130)
 
 ---
@@ -302,6 +303,22 @@ The **Anti-Rationalization Tables for AOD Command/Skill Files** feature (PR #159
 - **CI parity verified post-merge**: `bash scripts/check-extract-coverage.sh` returns rc=0 against `main` at commit `75004cd`, confirming the regenerated classification snapshot remains consistent with the merged tree.
 
 **Adopter action**: none at the DevOps layer. The `## Common Rationalizations` and `## Red Flags` sections improve LLM decision quality during command execution but do not alter any CI gate, exit-code taxonomy, or environment configuration. PRD: `docs/product/02_PRD/158-anti-rationalization-tables-2026-04-30.md`. Spec + retro: `specs/158-anti-rationalization-tables/`.
+
+---
+
+## Feature 208 Additions (2026-11-29)
+
+The **Model & Effort Configuration** feature (PR #230, squash-merged as `a1f3293`) added `aod.models.yaml` at the repo root, `.aod/scripts/bash/models-sync.sh`, and the `/aod.models` command. `scripts/update.sh` now previews and preserves model settings for adopters. This is tooling only:
+
+- **No CI workflow changes**: `manifest-coverage.yml`, `extract-coverage.yml` and `stack-contract.yml` apply unchanged. The new files were classified in `.aod/template-manifest.txt` (`scaffold|aod.models.yaml`) and `scripts/extract-classification.txt`.
+- **New Makefile targets**: `make models-sync` and `make models-check` (exit 1 when agent files drift from `aod.models.yaml`).
+- **New BATS suites** (not CI-wired, same status as F132/F134): `tests/unit/models_sync.bats`, `tests/unit/model_tiers.bats`, `tests/integration/update-models.bats`. See `docs/devops/CI_CD_GUIDE.md` -> "Feature 208 Model & Effort Settings BATS Suites".
+- **Publish pre-flight**: `scripts/extract.sh` (including `--dry-run`) exits 2 if `aod.models.yaml` differs from `.aod/templates/aod.models.template.yaml` or `models-sync.sh --check` reports drift. Upstream template only.
+- **No new secrets, services or deployment-environment changes.** The only environment variables involved are Claude Code's own `CLAUDE_CODE_EFFORT_LEVEL`, `CLAUDE_CODE_SUBAGENT_MODEL` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, which override `aod.models.yaml` when set. `models-sync.sh` reports them and reads no variables of its own.
+- **No new prerequisites**: bash 3.2 and the existing BATS install are enough. Docker is used only by maintainers to run the `bash:3.2` Linux baseline.
+
+**Adopter action**: none at the DevOps layer. Staging and Production READMEs were intentionally left unchanged. Guide: `docs/guides/MODEL_EFFORT_CONFIG.md`. PRD: `docs/product/02_PRD/208-model-effort-config-2026-11-28.md`. Spec: `specs/208-model-effort-config/`.
+
 
 ---
 

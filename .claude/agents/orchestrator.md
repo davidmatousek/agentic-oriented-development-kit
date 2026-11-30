@@ -1,6 +1,7 @@
 ---
 name: orchestrator
 model: sonnet
+effort: medium
 description: "Multi-agent workflow coordination and parallel wave execution. Use for executing approved implementation plans and coordinating agent teams."
 version: 1.0.0
 changelog:

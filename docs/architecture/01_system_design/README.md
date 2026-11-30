@@ -12,7 +12,7 @@ The AOD Kit comprises four core component types:
 |-----------|-------|----------|---------|
 | Agents | 13 | `.claude/agents/` | Specialized AI personas (PM, Architect, Team-Lead, etc.) |
 | Skills | 22 | `.claude/skills/` | Automation capabilities (11 public, 11 internal) |
-| Commands | 24 | `.claude/commands/` | User-invocable slash commands |
+| Commands | 25 | `.claude/commands/` | User-invocable slash commands |
 | Rules | 9 | `.claude/rules/` | Behavioral constraints and standards |
 
 ### Agent Tiers
@@ -1041,3 +1041,60 @@ See [plan.md](../../../specs/204-single-pr-per-cycle/plan.md) (D-1..D-12) + [con
 **Adopter impact**: `/aod.update` does not delete files, so `docs/guides/DOWNSTREAM_UPDATE.md` opens with "Release Notes — v4 cleanup (Feature 219)": files safe to delete, files to review first, and the `skill.md` → `SKILL.md` rename snippet. `docs/architecture/**` is `user`-owned, so edits to these docs fix this repo only.
 
 See [plan.md](../../../specs/219-remove-dead-scaffolding/plan.md) + [spec.md](../../../specs/219-remove-dead-scaffolding/spec.md) + [contracts/canonical-text.md](../../../specs/219-remove-dead-scaffolding/contracts/canonical-text.md). No new ADR and no new pattern. ADR-010 still records the original 10-line cap; ADRs are history under FR-033, so the 15-line value lives in the rule files and in this section.
+
+### Feature 208: model-effort-config
+
+**Delivered**: 2026-11-29 (PR #230, squash commit `a1f3293`; 55/55 tasks)
+
+#### Components
+
+| # | Component | Path | Category | Role |
+|---|-----------|------|----------|------|
+| C1 | Settings file | `aod.models.yaml` | `scaffold` (new manifest line) + `MANIFEST_ROOT_FILES` | Source of truth for agent settings |
+| C2 | Template reference | `.aod/templates/aod.models.template.yaml` | `owned` (existing glob) | Template column; old side of D4 |
+| C3 | Sync tool | `.aod/scripts/bash/models-sync.sh` | `owned` (existing glob) | Every parse, validate, read, write and report |
+| C4 | `/aod.models` | `.claude/commands/aod.models.md` | `owned` (existing glob) | Conversational front end; calls C3 only |
+| C5 | Update hook | `scripts/update.sh` (new function + preview/JSON edits) | `owned` | Pre-plan personalization + Model settings section |
+| C6 | `/aod.update` | `.claude/commands/aod.update.md` | `owned` | Preview, `--yes`, offers |
+| C7 | Maintainer test | `tests/unit/model_tiers.bats` | not shipped | D8 assertions on temp copies |
+
+#### Data Flow
+
+```mermaid
+flowchart LR
+  P[Person] -->|"/aod.models request"| C4
+  P -->|edits| C1
+  C4 -->|"--set / sync / --show --machine"| C3
+  C3 -->|validate| C1
+  C3 -->|rewrite model:/effort:| AG[".claude/agents/*.md"]
+  C3 -->|Template column| C2
+  subgraph update["/aod.update (C6) -> scripts/update.sh"]
+    F[fetch] --> H["C5 aod_update_personalize_upstream"]
+    H -->|"installed C3 --root upstream --skip-invalid --also adopter"| UA["fetched agents"]
+    H -->|"stage_substitute"| UR["fetched personalized rules"]
+    H -->|"--check / --offers --machine"| EV["UPDATE_MODELS_EVENTS"]
+    H --> PL[plan / compare] --> V[validate] --> S[stage] --> PR[preview + Model settings] --> AP[apply]
+  end
+  EV --> PR
+  PR -->|offers| C6Q["C6 asks: all / none / pick"] -->|"--set"| C3
+```
+
+#### Tech Stack
+
+bash 3.2 + awk + sed + cmp; bats-core for tests; Markdown slash commands. No new dependencies (code-economy rungs 3 to 5).
+
+#### Delivered State
+
+- **Single writer.** `models-sync.sh` is the only thing that writes the `model:` and `effort:` frontmatter lines. `/aod.models` calls it and never edits `aod.models.yaml` or an agent file itself. The frozen CLI is [contracts/models-sync-cli.md](../../../specs/208-model-effort-config/contracts/models-sync-cli.md): modes `sync [<agent>]`, `--check`, `--show`, `--set <agent> <model|effort> <value>`, `--offers <old> <new>`; options `--root`, `--config`, `--skip-invalid`, `--also`, `--machine`. Exit codes: 0 ok, 1 `--check` found events, 2 usage, 3 settings file refused, 4 agents dir or target agent file refused.
+- **Allowed values.** Model: `opus`, `sonnet`, `haiku`, `fable`, `inherit`. Effort: `low`, `medium`, `high`, `xhigh`, `max`. Pinned IDs (`claude-*`) are refused. No tier choice is blocked or warned about (FR-010).
+- **Write safety.** Two passes, all-or-nothing: pass 1 validates the settings file, the directories and every target agent; pass 2 writes through `mktemp` + `cp -p` + truncating redirect + `mv`. A symlinked `.claude` or `.claude/agents`, an agents dir whose physical path is outside `--root`, and symlinked leaf files are refused. The parser is one POSIX `awk` program (macOS awk, mawk, busybox awk), never `eval`s or sources input, and shows values read from files or env in `[A-Za-z0-9._-]` capped at 64 characters (security fix F-1, Wave 3).
+- **Update hook.** `aod_update_personalize_upstream` runs once between `aod_update_fetch` and `aod_update_plan` and edits only the fetched copy under the run dir, in dry-run too. It pre-fills placeholders in fetched `personalized` files (so an already-substituted adopter compares equal) and runs the adopter's **installed** `models-sync.sh` three times: `--check` on the adopter tree, `sync --skip-invalid` on the fetched agents, and `--offers` between the old and new template references. Every return code becomes a `[models]` event, never an abort. Agent files whose only difference is frontmatter `model:`/`effort:` move from the owned-changes list into a "Model settings" preview section; every differing key gets a row. Events also reach JSON `warnings[]` (`schema_version` stays `1.0`). Routing is frozen in [contracts/update-preview.md](../../../specs/208-model-effort-config/contracts/update-preview.md). Full flow in [downstream-update-architecture.md](downstream-update-architecture.md#personalize-phase-feature-208).
+- **Consistency guard.** `scripts/extract.sh` Step 0b refuses to ship (exit 2), in `--dry-run` too, when `aod.models.yaml` is not byte-identical to `.aod/templates/aod.models.template.yaml` or when `models-sync.sh --check` reports any event. `make models-sync` and `make models-check` wrap the tool for maintainers.
+- **Manifest.** `aod.models.yaml` is a root-level `scaffold` file (next to `.env.example`, `.extractignore`, `.gitignore`): copied when missing, never overwritten once present (a dangling symlink counts as present). `update.sh` already copied scaffold files only when missing; the manifest header comments that called this "deferred to PRD 129b" were corrected.
+- **Side fix.** `aod_template_json_escape` (`template-json.sh` and the `sync-upstream.sh` fallback) now drops control bytes other than TAB and LF, so its output is always a valid JSON string.
+- **Tests.** `tests/unit/models_sync.bats` (154 cases), `tests/integration/update-models.bats` (53), rewritten `tests/unit/model_tiers.bats` (9, temp copies only). Final regression set: 1171 pass, 22 fail, 6 skip across 54 suites; all 22 failures match the main baseline.
+
+**Adopter impact**: the first `/aod.update` that carries this feature installs `aod.models.yaml` with template values and adds `effort:` to every agent. From then on, changes made through `/aod.models` survive updates, and a new template default is offered only for a key the person hasn't changed. Walkthrough: [docs/guides/MODEL_EFFORT_CONFIG.md](../../guides/MODEL_EFFORT_CONFIG.md).
+
+See [plan.md](../../../specs/208-model-effort-config/plan.md) (D-A..D-F) + [spec.md](../../../specs/208-model-effort-config/spec.md) + [data-model.md](../../../specs/208-model-effort-config/data-model.md). No new ADR: [ADR-014](../02_ADRs/ADR-014-per-agent-model-tiering-alias-convention.md) carries Amendment 2026-11-29 (settings file, `effort:`, corrected resolution order). No new pattern: one person-owned settings file applied to a fetched tree before compare is a single instance, below the Rule of Three.
+

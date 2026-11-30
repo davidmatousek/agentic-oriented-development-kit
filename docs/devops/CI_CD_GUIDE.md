@@ -193,6 +193,10 @@ bash .aod/scripts/bash/stack-contract-lint.sh --all
 
 # Stack contract (F130 — single pack, fastest while iterating on one STACK.md)
 bash .aod/scripts/bash/stack-contract-lint.sh stacks/<pack>/STACK.md
+
+# Model settings (F208 — agent files match aod.models.yaml; exit 1 on drift)
+make models-check
+# Fix drift: make models-sync (applies aod.models.yaml to .claude/agents/)
 ```
 
 Exit code `0` means you're clean. A non-zero exit prints divergences in the compiler-diagnostic format listed above.
@@ -404,6 +408,20 @@ Why-this-matters: F129's initial implementation shipped with 514 BATS tests, non
 **New exit code: 13 — `placeholder-drift`**: emitted by `scripts/update.sh --check-placeholders` when legacy placeholder occurrences are detected outside the canonical 12-member `AOD_CANONICAL_PLACEHOLDERS` set defined in `.aod/scripts/bash/template-substitute.sh`. Findings format: `<file>:<line>: {{<name>}}` per occurrence on stdout, followed by a migration-guide table. The exit code is **additive** to the existing F129 taxonomy (0–5) and F139 taxonomy (10–12) — CI consumers that branch on update-script exit codes should add explicit handling for `13)` if they call `make update --check-placeholders` from automation. Stable forever.
 
 PRD: `docs/product/02_PRD/134-update-bootstrap-placeholder-migration-2026-04-24.md`. Spec: `specs/134-update-bootstrap-placeholder-migration/spec.md`. Adopter walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md`.
+
+### Feature 208 Model & Effort Settings BATS Suites (2026-11-29)
+
+**Added in Feature 208** (PR #230, merge commit `a1f3293`). `aod.models.yaml` at the repo root is the single place each agent's `model:` and `effort:` are set; `.aod/scripts/bash/models-sync.sh` applies it to `.claude/agents/*.md`. No new CI workflow, no new secrets, no new Docker service.
+
+- **New suites** (run by `bats tests/unit/ tests/integration/`): `tests/unit/models_sync.bats` (154 cases), `tests/unit/model_tiers.bats` (rewritten, 9 cases; fails when `aod.models.yaml`, `.aod/templates/aod.models.template.yaml` and the agent files disagree, and names the agent), `tests/integration/update-models.bats` (53 cases, the `scripts/update.sh` model-settings preview and offers step). `tests/unit/template-json.bats` gained cases. Fixtures: `tests/unit/fixtures/models/`, `tests/integration/_update_models_fixture.bash`.
+- **CI integration**: none. As with F132/F134, BATS is not yet wired into a workflow. The suites are bash 3.2 clean and were verified on macOS and in the `bash:3.2` Docker image (busybox awk). The extract suites (`extract-manifest`, `extract-deny-list`, `extract-content-reset`, `extract-end-to-end`) already fail at baseline in that image (fixture lacks `.aod/scaffold` and `docs/branding`: MISSING DIR). That is pre-existing, so judge a Linux run against a recorded baseline, not green.
+- **New Makefile targets**: `make models-sync` (apply) and `make models-check` (exit 1 on drift). `models-check` is a cheap gate an adopter can add to its own CI. It needs no network and no extra tools.
+- **Publish pre-flight (upstream template only)**: `scripts/extract.sh` (including `--dry-run`) now runs Step 0b before any copy. It exits 2 if `aod.models.yaml` and `.aod/templates/aod.models.template.yaml` are not byte-identical, or if `models-sync.sh --check` reports drift. The remedy is `cp aod.models.yaml .aod/templates/aod.models.template.yaml` and `make models-sync`. `aod.models.yaml` was added to `MANIFEST_ROOT_FILES`, so any new tracked file under this feature also needs `make extract-classify` (extract-coverage CI).
+- **Environment variables**: `models-sync.sh` reads none of its own. It only reports Claude Code overrides, printing a `note:` line when `CLAUDE_CODE_EFFORT_LEVEL` is set, or when `CLAUDE_CODE_SUBAGENT_MODEL` is set together with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`. Those variables beat the agent files at runtime. Do not pin them in CI or shell profiles unless you want them to override `aod.models.yaml` for every agent (see `docs/guides/MODEL_EFFORT_CONFIG.md`, "How Claude Code picks an agent's model and effort").
+- **`scripts/update.sh` in CI**: the `CI` dry-run default is unchanged. The preview gains a "Model settings (aod.models.yaml)" section. It never changes `aod.models.yaml` in `--yes`, `--json` or non-interactive runs (it prints `new default:` lines). A direct `--yes` run does revert an agent file edited by hand to the `aod.models.yaml` value. The update-script exit-code taxonomy is unchanged, and refusals from `models-sync.sh` never abort the update.
+- **Linux/bash:3.2 note**: `models-sync.sh` avoids `declare -A`, `readarray` and case-modifying expansions, and its awk was verified on macOS (BSD) awk and busybox awk.
+
+Adopter walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md` (release notes) and `docs/guides/MODEL_EFFORT_CONFIG.md`. PRD: `docs/product/02_PRD/208-model-effort-config-2026-11-28.md`. Spec: `specs/208-model-effort-config/spec.md`.
 
 ---
 

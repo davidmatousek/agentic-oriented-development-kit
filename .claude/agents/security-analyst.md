@@ -1,6 +1,7 @@
 ---
 name: security-analyst
 model: sonnet
+effort: high
 description: "Security vulnerability assessment, threat modeling, and dependency scanning. Use for security reviews, CVE analysis, and authentication/authorization validation."
 version: 2.0.0
 changelog:

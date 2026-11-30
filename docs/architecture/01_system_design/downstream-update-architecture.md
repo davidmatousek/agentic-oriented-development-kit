@@ -1,8 +1,8 @@
 # Downstream Update Architecture
 
 **Owner**: Architect
-**Last Updated**: 2026-04-19
-**Feature**: 129 — Downstream Template Update Mechanism with File-Ownership Manifest
+**Last Updated**: 2026-11-29
+**Feature**: 129 — Downstream Template Update Mechanism with File-Ownership Manifest (extended by Feature 208 — personalize phase and model settings)
 
 ---
 
@@ -59,7 +59,7 @@ graph TB
 
 ## Pull Flow: Upstream → Adopter
 
-Triggered by `make update` or `/aod.update`. Nine sub-phases matching the FR-005 atomicity sequence:
+Triggered by `make update` or `/aod.update`. Nine sub-phases matching the FR-005 atomicity sequence, plus the Feature 208 personalize phase (2b) between fetch and plan:
 
 ```mermaid
 sequenceDiagram
@@ -74,6 +74,7 @@ sequenceDiagram
     Libs-->>Script: Same-filesystem check (stat -f %d / -c %d)
     Script->>Upstream: 2. Fetch (git clone --depth=1 into temp)
     Upstream-->>Script: .aod/update-tmp/<uuid>/upstream/
+    Script->>Script: 2b. Personalize fetched copy (F208: placeholder pre-fill + installed models-sync.sh)
     Script->>Libs: 3. Load manifest + SHA-256 hash
     Libs-->>Script: Flag user→owned transitions
     Script->>Libs: 4. Plan operations (precedence resolution)
@@ -88,6 +89,27 @@ sequenceDiagram
     Script->>Script: 9. Cleanup (remove staging on success; preserve on failure)
     Script-->>Adopter: Exit 0 / 1-8 on failure
 ```
+
+---
+
+## Personalize Phase (Feature 208)
+
+`aod_update_personalize_upstream` runs once in `aod_update_main`, after `aod_update_fetch` and before `aod_update_plan`. It edits only files under the fetched copy (`$UPDATE_UPSTREAM_DIR`, inside the run dir), creates and deletes nothing, and runs in dry-run too, so the adopter tree is never touched before confirm. SHA, tag, manifest-hash and retag checks have already run on the pristine fetch; validate's no-symlink scan still runs after.
+
+1. **Placeholder pre-fill** (`_aod_update_prefill_placeholders`): when `.aod/personalization.env` exists, fetched tracked files that contain `{{` and resolve to `personalized` are substituted early, so an adopter whose files are already substituted compares equal and sees "Already up to date". Symlinked files, and files whose `<file>.tmp` side path already exists, are skipped (left to the stage-time path and to validate's diagnostics). A category-lookup failure is skipped silently, so plan stays the single reporter of coverage violations.
+2. **Model settings** (`_aod_update_models_hook`): runs only when the adopter's **installed** `.aod/scripts/bash/models-sync.sh` is a regular, non-symlink file; the fetched copy is never executed. Three subprocess runs, each rc captured without tripping `set -e`:
+
+| Run | Invocation (abridged) | Purpose |
+|-----|-----------------------|---------|
+| 1 | `--check --root <adopter> --config <adopter aod.models.yaml> --also <fetched agents>` | pending / differs / unlisted / notfound / invalid / override / custom events |
+| 2 | `sync --root <fetched> --config <adopter aod.models.yaml> --skip-invalid --also <adopter agents>` | Apply the person's settings to the fetched agents (the only write); `changed` events become "yours (template: X)" rows |
+| 3 | `--offers <adopter template ref> <fetched template ref>` | New template defaults, offered only for keys the person hasn't changed; skipped on a first update (no adopter template ref) |
+
+Return codes map to `[models] info …` events (`config-missing`, `config-refused`, `check-refused`, `agent-refused`, `models-error <rc>`); none abort `update.sh`, and exit codes are unchanged. Events are deduplicated in first-seen order into `UPDATE_MODELS_EVENTS`. If the sync pass failed, events that claim an apply or a keep are dropped.
+
+**Preview and JSON.** An agent file that differs only in frontmatter `model:`/`effort:` (path-gated to `.claude/agents/[a-z0-9]*.md`, frontmatter-scoped strip) is listed in a "Model settings" section instead of the owned-changes list; its operation stays `copy`, and the category count is annotated (`Modified 3 (1 in Model settings)`). Every differing key gets a row; a key no event explains gets a `reset` row. "Already up to date" gains `(N custom settings)` and still prints any section-triggering row. JSON adds one `models: <kind> …` string per routed event to `warnings[]`; `schema_version` stays `1.0`. Routing, footers and row texts are frozen in [specs/208-model-effort-config/contracts/update-preview.md](../../../specs/208-model-effort-config/contracts/update-preview.md).
+
+**`/aod.update` (Step 2).** Interactive: dry-run preview → confirm → `--yes` → one offer question (Adopt all / None / Pick) parsed from the apply run's output, each accepted offer one `models-sync.sh --set`. An explicit `--yes` applies once with no confirm and no offer question. Non-interactive or `--json` without `--yes` previews and stops. `--dry-run` always wins.
 
 ---
 
@@ -120,7 +142,7 @@ ignore|tests/**
 | `owned` | Overwritten on update (upstream verbatim) | Full overwrite |
 | `personalized` | Overwritten with placeholders re-applied | Overwrite + re-substitute |
 | `user` | Never touched, hidden from preview | Skip silently |
-| `scaffold` | Listed for CI coverage only (P0); copy-if-missing deferred to P1/129b | Skip (listed in coverage only) |
+| `scaffold` | Template provides a starter; the adopter owns it once present | Copy when missing; never overwrite (a dangling symlink counts as present) |
 | `merge` | Previewed with warning; 3-way merge deferred to P1/129b | Warn-and-skip |
 | `ignore` | Excluded from coverage check; not touched | Skip silently |
 
@@ -267,6 +289,7 @@ Five bash 3.2 function libraries (all **sourced**, not executed — [Function Li
 - **Post-write residual placeholder validator**: defense against upstream-introduced unknown placeholders.
 - **Fetch fresh manifest each run + hash tracking**: reduces drift, surfaces adversarial re-categorization.
 - **Hardcoded guard list embedded in script (not library)**: tamper resistance — overrides manifest regardless of upstream contents.
+- **Personalize the fetched copy before compare (Feature 208)**: placeholders and the person's model settings are applied to the fetched tree, so preview and apply see only real template changes; only installed code runs, and nothing outside the run dir is written before confirm.
 
 ---
 
@@ -278,3 +301,4 @@ Five bash 3.2 function libraries (all **sourced**, not executed — [Function Li
 - [Atomic File Write pattern](../03_patterns/README.md#pattern-atomic-file-write) — applied at the transaction level for the version pin commit
 - [DOWNSTREAM_UPDATE.md](../../guides/DOWNSTREAM_UPDATE.md) — adopter walkthrough
 - Feature spec: `specs/129-downstream-template-update/spec.md` (FR-001 through FR-013)
+- Feature 208 plan: `specs/208-model-effort-config/plan.md` (D-B hook, D-C `/aod.update`); [ADR-014](../02_ADRs/ADR-014-per-agent-model-tiering-alias-convention.md) Amendment 2026-11-29; [MODEL_EFFORT_CONFIG.md](../../guides/MODEL_EFFORT_CONFIG.md)

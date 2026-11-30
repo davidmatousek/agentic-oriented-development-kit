@@ -22,7 +22,7 @@ Technology choices and justifications
 High-level system design and component diagrams
 - `README.md` - System architecture overview (auto-scaffolded from plan.md by `/aod.project-plan` after Architect sign-off)
 - `upstream-sync-architecture.md` - Maintainer-side `user → PLSK` extraction pipeline: directory allow-list, five-layer defense, classification snapshot CI gate (Feature 128)
-- `downstream-update-architecture.md` - Adopter-side update flow: manifest model, atomicity contract, concurrency model (Feature 129)
+- `downstream-update-architecture.md` - Adopter-side update flow: manifest model, atomicity contract, concurrency model (Feature 129); personalize phase and model settings preview (Feature 208)
 - Component interaction diagrams
 - Data flow diagrams
 
@@ -40,7 +40,7 @@ Significant technical decisions with context and trade-offs
 - `ADR-011-multi-flag-opt-out-and-step-insertion-pattern.md` - Multi-flag opt-out pattern and step insertion convention for `/aod.build` (Feature 080)
 - `ADR-012-stack-pack-test-contract.md` - Declarative test contract with stable exit-code taxonomy in stack packs (Feature 130)
 - `ADR-013-delivery-verification-first.md` - Hard-default delivery gate, deterministic scope guard, three-channel halt protocol, additive exit codes 10/11/12 (Feature 139)
-- `ADR-014-per-agent-model-tiering-alias-convention.md` - Per-agent model tiering via alias frontmatter (stable alias over pinned version) (Feature 178)
+- `ADR-014-per-agent-model-tiering-alias-convention.md` - Per-agent model tiering via alias frontmatter (stable alias over pinned version) (Feature 178; amended Feature 208: `aod.models.yaml` settings file, `effort:`, corrected resolution order)
 - `ADR-015-canonical-dod-source.md` - Constitution Principle VII is the canonical Definition of Done; `DEFINITION_OF_DONE.md` is the conforming procedure doc (authority pointer points up) (Feature 180)
 - `ADR-NNN-decision-title.md` - Individual ADRs
 

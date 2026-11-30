@@ -206,6 +206,18 @@ bats tests/unit/ tests/integration/
 
 See `docs/devops/CI_CD_GUIDE.md` → "BATS Test Harness Setup" for install guidance.
 
+### Model & Effort Settings (Feature 208)
+
+Each agent's `model:` and `effort:` are set in `aod.models.yaml` at the repo root and applied to `.claude/agents/*.md`:
+
+```bash
+make models-sync    # apply aod.models.yaml to the agent files
+make models-check   # report drift; exit 1 if any
+bash .aod/scripts/bash/models-sync.sh --show   # settings table
+```
+
+In Claude Code, `/aod.models` does the same and can change a value. If `CLAUDE_CODE_EFFORT_LEVEL` is set in your shell, it overrides every agent's effort; `CLAUDE_CODE_SUBAGENT_MODEL` overrides the model only together with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`. The tool prints a `note:` line when either applies. No Docker service, port or other setup is involved. Guide: `docs/guides/MODEL_EFFORT_CONFIG.md`.
+
 ---
 
 ## Pre-F129 Adopter Bootstrap (Feature 134)

@@ -118,19 +118,20 @@ These are tools used by the AOD Kit itself (not the adopter's application stack)
 | `.aod/scripts/bash/backlog-regenerate.sh` | Regenerate product backlog from GitHub Issues; triggers board reconciliation after BACKLOG.md write (guarded by `aod_gh_check_board`) | Pre-022, extended Feature 121 |
 | `.aod/scripts/bash/template-manifest.sh` | Line-delimited manifest parser + category lookup + glob match + precedence resolution (`while read` + `case`, bash 3.2); powers `/aod.update` | Feature 129 |
 | `.aod/scripts/bash/template-validate.sh` | Path sanitization (`..`, `~`, absolute-path reject), symlink rejection, residual placeholder scan; assertion helpers used by both update and sync flows | Feature 129 |
-| `.aod/scripts/bash/template-json.sh` | JSON output helpers, `schema_version: 1.0` | Feature 129 |
+| `.aod/scripts/bash/template-json.sh` | JSON output helpers, `schema_version: 1.0`; `aod_template_json_escape` drops control bytes other than TAB/LF so output is always a valid JSON string (F208) | Feature 129, extended Feature 208 |
 | `.aod/scripts/bash/template-git.sh` | HTTPS upstream fetch (standalone `git clone --depth=1`), diff computation, retag detection, same-filesystem device-number helper (`stat -f %d` on BSD / `stat -c %d` on GNU) | Feature 129 |
 | `.aod/scripts/bash/template-substitute.sh` | 12-placeholder canonical list (single source of truth, refactored from `init.sh:117-161`) + bash parameter-expansion literal-replace + `.aod/personalization.env` loader | Feature 129 |
 | `.aod/scripts/bash/stack-contract-lint.sh` | Bash 3.2 fenced-YAML parser + schema validator for stack pack test contracts (3-key schema: `test_command` + XOR(`e2e_command`, `e2e_opt_out`)). Stable exit-code taxonomy (0/1/2/3/4/5); single-file and `--all` repo-wide modes; `awk` range match on HTML sentinel comments for block extraction; compiler-diagnostic stderr format (`[aod-stack-contract] <file>:<line>: <SEVERITY>: <message>`); inline `CONTENT_PACKS=()` allowlist for content-only packs (e.g., knowledge-system) | Feature 130 |
 | `.aod/scripts/bash/bootstrap.sh` | Bootstrap subcommand implementation invoked from `scripts/update.sh --bootstrap`. Owns: overwrite-guard (FR-002-a) and PLSK-fingerprint guard (FR-002-b); upstream URL resolution via `CANONICAL_URL` extraction or env (FR-003); shallow-clone orchestration via F129 `aod_template_fetch_upstream`; 8-auto + 4-prompt placeholder discovery (FR-006); confirmation UX via F129 `aod_update_confirm` (FR-007); atomic writes via F129 `aod_template_init_personalization` + `aod_template_write_version_file` (FR-004, FR-008); F132 rc-capture brackets at every helper call site (FR-017) | Feature 134 |
 | `.aod/scripts/bash/check-placeholders.sh` | Placeholder drift scanner invoked from `scripts/update.sh --check-placeholders`. Owns: scope computation from `git ls-files` minus exclusion list (FR-011); detection pattern `{{[A-Z_][A-Z0-9_]*}}` (FR-012); canonical-set filter against `AOD_CANONICAL_PLACEHOLDERS` (FR-013); `LEGACY_MAP` definition + version-stamped migration-table emitter (FR-015); flag-only enforcement — zero mutation of adopter files under any circumstance (FR-016); exit code 13 on drift (non-colliding with F129 0–10 and F139 10–12, allocated under [ADR-013](../02_ADRs/ADR-013-delivery-verification-first.md) additive-only philosophy) | Feature 134 |
+| `.aod/scripts/bash/models-sync.sh` | Single writer of agent `model:`/`effort:` frontmatter from `aod.models.yaml`. Executed, not sourced; self-contained (sources nothing, never `eval`s input). Modes `sync [<agent>]`, `--check`, `--show`, `--set`, `--offers`; `--machine` prints `[models]` event lines. One POSIX `awk` parser (macOS awk, mawk, busybox awk). Two-pass all-or-nothing writes via `mktemp` + `cp -p` + `mv`; refuses symlinked or out-of-root agent dirs. Exit 0/1/2/3/4. Called by `/aod.models`, `scripts/update.sh` (installed copy only) and `scripts/extract.sh` Step 0b | Feature 208 |
 
 **Maintainer-facing CLI entry points** (not libraries — executed directly):
 | Script | Purpose | Added |
 |--------|---------|-------|
-| `scripts/update.sh` | Adopter-facing CLI — `make update` / `/aod.update` entry point. Reads manifest, fetches upstream, stages, applies atomically. Embeds hardcoded user-owned guard list (FR-007) for tamper resistance. **Feature 134 added** two additive, mutually-exclusive subcommand branches: `--bootstrap` (delegates to `.aod/scripts/bash/bootstrap.sh`; also reachable via `make update-bootstrap`) and `--check-placeholders` (delegates to `.aod/scripts/bash/check-placeholders.sh`; exit 13 on drift). Default `make update` happy path is unchanged. | Feature 129 (extended Feature 134) |
+| `scripts/update.sh` | Adopter-facing CLI — `make update` / `/aod.update` entry point. Reads manifest, fetches upstream, stages, applies atomically. Embeds hardcoded user-owned guard list (FR-007) for tamper resistance. **Feature 134 added** two additive, mutually-exclusive subcommand branches: `--bootstrap` (delegates to `.aod/scripts/bash/bootstrap.sh`; also reachable via `make update-bootstrap`) and `--check-placeholders` (delegates to `.aod/scripts/bash/check-placeholders.sh`; exit 13 on drift). Default `make update` happy path is unchanged. **Feature 208 added** `aod_update_personalize_upstream` between fetch and plan: pre-fills placeholders in fetched `personalized` files and applies the adopter's `aod.models.yaml` to the fetched agents with the installed `models-sync.sh`; preview gains a Model settings section, JSON gains `models:` warnings. Exit codes unchanged. | Feature 129 (extended Features 134, 208) |
 | `scripts/check-manifest-coverage.sh` | Bash 3.2 validator — iterates `git ls-files`, asserts each file is categorized in the manifest. Runs in CI (Docker `bash:3.2` to catch bash-4+ regressions in the validator itself) and optionally as a pre-commit hook | Feature 129 |
-| `scripts/extract.sh` | Maintainer-facing `user → PLSK` extraction pipeline. Directory allow-list (`MANIFEST_DIRS` + `MANIFEST_ROOT_FILES`), externalized content-reset templates under `scripts/reset-templates/`, five-layer defense bundle (allow-list / residual scan / deny-list regex / safe-path assert / fail-loud template existence) | Pre-128 (refactored F128) |
+| `scripts/extract.sh` | Maintainer-facing `user → PLSK` extraction pipeline. Directory allow-list (`MANIFEST_DIRS` + `MANIFEST_ROOT_FILES`), externalized content-reset templates under `scripts/reset-templates/`, five-layer defense bundle (allow-list / residual scan / deny-list regex / safe-path assert / fail-loud template existence). **Feature 208**: `aod.models.yaml` added to `MANIFEST_ROOT_FILES`; Step 0b model-settings pre-flight (exit 2 on drift) | Pre-128 (refactored F128, extended F208) |
 | `scripts/check-extract-coverage.sh` | Bash 3.2 validator — iterates `git ls-files`, classifies each file against `MANIFEST_DIRS` + `MANIFEST_ROOT_FILES` + `.extractignore`, diffs against `scripts/extract-classification.txt` snapshot. Runs in CI (Docker `bash:3.2`) to catch manifest ↔ tracked-file drift at PR time | Feature 128 |
 | `scripts/sync-upstream.sh` | Legacy maintainer-only sync helper. Non-interactive flags (`--yes`, `--dry-run`, etc.) added to support CI/automation paths; no-flags default preserves interactive prompts | Pre-128 (extended F128) |
 
@@ -241,6 +242,24 @@ See [upstream-sync-architecture.md](../01_system_design/upstream-sync-architectu
 **CI enforcement**: `.github/workflows/manifest-coverage.yml` (the upstream template's first CI workflow) runs `scripts/check-manifest-coverage.sh` in a `bash:3.2` Docker container on every push/PR. `actions/checkout` SHA-pinned (not `@v4`), `permissions: contents: read`, concurrency group with `cancel-in-progress`.
 
 See [downstream-update-architecture.md](../01_system_design/downstream-update-architecture.md) for the full topology and atomicity contract.
+
+---
+
+### Model & Effort Settings (Feature 208)
+
+**Files**: `aod.models.yaml` (repo root; person-owned, manifest `scaffold`: copied when missing, never overwritten) and `.aod/templates/aod.models.template.yaml` (template reference, `owned`). One line per agent: `<agent>: { model: <m>, effort: <e> }`. Allowed models `opus | sonnet | haiku | fable | inherit`; efforts `low | medium | high | xhigh | max`; pinned `claude-*` IDs refused.
+
+**Why a line-per-agent flow-map subset, not full YAML**: the same bash 3.2 / no-`yq` constraint as the Feature 129 manifest (`yq` rejected as a new dependency, [research R-1](../../../specs/208-model-effort-config/research.md)). One POSIX `awk` program in `models-sync.sh` parses it; nothing else parses it (`extract.sh` only byte-compares it).
+
+**Writer**: `.aod/scripts/bash/models-sync.sh` only. `/aod.models` (conversational front end) and `/aod.update` call it; neither edits the file or agent frontmatter directly.
+
+**Makefile targets**:
+| Target | Purpose |
+|--------|---------|
+| `make models-sync` | Apply `aod.models.yaml` to `.claude/agents/` |
+| `make models-check` | Exit 1 when any agent differs from `aod.models.yaml` |
+
+**No new dependencies**: bash 3.2, POSIX `awk`, `sed`, `cmp`, `mktemp`; bats-core for tests. Resolution order and tier guidance: [ADR-014](../02_ADRs/ADR-014-per-agent-model-tiering-alias-convention.md) Amendment 2026-11-29. Adopter guide: [MODEL_EFFORT_CONFIG.md](../../guides/MODEL_EFFORT_CONFIG.md).
 
 ---
 

@@ -1,6 +1,6 @@
 # Agentic-Oriented-Development-Kit - Common Commands
 
-.PHONY: help init check update update-bootstrap spec plan tasks analyze review-spec review-plan
+.PHONY: help init check update update-bootstrap spec plan tasks analyze review-spec review-plan models-sync models-check
 
 help: ## Show this help message
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -16,6 +16,12 @@ update: ## Apply upstream template updates (upstream → downstream); pass flags
 
 update-bootstrap: ## Bootstrap pre-F129 adopter — writes .aod/aod-kit-version + .aod/personalization.env (Feature 134). YES=1 for non-interactive; pass extra flags via ARGS='...'
 	@./scripts/update.sh --bootstrap $(if $(YES),--yes,) $(ARGS)
+
+models-sync: ## Apply aod.models.yaml model/effort settings to .claude/agents/
+	@bash .aod/scripts/bash/models-sync.sh
+
+models-check: ## Check agents match aod.models.yaml (exit 1 on drift)
+	@bash .aod/scripts/bash/models-sync.sh --check
 
 # Triad Workflow shortcuts
 spec: ## Run /aod.spec
