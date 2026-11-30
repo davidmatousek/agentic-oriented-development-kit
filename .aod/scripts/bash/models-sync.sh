@@ -42,7 +42,7 @@ _AOD_MODELS_ALLOWED_MODELS="opus sonnet haiku fable inherit"
 _AOD_MODELS_ALLOWED_EFFORTS="low medium high xhigh max"
 _AOD_MODELS_TMPS=""
 _AOD_MODELS_BAD=0
-_AOD_MODELS_CHANGED=0
+_AOD_MODELS_USAGE='usage: models-sync.sh [sync [<agent>]] | --check | --show | --set <agent> <model|effort> <value> | --offers <old> <new> [--root <dir>] [--config <file>] [--skip-invalid] [--also <dir>] [--machine]'
 
 # -----------------------------------------------------------------------------
 # awk programs. No backslash escapes inside regexes (busybox awk): tab, CR and
@@ -276,7 +276,7 @@ _aod_models_write_fail() { # <code> <tmp or ""> <message>
 
 _aod_models_usage_err() { # <message>
   printf 'models-sync.sh: %s\n' "$1" >&2
-  printf 'usage: models-sync.sh [sync [<agent>]] | --check | --show | --set <agent> <model|effort> <value> | --offers <old> <new> [--root <dir>] [--config <file>] [--skip-invalid] [--also <dir>] [--machine]\n' >&2
+  printf '%s\n' "$_AOD_MODELS_USAGE" >&2
   exit 2
 }
 
@@ -383,7 +383,10 @@ _aod_models_ev() { # <kind> <fields...>
       printf '%s: aod.models.yaml says %s %s, but the agent file still has %s (not applied yet). Run: /aod.models sync\n' "$1" "$2" "$4" "$3"
       ;;
     differs)
-      printf '%s: the agent file has %s %s, but aod.models.yaml says %s (the agent file was edited directly). Run /aod.models to choose.\n' "$1" "$2" "$3" "$4"
+      local have=$3 want=$4
+      [ "$have" = "-" ] && have="(not set)"
+      [ "$want" = "-" ] && want="(not set)"
+      printf '%s: the agent file has %s %s, but aod.models.yaml says %s (the agent file was edited directly). Run /aod.models to choose.\n' "$1" "$2" "$have" "$want"
       ;;
     unlisted)
       printf '%s: not in aod.models.yaml (it keeps the values in its own agent file).\n' "$1"
@@ -448,28 +451,25 @@ aod_models_parse() {
 }
 
 # aod_models_validate <file>: sets CFG_VALID ("name model effort line" rows),
-# CFG_INV ("line reason agent value extra" rows), NAMED / NAMED_SP (agents a
+# CFG_INV ("line reason agent value extra" rows), NAMED (agents a
 # settings line names: valid lines, and invalid lines whose agent field isn't -).
 aod_models_validate() {
   local recs f1 f2 f3 f4 f5 f6
   CFG_VALID=""
   CFG_INV=""
   NAMED=""
-  NAMED_SP=" "
   recs=$(aod_models_parse "$1") || _aod_models_die 3 "aod.models.yaml can't be read; nothing was changed."
   while IFS=$'\t' read -r f1 f2 f3 f4 f5 f6; do
     if [ -z "$f1" ]; then continue; fi
     if [ "$f2" = "INVALID" ]; then
       CFG_INV="$CFG_INV$f1 $f3 $f4 $f5 $f6"$'\n'
-      if [ "$f4" != "-" ] && ! _aod_models_in_set "$f4" "$NAMED_SP"; then
+      if [ "$f4" != "-" ] && ! _aod_models_in_set "$f4" "$NAMED"; then
         NAMED="$NAMED $f4"
-        NAMED_SP="$NAMED_SP$f4 "
       fi
     else
       CFG_VALID="$CFG_VALID$f2 $f3 $f4 $f1"$'\n'
-      if ! _aod_models_in_set "$f2" "$NAMED_SP"; then
+      if ! _aod_models_in_set "$f2" "$NAMED"; then
         NAMED="$NAMED $f2"
-        NAMED_SP="$NAMED_SP$f2 "
       fi
     fi
   done <<EOF
@@ -558,14 +558,12 @@ EOF
 _aod_models_targets() { # <agent filter or "">
   local a vl
   TARGETS=""
-  TARGETS_SP=" "
   NOTFOUND=""
   for a in $NAMED; do
     if [ -n "$1" ] && [ "$a" != "$1" ]; then continue; fi
     vl=$(_aod_models_get "$CFG_VALID" "$a" line) || vl=""
     if _aod_models_exists "$AGENTS/$a.md"; then
       TARGETS="$TARGETS $a"
-      TARGETS_SP="$TARGETS_SP$a "
     elif [ -n "$vl" ]; then
       if [ -n "$ALSO" ] && _aod_models_exists "$ALSO/$a.md"; then
         :
@@ -584,7 +582,7 @@ _aod_models_fm_read() { # <file> -> "OK m e" | "NOFM"
 # Pass 1: target checks in the contract order. Fills STATE ("agent model effort 0")
 # and, for sync under --skip-invalid, ALSOSTATE for invalid-named agents.
 _aod_models_pass1() { # <writing 0|1> <alsoread 0|1>
-  local a f fm ok m e bad=0 vl af
+  local a f fm m e bad=0 vl af
   STATE=""
   ALSOSTATE=""
   for a in $TARGETS; do
@@ -602,7 +600,7 @@ _aod_models_pass1() { # <writing 0|1> <alsoread 0|1>
     fm=$(_aod_models_fm_read "$f") || fm="READFAIL"
     case "$fm" in
       "OK "*)
-        read -r ok m e <<<"$fm"
+        read -r _ m e <<<"$fm"
         STATE="$STATE$a $m $e 0"$'\n'
         ;;
       READFAIL)
@@ -625,7 +623,7 @@ _aod_models_pass1() { # <writing 0|1> <alsoread 0|1>
           fm=$(_aod_models_fm_read "$af") || fm="READFAIL"
           case "$fm" in
             "OK "*)
-              read -r ok m e <<<"$fm"
+              read -r _ m e <<<"$fm"
               # C2: these values reach awk -v (which expands backslash escapes), so
               # carry only plain tokens; anything else counts as "no value" (-).
               case "$m" in *[!A-Za-z0-9._-]*) m="-" ;; esac
@@ -666,42 +664,37 @@ _aod_models_last_byte_missing_newline() { # <file>
   return 1
 }
 
-# Every step is checked by hand; a failure removes the temp file, leaves the real
-# file untouched and exits 4 (G1-CP RC-1).
-_aod_models_write_agent() { # <agent> <new model|""> <new effort|"">
-  local f="$AGENTS/$1.md" tmp="" nonl=0 rc=0 msg
-  msg="$1.md couldn't be written; it was left as it was. Agents marked ✓ above were changed."
-  tmp=$(mktemp "$AGENTS/.aod-models.XXXXXX") || _aod_models_write_fail 4 "" "$msg"
+# Rewrites <file> through <awk-prog> via a temp file in the same folder. Every
+# step is checked by hand; a failure removes the temp file, leaves the real file
+# untouched and exits <code> (G1-CP RC-1).
+_aod_models_rewrite() { # <file> <code> <msg> <awk-prog> [awk -v args...]
+  local f=$1 code=$2 msg=$3 prog=$4 dir tmp="" nonl=0 rc=0
+  shift 4
+  dir=$(dirname "$f") || _aod_models_write_fail "$code" "" "$msg"
+  tmp=$(mktemp "$dir/.aod-models.XXXXXX") || _aod_models_write_fail "$code" "" "$msg"
   _aod_models_register_tmp "$tmp"
-  cp -p "$f" "$tmp" || _aod_models_write_fail 4 "$tmp" "$msg"
+  cp -p "$f" "$tmp" || _aod_models_write_fail "$code" "$tmp" "$msg"
   _aod_models_last_byte_missing_newline "$f" || rc=$?
   case $rc in
     0) nonl=1 ;;
     1) ;;
-    *) _aod_models_write_fail 4 "$tmp" "$msg" ;;
+    *) _aod_models_write_fail "$code" "$tmp" "$msg" ;;
   esac
-  awk -v wm="$2" -v we="$3" -v nonl="$nonl" "$_AOD_MODELS_WRITE_AWK" < "$f" > "$tmp" || _aod_models_write_fail 4 "$tmp" "$msg"
-  mv -f "$tmp" "$f" || _aod_models_write_fail 4 "$tmp" "$msg"
+  awk "$@" -v nonl="$nonl" "$prog" < "$f" > "$tmp" || _aod_models_write_fail "$code" "$tmp" "$msg"
+  mv -f "$tmp" "$f" || _aod_models_write_fail "$code" "$tmp" "$msg"
   return 0
 }
 
+_aod_models_write_agent() { # <agent> <new model|""> <new effort|"">
+  _aod_models_rewrite "$AGENTS/$1.md" 4 \
+    "$1.md couldn't be written; it was left as it was. Agents marked ✓ above were changed." \
+    "$_AOD_MODELS_WRITE_AWK" -v wm="$2" -v we="$3"
+}
+
 _aod_models_write_config() { # <mode> <ln> <name> <model> <effort>
-  local dir tmp="" nonl=0 rc=0 msg
-  msg="aod.models.yaml couldn't be written; it was left as it was. Nothing was changed."
-  dir=$(dirname "$CONFIG") || _aod_models_write_fail 3 "" "$msg"
-  tmp=$(mktemp "$dir/.aod-models.XXXXXX") || _aod_models_write_fail 3 "" "$msg"
-  _aod_models_register_tmp "$tmp"
-  cp -p "$CONFIG" "$tmp" || _aod_models_write_fail 3 "$tmp" "$msg"
-  _aod_models_last_byte_missing_newline "$CONFIG" || rc=$?
-  case $rc in
-    0) nonl=1 ;;
-    1) ;;
-    *) _aod_models_write_fail 3 "$tmp" "$msg" ;;
-  esac
-  awk -v mode="$1" -v ln="$2" -v name="$3" -v nm="$4" -v ne="$5" -v nonl="$nonl" \
-    "$_AOD_MODELS_CFG_AWK" < "$CONFIG" > "$tmp" || _aod_models_write_fail 3 "$tmp" "$msg"
-  mv -f "$tmp" "$CONFIG" || _aod_models_write_fail 3 "$tmp" "$msg"
-  return 0
+  _aod_models_rewrite "$CONFIG" 3 \
+    "aod.models.yaml couldn't be written; it was left as it was. Nothing was changed." \
+    "$_AOD_MODELS_CFG_AWK" -v mode="$1" -v ln="$2" -v name="$3" -v nm="$4" -v ne="$5"
 }
 
 # -----------------------------------------------------------------------------
@@ -712,18 +705,13 @@ _aod_models_write_config() { # <mode> <ln> <name> <model> <effort>
 aod_models_sync() {
   local filter="${1:-}" quiet="${2:-0}" a nf l reason agent value extra
   local cm ce wm we am ae vl changed=0 wmc wec
-  if [ -n "$filter" ] && ! _aod_models_in_set "$filter" "$NAMED_SP"; then
+  if [ -n "$filter" ] && ! _aod_models_in_set "$filter" "$NAMED"; then
     if [ "$MACHINE" != 1 ] && [ "$quiet" != 1 ]; then printf 'Nothing to change.\n'; fi
     _aod_models_overrides
     return 0
   fi
   if [ "$SKIP" = 1 ]; then
-    while IFS=' ' read -r l reason agent value extra; do
-      if [ -z "$l" ]; then continue; fi
-      _aod_models_ev_invalid "$l" "$reason" "$agent" "$value" "$extra"
-    done <<EOF
-$CFG_INV
-EOF
+    _aod_models_emit_invalids
   fi
   _aod_models_targets "$filter"
   _aod_models_pass1 1 1
@@ -756,7 +744,6 @@ EOF
     if [ -z "$wmc" ] && [ -z "$wec" ]; then continue; fi
     _aod_models_write_agent "$a" "$wmc" "$wec"
     changed=1
-    _AOD_MODELS_CHANGED=1
     if [ -n "$wmc" ]; then _aod_models_ev changed "$a" model "$cm" "$wmc"; fi
     if [ -n "$wec" ]; then _aod_models_ev changed "$a" effort "$ce" "$wec"; fi
   done
@@ -771,10 +758,34 @@ EOF
 # --check and --show
 # -----------------------------------------------------------------------------
 
+# One `invalid` event per CFG_INV row, in settings-file order.
+_aod_models_emit_invalids() {
+  local l reason agent value extra
+  while IFS=' ' read -r l reason agent value extra; do
+    if [ -z "$l" ]; then continue; fi
+    _aod_models_ev_invalid "$l" "$reason" "$agent" "$value" "$extra"
+  done <<EOF
+$CFG_INV
+EOF
+}
+
+# --show table row for <agent> <model> <effort>: appends to the caller's `rows`
+# and marks a value that differs from the caller's `tpl_list` with ` *`.
+_aod_models_add_row() {
+  local tm te mc=$2 ec=$3 tcell="-"
+  tm=$(_aod_models_get "$tpl_list" "$1" model) || tm=""
+  te=$(_aod_models_get "$tpl_list" "$1" effort) || te=""
+  if [ -n "$tm" ]; then
+    tcell="$tm/$te"
+    if [ "$2" != "$tm" ]; then mc="$2 *"; fi
+    if [ "$3" != "$te" ]; then ec="$3 *"; fi
+  fi
+  rows="$rows$1"$'\t'"$mc"$'\t'"$ec"$'\t'"$tcell"$'\n'
+}
+
 _aod_models_report() { # <check|show>
   local what=$1 a f fn m e cm ce tm te tpl_list rows="" unl="" custom=0
   local l reason agent value extra nf vl cfgm cfge key cur cfgv tv label
-  local mc ec tcell
   _aod_models_targets ""
   _aod_models_pass1 0 0
   tpl_list=$(_aod_models_read_valid_list "$ROOT/.aod/templates/aod.models.template.yaml") || exit 3
@@ -783,42 +794,22 @@ _aod_models_report() { # <check|show>
   for a in $TARGETS; do
     cm=$(_aod_models_get "$STATE" "$a" model)
     ce=$(_aod_models_get "$STATE" "$a" effort)
-    tm=$(_aod_models_get "$tpl_list" "$a" model) || tm=""
-    te=$(_aod_models_get "$tpl_list" "$a" effort) || te=""
-    mc=$cm
-    ec=$ce
-    tcell="-"
-    if [ -n "$tm" ]; then
-      tcell="$tm/$te"
-      if [ "$cm" != "$tm" ]; then mc="$cm *"; fi
-      if [ "$ce" != "$te" ]; then ec="$ce *"; fi
-    fi
-    rows="$rows$a"$'\t'"$mc"$'\t'"$ec"$'\t'"$tcell"$'\n'
+    _aod_models_add_row "$a" "$cm" "$ce"
   done
   for f in "$AGENTS"/[a-z0-9]*.md; do
     if [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
     fn=${f##*/}
     a=${fn%.md}
-    if _aod_models_in_set "$a" "$TARGETS_SP"; then continue; fi
-    if _aod_models_in_set "$a" "$NAMED_SP"; then continue; fi
+    if _aod_models_in_set "$a" "$TARGETS"; then continue; fi
+    if _aod_models_in_set "$a" "$NAMED"; then continue; fi
     if [ -L "$f" ] || [ ! -f "$f" ] || [ ! -r "$f" ]; then continue; fi
     a=$(_aod_models_safe_name "$a")
     f=$(_aod_models_fm_read "$f") || _aod_models_die 4 "$a.md isn't readable or writable; nothing was changed."
     case "$f" in
       "OK "*)
-        read -r l m e <<<"$f"
+        read -r _ m e <<<"$f"
         unl="$unl$a"$'\n'
-        tm=$(_aod_models_get "$tpl_list" "$a" model) || tm=""
-        te=$(_aod_models_get "$tpl_list" "$a" effort) || te=""
-        mc=$m
-        ec=$e
-        tcell="-"
-        if [ -n "$tm" ]; then
-          tcell="$tm/$te"
-          if [ "$m" != "$tm" ]; then mc="$m *"; fi
-          if [ "$e" != "$te" ]; then ec="$e *"; fi
-        fi
-        rows="$rows$a"$'\t'"$mc"$'\t'"$ec"$'\t'"$tcell"$'\n'
+        _aod_models_add_row "$a" "$m" "$e"
         ;;
     esac
   done
@@ -832,15 +823,10 @@ _aod_models_report() { # <check|show>
   fi
 
   # Events: invalid lines first, then per settings line, unlisted, custom, overrides.
-  while IFS=' ' read -r l reason agent value extra; do
-    if [ -z "$l" ]; then continue; fi
-    _aod_models_ev_invalid "$l" "$reason" "$agent" "$value" "$extra"
-  done <<EOF
-$CFG_INV
-EOF
+  _aod_models_emit_invalids
   while IFS=' ' read -r a cfgm cfge l; do
     if [ -z "$a" ]; then continue; fi
-    if _aod_models_in_set "$a" "$TARGETS_SP"; then
+    if _aod_models_in_set "$a" "$TARGETS"; then
       cm=$(_aod_models_get "$STATE" "$a" model)
       ce=$(_aod_models_get "$STATE" "$a" effort)
       for key in model effort; do
@@ -903,25 +889,19 @@ aod_models_show() {
 
 # aod_models_set <agent> <model|effort> <value>
 aod_models_set() {
-  local agent=$1 key=$2 val=$3 f="$AGENTS/$1.md" cm ce vl om oe nm ne old tm te l reason ag iv oldtok cfg_changed=0
+  local agent=$1 key=$2 val=$3 f="$AGENTS/$1.md" cm ce vl om oe nm ne old tm te tpl l reason ag iv oldtok cfg_changed=0
   _aod_models_prepare 1
   if ! _aod_models_exists "$f"; then
     _aod_models_die 4 "$agent.md isn't readable or writable; nothing was changed."
   fi
   TARGETS=$agent
-  TARGETS_SP=" $agent "
   _aod_models_pass1 1 0
   cm=$(_aod_models_get "$STATE" "$agent" model)
   ce=$(_aod_models_get "$STATE" "$agent" effort)
   vl=$(_aod_models_get "$CFG_VALID" "$agent" line) || vl=""
-  tm=""
-  te=""
-  if [ -f "$ROOT/.aod/templates/aod.models.template.yaml" ]; then
-    local tpl
-    tpl=$(_aod_models_read_valid_list "$ROOT/.aod/templates/aod.models.template.yaml") || exit 3
-    tm=$(_aod_models_get "$tpl" "$agent" model) || tm=""
-    te=$(_aod_models_get "$tpl" "$agent" effort) || te=""
-  fi
+  tpl=$(_aod_models_read_valid_list "$ROOT/.aod/templates/aod.models.template.yaml") || exit 3
+  tm=$(_aod_models_get "$tpl" "$agent" model) || tm=""
+  te=$(_aod_models_get "$tpl" "$agent" effort) || te=""
   if [ -n "$vl" ]; then
     om=$(_aod_models_get "$CFG_VALID" "$agent" model)
     oe=$(_aod_models_get "$CFG_VALID" "$agent" effort)
@@ -930,10 +910,10 @@ aod_models_set() {
     # value, else the template value, else a neutral default.
     om=$cm
     oe=$ce
-    if ! _aod_models_in_set "$om" "$_AOD_MODELS_ALLOWED_MODELS" || [ "$om" = "-" ]; then
+    if ! _aod_models_in_set "$om" "$_AOD_MODELS_ALLOWED_MODELS"; then
       om=${tm:-inherit}
     fi
-    if ! _aod_models_in_set "$oe" "$_AOD_MODELS_ALLOWED_EFFORTS" || [ "$oe" = "-" ]; then
+    if ! _aod_models_in_set "$oe" "$_AOD_MODELS_ALLOWED_EFFORTS"; then
       oe=${te:-medium}
     fi
   fi
@@ -999,12 +979,7 @@ aod_models_offers() {
   aod_models_validate "$CONFIG"
   old_list=$(_aod_models_read_valid_list "$1") || exit 3
   new_list=$(_aod_models_read_valid_list "$2") || exit 3
-  while IFS=' ' read -r l reason agent value extra; do
-    if [ -z "$l" ]; then continue; fi
-    _aod_models_ev_invalid "$l" "$reason" "$agent" "$value" "$extra"
-  done <<EOF
-$CFG_INV
-EOF
+  _aod_models_emit_invalids
   while IFS=' ' read -r a cm ce l; do
     if [ -z "$a" ]; then continue; fi
     om=$(_aod_models_get "$old_list" "$a" model) || continue
@@ -1069,7 +1044,7 @@ aod_models_main() {
       --skip-invalid) SKIP=1 ;;
       --machine) MACHINE=1 ;;
       -h | --help)
-        printf 'usage: models-sync.sh [sync [<agent>]] | --check | --show | --set <agent> <model|effort> <value> | --offers <old> <new> [--root <dir>] [--config <file>] [--skip-invalid] [--also <dir>] [--machine]\n'
+        printf '%s\n' "$_AOD_MODELS_USAGE"
         return 0
         ;;
       -*) _aod_models_usage_err "unknown option '$arg'" ;;

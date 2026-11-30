@@ -1182,7 +1182,6 @@ _aod_update_models_hook() {
     sync_rc="$rc"
     case "$rc" in
         0) sync_ev="$(printf '%s\n' "$out" | _aod_update_models_keep 'changed invalid notfound override')" ;;
-        1) info_ev="${info_ev}[models] info models-error 1"$'\n'; UPDATE_MODELS_SO_DISABLED=1 ;;
         3) info_ev="${info_ev}[models] info config-refused"$'\n' ;;
         4) info_ev="${info_ev}[models] info agent-refused"$'\n'; UPDATE_MODELS_SO_DISABLED=1 ;;
         *) info_ev="${info_ev}[models] info models-error $rc"$'\n'; UPDATE_MODELS_SO_DISABLED=1 ;;
@@ -1665,6 +1664,25 @@ _aod_update_models_select() {
         '$1 == "[models]" && $2 == k && (s == "" || $3 == s)'
 }
 
+# Claims each "[models] <kind> agent key a b" line of $2 whose agent and key
+# aren't in the caller's `claims` yet: adds the key to `claims` and the row to
+# _UMC_ROWS. Must run in the main shell, never in $(...): it updates the
+# caller's local `claims` (bash dynamic scope).
+_aod_update_models_claim() {
+    local NL=$'\n' _t kind f1 f2 f3 f4
+    _UMC_ROWS=""
+    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
+        if [ -z "$kind" ]; then continue; fi
+        case "$claims" in
+            *"${NL}${f1} ${f2}${NL}"*) continue ;;
+        esac
+        claims="${claims}${f1} ${f2}${NL}"
+        _UMC_ROWS="${_UMC_ROWS}[models] ${1} ${f1} ${f2} ${f3} ${f4}${NL}"
+    done <<EOF
+$2
+EOF
+}
+
 # -----------------------------------------------------------------------------
 # _aod_update_models_build
 # -----------------------------------------------------------------------------
@@ -1706,7 +1724,7 @@ _aod_update_models_build() {
             old="-"; new="-"
             if [ -n "$aline" ]; then old="$(_aod_update_fm_value "$aline")"; fi
             if [ -n "$uline" ]; then new="$(_aod_update_fm_value "$uline")"; fi
-            reset_cands="${reset_cands}${agent} ${key} ${old} ${new}${NL}"
+            reset_cands="${reset_cands}[models] reset ${agent} ${key} ${old} ${new}${NL}"
         done
     done
     UPDATE_MODELS_SO_PATHS="$so_paths"
@@ -1734,73 +1752,15 @@ _aod_update_models_build() {
 $(_aod_update_models_select invalid)
 EOF
 
-    # Rank 2: pending, differs.
-    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
-        if [ -z "$kind" ]; then continue; fi
-        case "$claims" in
-            *"${NL}${f1} ${f2}${NL}"*) continue ;;
-        esac
-        claims="${claims}${f1} ${f2}${NL}"
-        k_pend="${k_pend}[models] pending ${f1} ${f2} ${f3} ${f4}${NL}"
-    done <<EOF
-$(_aod_update_models_select pending)
-EOF
-    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
-        if [ -z "$kind" ]; then continue; fi
-        case "$claims" in
-            *"${NL}${f1} ${f2}${NL}"*) continue ;;
-        esac
-        claims="${claims}${f1} ${f2}${NL}"
-        k_diff="${k_diff}[models] differs ${f1} ${f2} ${f3} ${f4}${NL}"
-    done <<EOF
-$(_aod_update_models_select differs)
-EOF
-
-    # Rank 3: offer, yours (from --offers).
-    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
-        if [ -z "$kind" ]; then continue; fi
-        case "$claims" in
-            *"${NL}${f1} ${f2}${NL}"*) continue ;;
-        esac
-        claims="${claims}${f1} ${f2}${NL}"
-        k_offer="${k_offer}[models] offer ${f1} ${f2} ${f3} ${f4}${NL}"
-    done <<EOF
-$(_aod_update_models_select offer)
-EOF
-    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
-        if [ -z "$kind" ]; then continue; fi
-        case "$claims" in
-            *"${NL}${f1} ${f2}${NL}"*) continue ;;
-        esac
-        claims="${claims}${f1} ${f2}${NL}"
-        k_yours="${k_yours}[models] yours ${f1} ${f2} ${f3} ${f4}${NL}"
-    done <<EOF
-$(_aod_update_models_select yours)
-EOF
-
-    # Rank 4: reset (settings-only files only).
-    while IFS=' ' read -r f1 f2 f3 f4; do
-        if [ -z "$f1" ]; then continue; fi
-        case "$claims" in
-            *"${NL}${f1} ${f2}${NL}"*) continue ;;
-        esac
-        claims="${claims}${f1} ${f2}${NL}"
-        k_reset="${k_reset}[models] reset ${f1} ${f2} ${f3} ${f4}${NL}"
-    done <<EOF
-$reset_cands
-EOF
-
-    # Rank 5: changed (renders as `yours … (template: …)`).
-    while IFS=' ' read -r _t kind f1 f2 f3 f4; do
-        if [ -z "$kind" ]; then continue; fi
-        case "$claims" in
-            *"${NL}${f1} ${f2}${NL}"*) continue ;;
-        esac
-        claims="${claims}${f1} ${f2}${NL}"
-        k_changed="${k_changed}[models] changed ${f1} ${f2} ${f3} ${f4}${NL}"
-    done <<EOF
-$(_aod_update_models_select changed)
-EOF
+    # Ranks 2-5, highest first. Each claim keeps only rows whose agent and key
+    # no higher rank has claimed.
+    _aod_update_models_claim pending "$(_aod_update_models_select pending)"; k_pend=$_UMC_ROWS
+    _aod_update_models_claim differs "$(_aod_update_models_select differs)"; k_diff=$_UMC_ROWS
+    _aod_update_models_claim offer "$(_aod_update_models_select offer)"; k_offer=$_UMC_ROWS
+    _aod_update_models_claim yours "$(_aod_update_models_select yours)"; k_yours=$_UMC_ROWS
+    _aod_update_models_claim reset "$reset_cands"; k_reset=$_UMC_ROWS
+    # `changed` renders as `yours … (template: …)`.
+    _aod_update_models_claim changed "$(_aod_update_models_select changed)"; k_changed=$_UMC_ROWS
 
     # Assemble in the routing table's order.
     local routed="" g trig=0 w

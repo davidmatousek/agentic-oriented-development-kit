@@ -44,9 +44,10 @@ readonly AOD_TEMPLATE_JSON_SH_SOURCED=1
 #   0 always (sed never fails on well-formed input)
 # -----------------------------------------------------------------------------
 aod_template_json_escape() {
-    # Control bytes (other than TAB, escaped above, and LF) would make the JSON
-    # string invalid (RFC 8259) and can carry terminal escapes: drop them.
-    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g' | LC_ALL=C tr -d '\000-\010\013-\037\177'
+    # Control bytes (other than TAB, escaped first, and LF, which sed never sees)
+    # would make the JSON string invalid (RFC 8259) and can carry terminal
+    # escapes: the last expression drops them.
+    printf '%s' "$1" | LC_ALL=C sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g; s/[[:cntrl:]]//g'
 }
 
 # -----------------------------------------------------------------------------

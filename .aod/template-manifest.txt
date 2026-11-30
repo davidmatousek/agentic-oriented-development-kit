@@ -283,6 +283,11 @@ user|specs/**
 # Per-feature pr_per_cycle mode pins (Feature 204): adopter-owned, not shipped
 user|.aod/pr-mode/**
 
+# Project settings (pr_per_cycle, deliver.*, project_id): written by the adopter
+# and by aod_config_set_string after init, never shipped (the template ships
+# only .aod/config.json.example)
+user|.aod/config.json
+
 # Ephemeral session artifacts that happen to be tracked (closures are historic
 # feature summaries; handoff is cross-session context; archive is old run-state
 # snapshots — all adopter-owned)
