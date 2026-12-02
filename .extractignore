@@ -74,6 +74,7 @@ scripts/check-manifest-coverage.sh
 scripts/extract-classification.txt
 scripts/extract.sh
 scripts/reset-templates/
+scripts/retire-paths.sh
 
 # Branding generation specs (maintainer artifacts — the rendered .jpg ships
 # upstream as template branding, but its generation prompt does not; the spec
