@@ -56,6 +56,7 @@ All three workflows share the same bash:3.2 Docker pattern, SHA-pinned checkout 
 - **Exit code 0**: every tracked file matches a manifest entry
 - **Exit code 1**: uncategorized files — stderr reports `<path>:1: uncategorized (no manifest entry or ignore match)` (compiler-diagnostic format; GitHub Actions annotators parse it automatically)
 - **Local equivalent**: run `scripts/check-manifest-coverage.sh` before pushing, or install the opt-in pre-commit hook documented in `CONTRIBUTING.md`
+- **Also runs (F225)**: `scripts/retire-paths.sh --check` in the same container (validates `.aod/retired-paths.txt`), plus a second job, `retired-paths-bats`, that runs the F225 `update.sh` bats suites on bash 3.2 (Docker) and natively on `ubuntu-latest`. See `docs/devops/CI_CD_GUIDE.md` -> "Feature 225 Retired-Paths CI".
 
 ### Reference: Extract Coverage Workflow (F128)
 
@@ -133,7 +134,7 @@ Production ({{PRODUCTION_PLATFORM}}):
 - [Local Setup](01_Local/README.md)
 - [Staging Deployment](02_Staging/README.md)
 - [Production Deployment](03_Production/README.md)
-- [CI/CD Guide](CI_CD_GUIDE.md) — includes manifest-coverage + extract-coverage + stack-contract workflows, bash:3.2 Docker pattern, BATS harness, update-script env vars
+- [CI/CD Guide](CI_CD_GUIDE.md) — includes manifest-coverage + extract-coverage + stack-contract workflows, bash:3.2 Docker pattern, BATS harness, update-script env vars, retired-paths CI (feature 225)
 - [Downstream Template Update Guide](../guides/DOWNSTREAM_UPDATE.md) — authoritative adopter walkthrough for `make update` / `/aod.update`
 - [PLSK Maintainer Guide](../guides/PLSK_MAINTAINER_GUIDE.md) — authoritative walkthrough for extraction + sync-upstream (feature 128)
 - [Model & Effort Configuration Guide](../guides/MODEL_EFFORT_CONFIG.md) — `aod.models.yaml`, `make models-sync` / `make models-check`, and which environment variables override agent settings (feature 208)
@@ -319,6 +320,19 @@ The **Model & Effort Configuration** feature (PR #230, squash-merged as `a1f3293
 
 **Adopter action**: none at the DevOps layer. Staging and Production READMEs were intentionally left unchanged. Guide: `docs/guides/MODEL_EFFORT_CONFIG.md`. PRD: `docs/product/02_PRD/208-model-effort-config-2026-11-28.md`. Spec: `specs/208-model-effort-config/`.
 
+---
+
+## Feature 225 Additions (2026-11-30)
+
+The **Propagate Upstream Deletions** feature (PR #237, branch `225-propagate-upstream-deletions`) added `.aod/retired-paths.txt`, the `.aod/scripts/bash/template-retired.sh` library and the `scripts/retire-paths.sh` maintainer helper. `/aod.update` now removes files that upstream deleted or renamed from adopter projects that still hold an unchanged copy. Upstream template CI and publish tooling changed; adopters see no new infrastructure:
+
+- **CI changes (`manifest-coverage.yml`)**: the `check` job also runs `scripts/retire-paths.sh --check` in the same `bash:3.2` container. A new `retired-paths-bats` job runs the F225 bats suites twice: in a `bash:3.2` Docker container (installs `bats git python3`) and natively on `ubuntu-latest` as the non-root runner user. It is the first CI job to run `update.sh` bats suites. `actions/checkout` stays pinned by SHA (`11bd719...`, v4.2.2).
+- **No new secrets, environment variables or services.** `permissions: contents: read` is unchanged. The internal `AOD_RETIRED_API` constant and the `AOD_UPDATE_TEST_*` hooks are not public contract.
+- **Publish changes (upstream only)**: `scripts/extract.sh` Step 2b copies `.aod/retired-paths.txt` to the kit. `scripts/retire-paths.sh` is excluded from the kit via `.extractignore`. `make extract-classify` and the classification snapshot were regenerated.
+- **Coverage gap**: no CI job covers case-insensitive filesystems. Running the bats suites on macOS is a manual release gate for any change to `update.sh` case handling (architect finding L-3).
+- **No staging, production or local-environment changes.** `01_Local`, `02_Staging` and `03_Production` READMEs were intentionally left unchanged.
+
+**Adopter action**: none at the DevOps layer. CI wrappers around `make update` see no exit-code change. Details: `docs/devops/CI_CD_GUIDE.md` -> "Feature 225 Retired-Paths CI". Maintainer guide: `docs/guides/PLSK_MAINTAINER_GUIDE.md`. PRD: `docs/product/02_PRD/225-propagate-upstream-deletions-2026-11-29.md`. Spec and evidence: `specs/225-propagate-upstream-deletions/`.
 
 ---
 

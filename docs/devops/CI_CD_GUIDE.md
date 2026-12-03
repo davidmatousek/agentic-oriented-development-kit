@@ -27,7 +27,7 @@ This section documents three reference CI workflows that the upstream template u
 
 | Workflow | Feature | Protects |
 |----------|---------|----------|
-| `.github/workflows/manifest-coverage.yml` | F129 (downstream template update) | File-ownership invariant for `.aod/template-manifest.txt` |
+| `.github/workflows/manifest-coverage.yml` | F129 (downstream template update); F225 added two steps | File-ownership invariant for `.aod/template-manifest.txt`; `.aod/retired-paths.txt` validity; the F225 `update.sh` bats suites |
 | `.github/workflows/extract-coverage.yml` | F128 (directory-based extraction manifest) | Classification-snapshot invariant for `scripts/extract-classification.txt` |
 | `.github/workflows/stack-contract.yml` | F130 (Stack Pack Test Contract) | Test contract invariant for every `stacks/*/STACK.md` (excluding content-pack allowlist) |
 
@@ -53,6 +53,9 @@ All three workflows share the same CI pattern (bash:3.2 Docker, SHA-pinned check
 | Workflow file | `.github/workflows/manifest-coverage.yml` |
 | Validator script | `scripts/check-manifest-coverage.sh` (bash 3.2 compatible) |
 | Local invocation | `scripts/check-manifest-coverage.sh` |
+| Jobs | `check` (F129; F225 added a retired-paths `--check` step) and `retired-paths-bats` (F225) |
+
+**Added in Feature 225.** The workflow now has two jobs. See "Feature 225 Retired-Paths CI" below for what each runs.
 
 **Exit contract**:
 
@@ -236,7 +239,7 @@ See `CONTRIBUTING.md` for the authoritative install guide and the full `bash 3.2
 
 ### CI Integration (current status)
 
-BATS is **not yet wired into** `manifest-coverage.yml`, `extract-coverage.yml`, or `stack-contract.yml` — those workflows' sole jobs are their respective invariant checks. BATS tests are run locally during development and before PRs. A future CI workflow can opt in by adding a `bats tests/unit/ tests/integration/` step; the `bash:3.2` image already contains `bats` via `apk add bats` (Alpine base).
+BATS is wired into CI for **one set of suites only**: the Feature 225 `retired-paths-bats` job in `manifest-coverage.yml` (see "Feature 225 Retired-Paths CI"). `extract-coverage.yml` and `stack-contract.yml` do not run BATS, and every other suite is run locally during development and before PRs. A future CI workflow can opt in by adding a `bats tests/unit/ tests/integration/` step; the `bash:3.2` image already contains `bats` via `apk add bats` (Alpine base).
 
 ---
 
@@ -422,6 +425,28 @@ PRD: `docs/product/02_PRD/134-update-bootstrap-placeholder-migration-2026-04-24.
 - **Linux/bash:3.2 note**: `models-sync.sh` avoids `declare -A`, `readarray` and case-modifying expansions, and its awk was verified on macOS (BSD) awk and busybox awk.
 
 Adopter walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md` (release notes) and `docs/guides/MODEL_EFFORT_CONFIG.md`. PRD: `docs/product/02_PRD/208-model-effort-config-2026-11-28.md`. Spec: `specs/208-model-effort-config/spec.md`.
+
+### Feature 225 Retired-Paths CI (2026-11-30)
+
+**Added in Feature 225** (PR #237, propagate upstream deletions). `.aod/retired-paths.txt` lists files that were deleted or renamed upstream; `/aod.update` removes unchanged copies from adopter projects. Upstream template only: nothing here ships to adopters.
+
+`.github/workflows/manifest-coverage.yml` changed in two places:
+
+| Job | What it runs | Notes |
+|-----|--------------|-------|
+| `check` (existing) | `scripts/check-manifest-coverage.sh && scripts/retire-paths.sh --check` inside the `bash:3.2` container | The new `--check` step shares the existing container, so it needs only bash 3.2, git and busybox `sha256sum`/`awk`. It fails on a parse error, an entry that is still a live tracked file, a non-retirable entry, or a file/directory flip. |
+| `retired-paths-bats` (new) | Leg 1: `tests/run-225-bash32.sh` (bash 3.2 Docker container; installs `bats git python3` with apk). Leg 2: native `bats` on `ubuntu-latest` as the non-root runner user (installs `bats zsh` with apt). | Suites: `tests/unit/template-retired.bats`, `tests/unit/retire-paths-helper.bats`, `tests/integration/225-*.bats`. |
+
+- **First CI job to run `update.sh` bats suites.** Until F225, no workflow ran any BATS suite (see F132, F134 and F208 above). Do not extend this job to the other suites without a recorded baseline: the extract suites fail at baseline in the `bash:3.2` image.
+- **Why two legs**: the container runs as root, so permission-denied cases skip there; the native leg runs them. The container leg proves bash 3.2 compatibility; the native leg proves the permission paths.
+- **`CI=true` makes missing prerequisites fail, not skip.** `tests/run-225-bash32.sh` exits 1 under `CI` when Docker is unavailable or no suites are found. Locally it prints `SKIP` and exits 0 when Docker is missing. Never add `continue-on-error` or skip logic to the job.
+- **Action pinning**: both jobs use `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` (v4.2.2). `retired-paths-bats` sets `fetch-depth: 0`. Bump the SHA in every use together (two in `manifest-coverage.yml`, plus the other workflows; see "Action Pinning Convention").
+- **Secrets and environment variables**: none added. The jobs use no secrets, and the workflow keeps `permissions: contents: read`. The only CI-level variable is `CI=true`, which GitHub already sets. `AOD_RETIRED_API` (a library API-version constant, `1`), `AOD_UPDATE_TEST_HOOK_CMD`, `AOD_UPDATE_TEST_HOOK_AT`, `AOD_UPDATE_TEST_PATH`, `AOD_UPDATE_TEST_PID`, `AOD_UPDATE_TEST_RUN_DIR` and `AOD_UPDATE_TEST_FAIL_AT_STAGE` are internal or test-only and are **not public contract**. Do not set them in automation.
+- **Case-insensitive filesystems are not covered by CI.** Both legs run on case-sensitive Linux filesystems. Case-rename handling in `update.sh` (`tests/integration/225-case-rename.bats`) is verified only by running the suites on macOS. Treat a macOS bats run as a **manual release gate** for any change to `update.sh` case handling, and judge it against a recorded baseline (see the F208 note on pre-existing macOS failures).
+- **Local invocation**: `scripts/retire-paths.sh --check`, then `bats tests/unit/template-retired.bats tests/unit/retire-paths-helper.bats tests/integration/225-*.bats`, then `tests/run-225-bash32.sh` (needs Docker).
+- **Publish path (extract.sh)**: Step 2b copies `.aod/retired-paths.txt` to the kit. `scripts/retire-paths.sh` is excluded from the kit (`.extractignore`); `.aod/scripts/bash/template-retired.sh` ships. Any new tracked file under this feature needs `make extract-classify` (extract-coverage CI), and `extract.sh --sync --dry-run` skips the deny-list defense scan, so a clean dry-run does not prove the real sync.
+
+Maintainer walkthrough: `docs/guides/PLSK_MAINTAINER_GUIDE.md` (retiring a path). Adopter walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md`. PRD: `docs/product/02_PRD/225-propagate-upstream-deletions-2026-11-29.md`. Spec and test evidence: `specs/225-propagate-upstream-deletions/`.
 
 ---
 

@@ -10,7 +10,8 @@
 #   - aod_template_json_escape             Escape a value for JSON string embedding.
 #   - aod_template_json_kv                 Emit a "key":"value" pair.
 #   - aod_template_json_array_append       Append an element to a JSON array buffer.
-#   - aod_template_json_emit_envelope      Emit the schema_version 1.0 envelope.
+#   - aod_template_json_emit_envelope      Emit the schema_version envelope (default 1.0;
+#                                          override via AOD_TEMPLATE_JSON_SCHEMA_VERSION).
 #
 # Clean factor-out from scripts/sync-upstream.sh:54-72.
 # See contracts/library-api.md §template-json.sh and contracts/json-output-schema.md
@@ -102,8 +103,10 @@ aod_template_json_array_append() {
 # -----------------------------------------------------------------------------
 # aod_template_json_emit_envelope <key1> <value1> [<key2> <value2> ...]
 # -----------------------------------------------------------------------------
-# Emit a schema_version 1.0 JSON envelope. The first two fields are always
-# `schema_version` and any caller-supplied pairs follow. Pairs MUST be provided
+# Emit a schema_version JSON envelope. The first field is always `schema_version`
+# and any caller-supplied pairs follow. The version is read from the shell
+# variable AOD_TEMPLATE_JSON_SCHEMA_VERSION (plain, not exported) and defaults
+# to "1.0" when it is unset or empty (feature 225, D-4). Pairs MUST be provided
 # as alternating key/value arguments. Values may contain any bytes except NUL
 # and control chars not handled by aod_template_json_escape; the caller is
 # responsible for pre-serializing non-string values (numbers, booleans, arrays,
@@ -127,7 +130,7 @@ aod_template_json_emit_envelope() {
         return 2
     fi
 
-    local out='{"schema_version":"1.0"'
+    local out="{\"schema_version\":\"${AOD_TEMPLATE_JSON_SCHEMA_VERSION:-1.0}\""
     local key value esc_value
     while [ $# -gt 0 ]; do
         key="$1"

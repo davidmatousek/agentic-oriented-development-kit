@@ -1098,3 +1098,69 @@ bash 3.2 + awk + sed + cmp; bats-core for tests; Markdown slash commands. No new
 
 See [plan.md](../../../specs/208-model-effort-config/plan.md) (D-A..D-F) + [spec.md](../../../specs/208-model-effort-config/spec.md) + [data-model.md](../../../specs/208-model-effort-config/data-model.md). No new ADR: [ADR-014](../02_ADRs/ADR-014-per-agent-model-tiering-alias-convention.md) carries Amendment 2026-11-29 (settings file, `effort:`, corrected resolution order). No new pattern: one person-owned settings file applied to a fetched tree before compare is a single instance, below the Rule of Three.
 
+
+### Feature 225: propagate-upstream-deletions
+
+**Delivered**: 2026-11-30 (PR #237, single-PR mode, merged at `/aod.document` closeout; 44/44 tasks; CI green at `52cee75`). Plan signed 2026-11-29 (PM + Architect APPROVED_WITH_CONCERNS); final checkpoint CP-W4 APPROVED_WITH_CONCERNS (0 CRITICAL/HIGH/MEDIUM).
+
+**Components**:
+
+| Component | Location | Category / ships? | Responsibility |
+|-----------|----------|-------------------|----------------|
+| Retired-path list | `.aod/retired-paths.txt` | owned (new manifest line); shipped by Step 2b | Versioned (D-12), cumulative retirements with fingerprints |
+| Retired library | `.aod/scripts/bash/template-retired.sh` (new) | owned (`.aod/scripts/bash/**`); ships | Parse and decide helpers (list below) |
+| Updater integration | `scripts/update.sh` | owned; ships | `RETIRED_INTERNAL_DENY` (readonly, beside `USER_OWNED_GUARD`), `aod_update_plan_removals`, the Removals preview section, `_aod_update_apply_removals` / `_case_normalize` / `_prune` (return-based, D-18), the index hint, JSON `removals[]`, write counting, signal traps (D-13), cleanup and GC retention (D-16), restore hint |
+| JSON envelope | `.aod/scripts/bash/template-json.sh` | owned; ships | `schema_version` read from the shell variable `AOD_TEMPLATE_JSON_SCHEMA_VERSION`, not exported (default `"1.0"`; D-4) |
+| Maintainer helper and CI check | `scripts/retire-paths.sh` (new) | owned manifest line for PLSK coverage; **extract-excluded**, so it is not shipped (D-6) | Append mode (`--commit` or paths, `--kit`) writes the header and entries. `--check` runs parse plus the contradiction check |
+| bash 3.2 test runner | `tests/run-225-bash32.sh` (new) | `tests/**`; not shipped | Runs the #225 suites inside `bash:3.2` (Docker). Used by CI and maintainers (W-4) |
+| Ship step | `scripts/extract.sh` Step 2b; `.extractignore` | owned / PLSK | `copy_file` for the list beside the manifest. A `scripts/retire-paths.sh` line under "Maintainer-only scripts" |
+| CI | `.github/workflows/manifest-coverage.yml` | owned | `--check` step in the existing `bash:3.2` container job. New job `retired-paths-bats` (D-10) |
+| Command | `.claude/commands/aod.update.md` | owned; ships | Step 2: removals-only runs reach confirmation; review lists are relayed (FR-028) |
+
+The `template-retired.sh` helpers:
+
+- **Parsing**: `aod_retired_parse` validates the header and every line, then emits records.
+- **Presence**: `aod_retired_dir_has_leaf` is the D-14 listing primitive. `aod_retired_present` implements PD-4.
+- **Hashing**: `aod_retired_sha256_file` and `aod_retired_sha256_stdin`, both errexit-safe.
+- **Decisions**: `aod_retired_fp_match`, `aod_retired_more_protective`, `aod_retired_ancestors_ok` (below-root walk, N5), and `aod_retired_is_guarded` (folded guard/deny/`.git` match, shared by row 3 and the helper's `--check`).
+- **Folding**: `aod_retired_fold` (`LC_ALL=C tr 'A-Z' 'a-z'`); `aod_retired_parent` (`.` for a top-level path, R3-1).
+- **API gate**: `AOD_RETIRED_API=1`; `update.sh` disables removals with one warning when the library is missing or the API differs (D-2, N-8).
+
+**Data Flow**:
+
+```mermaid
+flowchart TD
+  F[aod_update_fetch<br/>depth=1 kit clone] --> P[aod_update_plan<br/>copy ops, unchanged]
+  P --> R[aod_update_plan_removals<br/>header gate D-12 → N>1: disable + warn<br/>parse → halt exit 1 on bad entry<br/>FR-009 folded flip check → halt exit 1<br/>decide rows 1-9 → UPDATE_REMOVALS]
+  R --> V[aod_update_validate<br/>guards see copy ops only]
+  V --> S[aod_update_stage]
+  S --> W[_aod_update_count_writes<br/>+ remove + case-normalize]
+  W -->|writes=0| U[Already up to date<br/>+ review list if any → exit 0]
+  W -->|writes>0| PV[preview: categories + Removals + models]
+  PV -->|dry-run / non-TTY / CI| D[exit 0, nothing written]
+  PV -->|confirm or --yes| A1[apply: copies]
+  A1 --> A2[removals: mv → quarantine, type check, re-hash,<br/>ln-restore + -ef check if mismatch, else → kept/]
+  A2 --> A3[case normalize: re-read dirent,<br/>two-step mv]
+  A3 --> A4[prune: rmdir upward, deepest first]
+  A4 --> A5[version pin LAST]
+  A5 --> H[git index hint, done]
+```
+
+
+#### Delivered State
+
+- **Decision table.** FR-004's nine rows ship as planned, with two amendments: PD-4 presence (`-e`/`-L` **and** the exact leaf in the parent listing, so an already-normalized alias on APFS is absent) and the row 5 `user`/`ignore` counterpart rule (CP-W3 Ruling 1, PM-acknowledged): a case alias whose live counterpart is `user` or `ignore` is reviewed, not renamed. Only row 8 (`owned`, regular file, fingerprint match, writable parent) removes anything.
+- **Quarantine.** Removal is `mv` to `$UPDATE_RUN_DIR/pending/<path>`, type check, re-hash, then `mv` to `removed/` on a match. A mismatch restores with `ln` plus a `[ path -ef q ]` post-check; any restore failure moves the bytes to `kept/`. `removed/` therefore holds only fingerprint-verified kit bytes. Cleanup and GC never delete a run dir whose `kept/` or `pending/` holds an entry.
+- **Case rename.** Two steps through `.aod-case.<hex>` in the same directory. Step 4 uses `mv -n` with post-checks; step 5 takes the new name with `ln -n` plus `-ef` and type checks (atomic EEXIST), falling back to `mv -n` only where hard links are unavailable (CP-W3 L-4; this tightens the plan's plain `mv`). An interrupted rename names the temp path on fd 9, in JSON mode too (CP-W3 M-1).
+- **Prune.** `rmdir` only, deepest first, stopping at the root, a symlinked dir, a folded prefix of a live upstream path, or the first failure.
+- **Return-based apply and signals.** No `exit` inside `aod_update_apply`; the pin-write rc is captured correctly (N-3, a pre-existing bug where a failed pin reported success). `INT`/`TERM`/`HUP`/`PIPE` exit 128+n and preserve the run dir. Hints go to fd 9 (`exec 9>&2`), so they survive JSON apply's redirect. The `git mv` index hint also prints on a pin failure (CP-W3 L-3) and goes to fd 9 in JSON mode (final review).
+- **JSON.** `schema_version` `1.1`, `removals[]`, `removed` counts per category bucket, `warnings[]` strings for disabled or skipped removals. No new `action` values, no new exit codes (list errors and the FR-009 flip halt with exit 1).
+- **Seed and helper.** `.aod/retired-paths.txt` holds 37 entries (the #219 deletions/renames, seeded with `--commit dfd23cc`; hashes cross-checked against kit `f8bc175` in `tests/fixtures/225/seed-f8bc175.sha256`). `scripts/retire-paths.sh` append mode fails closed if a rewrite would drop an existing entry (economy gate finding 8); `--check` reports `OK: 37 entries` in CI.
+- **Untouched.** `template-git.sh`, `template-substitute.sh` (FR-026) and the `Makefile` (W-4) have empty diffs against `main`.
+- **Tests.** 8 suites, 250 cases: `tests/unit/template-retired.bats` (81), `tests/unit/retire-paths-helper.bats` (38), `tests/integration/225-apply-safety.bats` (42), `225-decision-table.bats` (46), `225-preview-json.bats` (20), `225-case-rename.bats` (13), `225-pre219-fixture.bats` (8), `225-old-updater-compat.bats` (2). Release evidence on `cf6895d`: macOS `/bin/bash` 3.2 on APFS 242/0 fail/6 skip (all case-sensitive-only) and Linux `bash:3.2` container 242/0 fail/19 skip (locale, root, case-insensitive-only, zsh), both with SC-001 counts asserted in-test (macOS 30 removed / 1 case-normalized / 3 modified / 2 user / 1 scaffold; Linux 31/0/3/2/1). CI `retired-paths-bats` green at `52cee75`.
+
+**Known limits (documented, not fixed)**: filesystems without hard links send raced edits to `kept/`; sticky-bit or `uchg` parents pass the `-w` check, and a failed removal `mv` is fatal (FR-016), so the run retries until cleared; a retired path below a separate mount loses `mv` atomicity; directories emptied by a run that failed part-way are not pruned by the rerun. No CI leg runs on a case-insensitive filesystem, so the macOS run is a manual release gate for changes to the case-handling paths (CP-W4 L-3, follow-up).
+
+**Adopter impact**: the first `/aod.update` that carries #225 installs the new updater and removes nothing; the second applies removals (run twice, FR-031). Only unmodified `owned` kit files are removed, into a recoverable quarantine; everything else is listed under "needs your review". Walkthrough: [DOWNSTREAM_UPDATE.md § Removals](../../guides/DOWNSTREAM_UPDATE.md#removals). Full flow: [downstream-update-architecture.md § Removals Phase](downstream-update-architecture.md#removals-phase-feature-225).
+
+See [plan.md](../../../specs/225-propagate-upstream-deletions/plan.md) (§0-§10, D-1..D-18, deliver errata) + [spec.md](../../../specs/225-propagate-upstream-deletions/spec.md) + [data-model.md](../../../specs/225-propagate-upstream-deletions/data-model.md) + [contracts/](../../../specs/225-propagate-upstream-deletions/contracts/). New ADR: [ADR-016](../02_ADRs/ADR-016-fingerprint-gated-template-retirement.md). No new pattern: quarantine-verify-restore and the fd 9 hint channel each have one instance, below the Rule of Three.

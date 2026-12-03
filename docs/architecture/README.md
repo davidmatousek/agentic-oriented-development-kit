@@ -21,8 +21,8 @@ Technology choices and justifications
 ### 01_system_design/
 High-level system design and component diagrams
 - `README.md` - System architecture overview (auto-scaffolded from plan.md by `/aod.project-plan` after Architect sign-off)
-- `upstream-sync-architecture.md` - Maintainer-side `user → PLSK` extraction pipeline: directory allow-list, five-layer defense, classification snapshot CI gate (Feature 128)
-- `downstream-update-architecture.md` - Adopter-side update flow: manifest model, atomicity contract, concurrency model (Feature 129); personalize phase and model settings preview (Feature 208)
+- `upstream-sync-architecture.md` - Maintainer-side `user → PLSK` extraction pipeline: directory allow-list, five-layer defense, classification snapshot CI gate (Feature 128); retired-path list maintenance and Step 2b shipping (Feature 225)
+- `downstream-update-architecture.md` - Adopter-side update flow: manifest model, atomicity contract, concurrency model (Feature 129); personalize phase and model settings preview (Feature 208); retired-path removals, quarantine and case renames (Feature 225)
 - Component interaction diagrams
 - Data flow diagrams
 
@@ -42,6 +42,7 @@ Significant technical decisions with context and trade-offs
 - `ADR-013-delivery-verification-first.md` - Hard-default delivery gate, deterministic scope guard, three-channel halt protocol, additive exit codes 10/11/12 (Feature 139)
 - `ADR-014-per-agent-model-tiering-alias-convention.md` - Per-agent model tiering via alias frontmatter (stable alias over pinned version) (Feature 178; amended Feature 208: `aod.models.yaml` settings file, `effort:`, corrected resolution order)
 - `ADR-015-canonical-dod-source.md` - Constitution Principle VII is the canonical Definition of Done; `DEFINITION_OF_DONE.md` is the conforming procedure doc (authority pointer points up) (Feature 180)
+- `ADR-016-fingerprint-gated-template-retirement.md` - `/aod.update` removes a retired template file only when it is `owned` and matches a shipped-version SHA-256; quarantine + re-hash, no-clobber restore, versioned list header (Feature 225)
 - `ADR-NNN-decision-title.md` - Individual ADRs
 
 ### 03_patterns/

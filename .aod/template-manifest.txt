@@ -121,12 +121,17 @@ owned|.aod/state/.gitkeep
 owned|.aod/config.json.example
 owned|.aod/config.json.example.md
 
+# Feature 225 — retired-paths list (upstream deletions propagated to adopters by update.sh)
+owned|.aod/retired-paths.txt
+
 # Template-owned top-level scripts
 owned|scripts/check.sh
 owned|scripts/check-extract-coverage.sh
 owned|scripts/check-manifest-coverage.sh
 owned|scripts/extract.sh
 owned|scripts/extract-classification.txt
+# Maintainer helper (feature 225); PLSK-only coverage line, extract-excluded so it is not shipped
+owned|scripts/retire-paths.sh
 # init.sh is consumed only at bootstrap (one-shot); it has no post-init value, and
 # adopters harden it (tachi: ~351 lines — gitleaks, input validation). As `owned`
 # /aod.update clobbers that with zero upside. Fresh adopters still get the template
@@ -188,6 +193,7 @@ owned|stacks/*/skills/**
 
 # Test infrastructure (template-owned; adopters inherit the BATS suite)
 owned|tests/logging-test.sh
+owned|tests/run-225-bash32.sh
 owned|tests/unit/**
 owned|tests/integration/**
 owned|tests/fixtures/**
