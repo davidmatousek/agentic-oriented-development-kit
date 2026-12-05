@@ -1,6 +1,7 @@
 ---
-name: ~aod-plan
+name: aod-plan
 description: "Plan stage orchestrator that runs all three Plan sub-steps (spec → project-plan → tasks) in sequence with governance gates. Stops on rejection, continues through approvals. Use this skill when you need to run the full Plan stage, navigate planning sub-steps, or resume after a rejection."
+user-invocable: false
 ---
 
 # Plan Stage Orchestrator Skill
@@ -15,6 +16,7 @@ With 1M context, all three artifacts and their reviews fit comfortably in a sing
 
 ### Step 1: Determine Feature Context
 
+0. **Enforcement notice** (non-blocking, always exits 0; skip when the script is absent; skip when `/aod.plan` already printed it this run): `[ -f .aod/scripts/bash/enforcement-check.sh ] && bash .aod/scripts/bash/enforcement-check.sh --notice`. Show its output as is.
 1. Get branch: `git branch --show-current` → extract NNN prefix
 2. If on `main` and a PRD exists (e.g., `docs/product/02_PRD/{NNN}-*.md`), **automatically create the feature branch** (`git checkout -b {NNN}-{kebab-name}`) per git workflow rules. Do NOT ask the user — feature branches are mandatory, not optional.
 3. **Pin the PR mode, then open Draft PR**: After creating the branch, resolve and pin the `pr_per_cycle` mode (both modes write the pin), then push and open a draft PR so work is visible early:

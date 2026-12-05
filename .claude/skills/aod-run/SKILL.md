@@ -1,6 +1,7 @@
 ---
-name: ~aod-run
+name: aod-run
 description: Full lifecycle orchestrator that chains all 6 AOD stages (Discover, Define, Plan, Build, Deliver, Document) with disk-persisted state for session resilience and governance gates at every boundary. Use this skill when you need to run the full lifecycle, orchestrate stages, resume orchestration, or check orchestration status.
+user-invocable: false
 ---
 
 # Full Lifecycle Orchestrator Skill
@@ -49,6 +50,8 @@ DryRun: {true or false}
 ```
 
 ### Step 1: Route by Mode
+
+First, print the native-enforcement notice once per invocation (non-blocking, always exits 0; skip when the script is absent): `[ -f .aod/scripts/bash/enforcement-check.sh ] && bash .aod/scripts/bash/enforcement-check.sh --notice`.
 
 Read the mode and DryRun flag from the invocation context. Route to the appropriate handler:
 
@@ -135,7 +138,7 @@ This is the central orchestration logic. It runs after any entry handler has est
 
    **Parallel Triad Reviews**: When a governance gate requires multiple reviewers (e.g., plan.md requires PM + Architect, tasks.md requires PM + Architect + Team-Lead), execute reviews **in parallel** using multiple Agent tool calls in a single message:
 
-   1. **Parallel execution**: Launch all required reviewers simultaneously via Agent tool calls in one message. Each reviewer runs in its own agent context, preventing cross-contamination.
+   1. **Parallel execution**: Run `mkdir -p .aod/results` first. Launch all required reviewers simultaneously via Agent tool calls in one message. Each reviewer runs in its own agent context, preventing cross-contamination. Each review prompt ends with the return shape: `Write your full review to .aod/results/{agent}-{NNN}-{stage}.md, then return: STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED], a summary of up to 13 lines, then DETAILS: .aod/results/{agent}-{NNN}-{stage}.md` (canonical text: `.claude/agents/_AGENT_BEST_PRACTICES.md` § Return Contract). If a reviewer asks for a "REPRO REQUEST", reply "REPRO REQUEST not honored in /aod.run" and continue.
    2. **Cache all verdicts**: After all reviewers return, cache each verdict via `aod_state_cache_governance` before evaluating the aggregate result.
    3. **Aggregate evaluation**: After all reviewers complete, evaluate the combined result. If **any** reviewer returned CHANGES_REQUESTED or BLOCKED, handle per step 10 (use the most severe status).
    4. **Same checklists and criteria**: Parallel execution uses the same reviewers, review prompts, and approval criteria as sequential — only the execution model changes.
@@ -398,7 +401,7 @@ After recording Plan:tasks artifacts and before the Core Loop advances to Build:
 
       Next steps:
       - Review the heal-PR for failure context and attempted fixes
-      - Fix the underlying failure and merge the heal-PR (requires human approval — no auto-merge per FR-023)
+      - Fix the underlying failure, then merge the heal-PR in GitHub after review (hook-enforced: `.claude/hooks/heal-merge-guard.sh`)
       - Re-run /aod.run --resume to retry Deliver after the fix is merged
       ```
 

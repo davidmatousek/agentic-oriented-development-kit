@@ -1,6 +1,7 @@
 ---
-name: ~aod-discover
+name: aod-discover
 description: "Unified discovery skill with 4 entry points: /aod.discover (full flow: capture + score + validate), /aod.discover --seed (fast-track pre-vetted ideas with auto defaults), /aod.idea (capture + score only), /aod.validate (PM validation for existing idea). Use this skill when you need to capture ideas, run discovery, validate ideas with PM, generate user stories, log feature requests, or add items to the ideas backlog."
+user-invocable: false
 ---
 
 # AOD Discover Skill
@@ -303,7 +304,7 @@ Auto-Deferred: {Yes if status is Deferred, otherwise No}
 
 ### Launch PM Review
 
-Use the Agent tool with `product-manager` subagent_type:
+Run `mkdir -p .aod/results` first. Then use the Agent tool with `product-manager` subagent_type:
 
 ```
 Review this idea for product backlog inclusion. You are the product-manager
@@ -341,10 +342,13 @@ Apply a thinking lens when warranted (Pre-Mortem for risky/unclear value,
 First Principles to challenge inherited assumptions); fold any lens findings into
 the rationale.
 
-Respond with:
+Write your full review to .aod/results/product-manager-discover.md, then return:
 STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-RATIONALE: [2-4 sentences — vision/roadmap alignment, evidence quality in prose, and user value]
+<summary, 2-4 sentences (up to 13 lines) — vision/roadmap alignment, evidence quality in prose, and user value>
+DETAILS: .aod/results/product-manager-discover.md
 ```
+
+The summary lines (between `STATUS:` and `DETAILS:`) are the PM rationale, and are what gets posted as the Issue comment. Read the `DETAILS:` file only when more is needed. If the PM asks for a "REPRO REQUEST", reply "REPRO REQUEST not honored in /aod.discover" and continue.
 
 ### Handle Rejection
 
@@ -353,9 +357,9 @@ Map the PM `STATUS:` verdict to an action. **No value falls through** — a miss
 | `STATUS:` verdict | Action |
 |-------------------|--------|
 | `APPROVED` | Proceed to Step 7 (capture as a validated idea). |
-| `APPROVED_WITH_CONCERNS` | Proceed to Step 7, AND record the PM's concerns (from `RATIONALE:`) as a comment on the GitHub Issue so they travel with the story. |
-| `CHANGES_REQUESTED` | Do NOT capture. Route back to the human for refinement: surface the PM `RATIONALE:`, set the Issue `Status:` to "Changes Requested", and stop. |
-| `BLOCKED` | Hard stop — no capture. Route to the human with the PM `RATIONALE:`; set the Issue `Status:` to "Blocked". Never auto-override a BLOCKED verdict. |
+| `APPROVED_WITH_CONCERNS` | Proceed to Step 7, AND record the PM's concerns (the PM summary lines) as a comment on the GitHub Issue so they travel with the story. |
+| `CHANGES_REQUESTED` | Do NOT capture. Route back to the human for refinement: surface the PM summary lines, set the Issue `Status:` to "Changes Requested", and stop. |
+| `BLOCKED` | Hard stop — no capture. Route to the human with the PM summary lines; set the Issue `Status:` to "Blocked". Never auto-override a BLOCKED verdict. |
 
 For a `CHANGES_REQUESTED` or `BLOCKED` verdict, update the GitHub Issue (add the PM rationale as a comment, set the `Status:` line accordingly), display the result, then exit:
 
@@ -558,7 +562,7 @@ Next: Run `/aod.define {topic}` to create a PRD, or continue seeding with `/aod.
 - [ ] BACKLOG.md regenerated after Issue creation
 - [ ] Governance tier read from constitution (light/standard/full, default: standard)
 - [ ] Light tier: PM validation skipped in full flow, with note to user
-- [ ] PM validation evaluates evidence quality as free-text in the PM `RATIONALE:` (no separate enum)
+- [ ] PM validation evaluates evidence quality as free-text in the PM summary lines (no separate enum)
 - [ ] PM validation invoked via the Agent tool (product-manager subagent)
 - [ ] Rejection: GitHub Issue updated, flow exits
 - [ ] Approval: User story generated in proper format

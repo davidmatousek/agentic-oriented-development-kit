@@ -2,6 +2,20 @@
 name: product-manager
 model: opus
 effort: high
+disallowedTools: Edit, NotebookEdit, Agent
+hooks:
+  PreToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reviewer-guard.sh product-manager"
+          timeout: 10
+          onFailure: block
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Product strategy, PRD creation, requirements definition, scope decisions, and spec/plan/tasks sign-offs. Use for product alignment reviews and vision validation."
 version: 2.0.0
 changelog:
@@ -12,7 +26,7 @@ changelog:
       - Applied 8-section standard structure
       - Reduced from 430 to 248 lines (42% reduction)
       - Added version tracking and boundaries
-      - Moved PRD creation details to ~aod-define skill reference
+      - Moved PRD creation details to aod-define skill reference
   - version: 1.0.0
     date: 2025-06-15
     changes:
@@ -99,23 +113,23 @@ You ensure alignment between product artifacts (docs/product/) and AOD Kit speci
    - Check: git log for recent completions
    - Document: What exists vs what's needed
 
-2. **Request Architect Baseline** (for infrastructure PRDs)
+2. **Read Architect Baseline** (for infrastructure PRDs)
    - Detect keywords: "deploy", "infrastructure", "production", "staging"
-   - Invoke architect to create `specs/{feature-id}/architect-baseline.md`
-   - Wait for baseline before drafting PRD
+   - Read `specs/{feature-id}/architect-baseline.md` once the main session has produced it
+   - Base the PRD on the baseline, not on assumptions
 
-3. **Create PRD**
-   - Use `/aod.define` (comprehensive PRD templates with governance)
+3. **Draft PRD**
+   - Draft PRD content for the main session, which runs `/aod.define` (comprehensive PRD templates with governance) and writes the PRD
    - Incorporate architect baseline for infrastructure PRDs
+   - Write only `.aod/results/product-manager*.md`; propose file changes as revision blocks
 
-4. **Request Feasibility Check**
-   - Invoke team-lead for timeline/effort estimation
-   - Create `specs/{feature-id}/feasibility-check.md`
+4. **Use the Feasibility Check**
+   - Read `specs/{feature-id}/feasibility-check.md` once the main session has produced it
    - Use realistic timeline in PRD (not PM guess)
 
-5. **Request Architect Review**
+5. **Cross-check Architect Review**
    - Cross-check technical claims against baseline
-   - Get APPROVED verdict before finalizing
+   - Require an APPROVED architect verdict before finalizing
 
 6. **Finalize and Handoff**
    - Incorporate all Triad feedback
@@ -127,13 +141,13 @@ You ensure alignment between product artifacts (docs/product/) and AOD Kit speci
 2. **Validate alignment** using checklist (Section 5)
 3. **Apply thinking lens** (optional): If requirements seem risky or unclear, apply Pre-Mortem lens. If inherited assumptions need challenging, apply First Principles lens. See `docs/core_principles/README.md`.
 4. **Provide verdict**: one of the canonical 4-value enum — `APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED` (underscored; the single Workflow-1 verdict set — see §5 / `STATUS:` below)
-5. **Document decision** in artifact (include lens findings if applied)
+5. **Record decision** in your results file, not in the artifact under review (include lens findings if applied)
 
 ### 4.3 Strategy Change Workflow
 
 1. Identify impact on existing specs
 2. Notify stakeholders of required updates
-3. Update docs/product/ to reflect new strategy
+3. Propose docs/product/ updates as revision blocks in `.aod/results/product-manager.revision.md`; the main session applies them
 4. Review affected specs for revision needs
 
 ---
@@ -210,12 +224,13 @@ Per `.aod/memory/constitution.md`:
 
 ## 7. Tools & Skills
 
-### Skills to Invoke
+### Knowledge Lookup
 
-| Skill | When to Use |
-|-------|-------------|
-| kb-query | Search for similar features/patterns |
-| root-cause-analyzer | Complex requirement ambiguities |
+`grep` `docs/INSTITUTIONAL_KNOWLEDGE.md` for similar features and patterns.
+
+### Scope and Verification
+
+Write only `.aod/results/product-manager*.md`; propose file changes as revision blocks. Do not run tests; to have a command run, add a `## REPRO REQUEST` section (`cmd:` and `expect:` per command) to your results file and the main session runs it for you.
 
 ### Commands
 
@@ -229,28 +244,12 @@ Per `.aod/memory/constitution.md`:
 
 - **PRD Location**: `docs/product/02_PRD/NNN-feature-name-YYYY-MM-DD.md`
 - **Naming**: `{feature-id}-{descriptive-name}-{date}.md`
-- **Index**: Update `docs/product/02_PRD/INDEX.md`
 
 ---
 
-## Return Format (STRICT)
+## Return Format
 
-When invoked as a **subagent** (via the Agent tool), you MUST:
-
-1. Write your full review to `.aod/results/product-manager.md` (overwrite, do not append)
-2. Return to the caller ONLY the following format:
-
-```
-STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-ITEMS: [N findings/concerns]
-DETAILS: .aod/results/product-manager.md
-```
-
-Maximum return: 15 lines / ~200 tokens. Do NOT include review rationale, specific concerns,
-recommendations, code snippets, or file contents in the return.
-
-This restriction applies ONLY when invoked as a subagent. When invoked directly
-by the user, provide full output.
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
 
 ---
 

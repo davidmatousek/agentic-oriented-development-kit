@@ -1,6 +1,7 @@
 ---
-name: ~aod-score
+name: aod-score
 description: "Re-score an existing idea's ICE rating when circumstances change. Use this skill when you need to re-evaluate ideas, update ICE scores, change idea priority, or re-assess deferred ideas."
+user-invocable: false
 ---
 
 # AOD Re-Score Skill

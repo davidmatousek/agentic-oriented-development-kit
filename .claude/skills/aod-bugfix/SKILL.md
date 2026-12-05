@@ -1,5 +1,5 @@
 ---
-name: ~aod-bugfix
+name: aod-bugfix
 description: "One-shot governed bug fix loop: diagnose → plan → implement → verify → document. TRIGGER when: user reports a bug, pastes an error message/stack trace/failing test, or asks to fix a bug. Runs 5 Whys root cause analysis, presents confirmation gate before any code changes, implements fix, verifies with tests, and generates KB entry for review."
 ---
 
@@ -140,7 +140,7 @@ Escalate to the `debugger` agent only when inline 5 Whys cannot identify the roo
 Invoke the `debugger` agent as a subagent via the Agent tool. Pass the problem statement from Phase 0 and the partial 5 Whys findings as input context.
 
 **Return constraint:**
-The debugger must return at most 15 lines to this skill. Its full findings must be written to `.aod/results/debugger.md` before returning.
+The debugger follows the canonical return contract (`.claude/agents/_AGENT_BEST_PRACTICES.md` § Return Contract): full findings go to `.aod/results/debugger.md` before it returns at most 15 lines ending in `DETAILS: .aod/results/debugger.md`.
 
 **After escalation:**
 Use the debugger's root cause finding as the answer to Step 6 above, then proceed to Phase 2. If the debugger is unavailable, proceed to Phase 2 with the best root cause hypothesis established from the inline analysis — note in the Phase 2 confirmation gate that the root cause is a hypothesis, not confirmed.

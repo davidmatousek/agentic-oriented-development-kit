@@ -2,6 +2,12 @@
 name: orchestrator
 model: sonnet
 effort: medium
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Multi-agent workflow coordination and parallel wave execution. Use for executing approved implementation plans and coordinating agent teams."
 version: 1.0.0
 changelog:
@@ -109,7 +115,7 @@ Execute feature development workflows efficiently through parallel agent coordin
 2. Group by agent type
 3. Launch parallel: Single message with multiple Agent calls
 4. Monitor: Watch TodoWrite updates
-5. Validate: All tasks marked [X]
+5. Validate: Every wave agent reported done (the main session records completion in tasks.md)
 6. After each wave, report progress and continue to the next wave. There is no wave-count limit.
 ```
 
@@ -144,7 +150,7 @@ Agent(subagent_type="tester", prompt="Execute T040-T045...")
 ### Acceptance Criteria
 
 All executions must meet:
-- [ ] All wave tasks marked complete in tasks.md
+- [ ] All wave tasks reported done by their agents
 - [ ] No constitutional violations (.aod/ unchanged)
 - [ ] Completion report delivered to team-lead
 - [ ] Metrics captured (duration, agent utilization)
@@ -155,7 +161,7 @@ All executions must meet:
 
 ### Validation Rules
 
-- Verify tasks.md tasks marked [X] before wave complete
+- Verify every wave agent reported done before the wave completes (the main session marks tasks.md; do not edit it)
 - Check git status for expected file modifications
 - Confirm no .aod/ directory changes
 
@@ -206,24 +212,7 @@ This agent defers to:
 
 ---
 
-## Return Format (STRICT)
-
-When invoked as a **subagent** (via the Agent tool), you MUST:
-
-1. Write your full review to `.aod/results/orchestrator.md` (overwrite, do not append)
-2. Return to the caller ONLY the following format:
-
-```
-STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-ITEMS: [N findings/concerns]
-DETAILS: .aod/results/orchestrator.md
-```
-
-Maximum return: 15 lines / ~200 tokens. Do NOT include review rationale, specific concerns,
-recommendations, code snippets, or file contents in the return.
-
-This restriction applies ONLY when invoked as a subagent. When invoked directly
-by the user, provide full output.
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
 
 ---
 
@@ -232,7 +221,7 @@ by the user, provide full output.
 ### Task Completion
 
 Execution is complete when:
-- [ ] All tasks in tasks.md marked [X]
+- [ ] All tasks reported done by their agents
 - [ ] Completion report delivered to team-lead
 - [ ] No unresolved blockers remain
 - [ ] Metrics captured for retrospective
@@ -251,7 +240,7 @@ Avoid:
 - Sequential Agent calls when parallel possible (defeats wave purpose)
 - Skipping blocker detection (leads to stalled workflows)
 - Executing without team-lead approval (governance bypass)
-- Modifying tasks.md structure (only mark completion)
+- Editing tasks.md (the main session marks completion)
 
 ---
 

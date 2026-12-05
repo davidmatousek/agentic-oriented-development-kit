@@ -145,7 +145,7 @@ Fix any FIX items before proceeding to Step 3.
 
 ## Step 3: Dual Sign-off (Parallel)
 
-Launch **two subagents in parallel** (single message, two Agent tool calls):
+Run `mkdir -p .aod/results` first (reviewers write only there), then launch **two subagents in parallel** (single message, two Agent tool calls):
 
 | Agent | subagent_type | Focus | Key Criteria |
 |-------|---------------|-------|--------------|
@@ -156,13 +156,29 @@ Launch **two subagents in parallel** (single message, two Agent tool calls):
 ```
 Review plan.md at {plan_path} for {FOCUS AREA}.
 
-Read the file, then provide sign-off:
+Read the file. Write only your results file; do not edit plan.md or any other project file. If you want changes made, put full replacement content in a revision file (one block per target) at .aod/results/{agent}-{NNN}-plan.revision.md. Only the artifact author's revision is applied; others put suggestions in the review.
 
+Write your full review to .aod/results/{agent}-{NNN}-plan.md, then return:
 STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-NOTES: [Your detailed feedback]
+<summary, up to 13 lines, suitable for the sign-off notes field>
+DETAILS: .aod/results/{agent}-{NNN}-plan.md
 ```
 
-**Parse responses**: Extract STATUS and NOTES from each agent's output.
+**Parse responses**:
+- `STATUS` comes from the `STATUS:` line of each return.
+- `notes` is the summary lines joined with spaces, with quotes escaped.
+- Read the `DETAILS` file when you need more (revision, display, REPRO).
+
+### REPRO REQUEST (honored in this command)
+
+If a reviewer's `DETAILS` file contains a `## REPRO REQUEST` section (up to 10 commands, one round per review), handle it as follows:
+
+1. **Display every requested command and vet it before running.** `repro-run.sh` is not a sandbox: it scrubs the environment and fences the main checkout, but the fence detects mutation, it does not prevent it.
+2. **Classify each command.** Test runners run without confirmation: `bats <path>`, `bash <path>.test.sh`, `bash <path>.bats`, `bash -n <path>`, or the project's detected test command, with no substitution, redirect or chaining. Any other command runs only after the owner confirms the exact command line, in scratch mode only.
+3. **Run each accepted command** with `.aod/scripts/bash/repro-run.sh [--in-place] --scratch "$(mktemp -d)" -- <cmd>`. Pass `--in-place` only for a runner the reviewer asked to run in place; the script refuses it for anything else.
+4. **Exit 3** (the main checkout changed): halt, report the changed paths, and do not continue the reviewer.
+5. **Otherwise** continue the same reviewer with `SendMessage`, giving each command's mode, exit code and output tail. The round is then used.
+6. **If `autonomous == true`**: run nothing. Append "REPRO REQUEST logged, not run (autonomous mode)" to the review notes. The reviewer's verdict stands.
 
 ## Step 4: Handle Review Results
 
@@ -170,7 +186,11 @@ NOTES: [Your detailed feedback]
 
 **Any CHANGES_REQUESTED**:
 1. Display feedback from reviewers who requested changes
-2. Route the revision to the **authoring role** of `plan.md` — the **architect** (the plan's author) updates the plan addressing the feedback. Do NOT hard-code a non-authoring agent; the author role is derived from the artifact (plan.md → architect).
+2. Route the revision to the **authoring role** of `plan.md` — the **architect** (the plan's author) proposes revision blocks, and the main session applies them. The architect cannot edit the plan; it writes `.aod/results/architect-{NNN}-plan.revision.md` (one block per target, full replacement content) and returns in the D-6 shape. Do NOT hard-code a non-authoring agent; the author role is derived from the artifact (plan.md → architect).
+   - Allowed targets: `plan.md`, `research.md`, `data-model.md`, `quickstart.md` and `contracts/**` under `specs/{NNN}-*/`. **`spec.md` is excluded** (the PM reviews it); a block that targets it is refused.
+   - Dry run: `.aod/scripts/bash/apply-revision.sh --dry-run --allow "specs/{NNN}-*/plan.md" --allow "specs/{NNN}-*/research.md" --allow "specs/{NNN}-*/data-model.md" --allow "specs/{NNN}-*/quickstart.md" --allow "specs/{NNN}-*/contracts/**" <revision-file>`, then display the diffs.
+   - Interactive: confirm with the user if the dry run printed any warning (shrink or elision); otherwise proceed. `autonomous == true`: proceed.
+   - Apply: re-run the same command with `--yes` in place of `--dry-run`. A non-zero exit means nothing (exit 1) or only part (exit 4) was written: stop and report it.
 3. Re-run reviews only for reviewers who requested changes
 4. Loop until all approved, or until **3 consecutive CHANGES_REQUESTED** verdicts on `plan.md` (the initial review plus 2 revisions)
 5. **On exhaustion** (3 consecutive CHANGES_REQUESTED): STOP looping, escalate to the owner, and leave the artifact **In Review** (or **Blocked** if a reviewer's last verdict was BLOCKED) — **never** auto-Approve an artifact that did not earn approval (C-012 human-verdict invariant). BLOCKED escalates immediately and does not count toward the cap. A round's verdict is the most severe of its reviewers' verdicts.
@@ -265,7 +285,9 @@ Next: /aod.plan
 - [ ] Phase 0 research.md generated
 - [ ] Phase 1 design artifacts generated
 - [ ] Agent context updated
-- [ ] Dual review executed in parallel
+- [ ] Dual review executed in parallel, prompts in the D-6 shape, `.aod/results` created first
+- [ ] Revisions applied through `apply-revision.sh` (dry run, then `--yes`) with `spec.md` excluded
+- [ ] REPRO REQUESTs honored (displayed and vetted) or logged under `--autonomous`
 - [ ] Blockers handled (resolved, overridden, or aborted)
 - [ ] Frontmatter injected with PM + Architect sign-offs
 - [ ] Completion summary displayed
@@ -286,4 +308,6 @@ Next: /aod.plan
 - Agent's Step 8 completion summary shows `Next: /aod.tasks` (or any other command) instead of `Next: /aod.plan`.
 - Agent dispatches Phase 1 design (data-model.md, contracts/) while `research.md` still contains unresolved `NEEDS CLARIFICATION` markers.
 - Agent runs PM and Architect reviews sequentially (two separate messages with one Agent call each) instead of one message with two parallel Agent calls per Step 3.
+- Agent lets the architect or PM write `plan.md` (or any project file) directly instead of returning a revision block for the main session to apply, or applies a block that targets `spec.md`.
+- Agent runs a REPRO REQUEST command without displaying and vetting it first, or runs one under `--autonomous`.
 - Agent regenerates `plan.md` from scratch after a CHANGES_REQUESTED stop without invoking `/aod.project-plan --revision`.

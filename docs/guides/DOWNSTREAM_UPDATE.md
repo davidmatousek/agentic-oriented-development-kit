@@ -10,6 +10,40 @@
 
 ---
 
+## Release Notes — Native enforcement (Feature 209)
+
+Run `/aod.update` twice if your installed updater predates Feature 225: the first run installs the new updater, the second applies the skill rename. The enforcement notice described below first appears on the update after the one that installs it.
+
+`/aod.update` runs the `update.sh` already installed in your project, not the one it fetches. If that copy predates Feature 225 (its preview has no Removals section), your first run with this release copies in the new updater and removes nothing, so the old `~aod-*` skill directories stay next to the new `aod-*` ones. The second run removes them. An updater from Feature 225 or later handles the rename in one run.
+
+Rules that lived in prose are now enforced by Claude Code itself: agent tool limits, hooks, path-scoped rules and worktrees. The walkthrough, the settings snippet and the deploy-pattern file format are in [`NATIVE_ENFORCEMENT.md`](NATIVE_ENFORCEMENT.md).
+
+### What changes for you
+
+- **(a) A Stop hook on all 13 AOD agents.** An agent must write its full output to `.aod/results/<agent>.md` and return 15 lines at most, ending in one `DETAILS: <path>` line. A longer return, or a missing file, blocks the stop and the agent rewrites its return. Your own ad-hoc spawns of AOD agents follow the same shape, and AOD agents you modified are checked too. Agents AOD did not ship are not hooked; `_AGENT_BEST_PRACTICES.md` § Return Contract shows how to give them the same contract (this folds in issue #75).
+- **(b) Reviewers no longer author build tasks.** The product-manager, architect, team-lead and code-reviewer agents cannot edit files or spawn agents. `/aod.tasks` marks every reviewer task `[RO]` (read-only), and `/aod.build` reroutes an unmarked reviewer task to a writer agent and prints a notice. If your `agent-assignments.md` is in flight, expect a reroute notice. `/execute` also never assigns authoring work to a reviewer.
+- **(c) A revision-file flow.** A reviewer that wants a document changed writes a revision file. `/aod.define`, `/aod.project-plan`, `/aod.tasks` and `/aod.deliver` show you the diff and ask for confirmation where a warning appeared, for example when the revision shrinks the file sharply.
+- **(d) Merges of heal PRs are blocked, including GraphQL and `curl` merges.** `.claude/hooks/heal-merge-guard.sh` blocks an agent from merging a PR labeled `e2e-heal`. GraphQL merge mutations and `curl` calls to a `/pulls/<n>/merge` URL are blocked whatever the label. A human merges in the GitHub UI or in their own terminal.
+- **(e) `jq` is required.** Without it the reviewer guard blocks every reviewer tool call, reads included, so Triad reviews in `/aod.plan` and `/aod.build` stop. The heal-merge guard also blocks any Bash command that mentions `merge`, and once deploy patterns are configured, every Bash command is blocked. Each block says why. Install `jq` before you run `/aod.update`.
+- **(f) Headless `/aod.run` needs a trusted workspace for reviewer enforcement.** The reviewer guard and the return check live in agent frontmatter, and Claude Code skips project-subagent hooks in a folder you have never trusted. Open the folder in an interactive session once and accept the trust dialog.
+- **(g) New adopters get the settings guards by default; existing adopters get a notice.** The template's `settings.json` registers both guards and `worktree.baseRef: "head"`, so a project started from this release has them. `/aod.update` never edits your `.claude/settings.json`. If a guard is missing it prints the snippet from `.claude/hooks/settings-snippet.json` once per run, one update after the one that installs the notice, and you merge it yourself. Both guards are tripwires, not guarantees, and the deploy guard is opt-in: it blocks nothing until you add patterns to `.claude/hooks/deploy-patterns.local`, a file `/aod.update` never overwrites.
+- **(h) The rename.** The 11 `~aod-*` skills are now `aod-*`, and 10 of them are hidden from the `/` menu with `user-invocable: false` (`aod-bugfix` stays invocable). `/aod.update` removes the old directories you never changed. A copy you modified stays, is listed under "needs your review", and loads as a second skill until you remove it. See [Removals](#removals).
+- **(i) Reviewers cannot run tests themselves.** Their Bash is a read-only allowlist. A reviewer that wants a test run files a `## REPRO REQUEST` in its results file, and the main session runs it.
+- **(j) `/aod.build` now commits and pushes on its own.** Before a wave with two or more writers it commits the tree as a pre-wave base. Each writer works in its own git worktree under `.claude/worktrees/` and is merged back in task order, with a wip commit and a merge commit per writer. After the wave's tests it makes the wave commit and pushes the feature branch. Edits to different parts of the same file merge back cleanly. If two writers' changes overlap, the build halts, names both tasks and the files, keeps the conflicting worktree, and resolves nothing. Add `.claude/worktrees/` to your `.gitignore`.
+- **(k) The design and economy rules are path-scoped.** `design-quality.md`, `design-context-loader.md` and `code-economy.md` load only after the session touches a matching file. AOD's own writer agents Read them as their first step. Your own writer agents need the same first-step Read before their first write, or a subagent that has not yet touched a matching file may not have the rule in context.
+
+### The enforcement notice
+
+One script, `.aod/scripts/bash/enforcement-check.sh`, reports three states: whether your Claude Code version supports the new frontmatter, whether the workspace is trusted, and whether your `settings.json` registers the guards. `/aod.update` prints it at the end of a run, including a run with nothing to apply, and `/aod.plan`, `/aod.build` and `/aod.run` print it at the start. It never blocks and never edits a file. The updater that prints it arrives with this release, so you see it on the update after the one that installs it.
+
+### After you update
+
+- Diff each modified `~aod-*` copy listed under "needs your review" against its `aod-*` replacement, port any change you want to keep, then delete the old directory.
+- If the notice asks for it, merge the settings snippet, then restart Claude Code. Sessions that were already open do not pick up the new guards.
+- To use the deploy guard, add patterns to `.claude/hooks/deploy-patterns.local`, one per line.
+
+---
+
 ## Release Notes — Upstream deletions and renames (Feature 225)
 
 Run `/aod.update` twice for this release: the first run installs the new updater, the second applies removals.
@@ -189,7 +223,7 @@ Expect the run to complete in under a minute for typical adopter projects (100-5
 |---|---|---|
 | `--dry-run`, `-n` | false | Fetch + preview only. No writes outside the staging dir. Wins over `--apply`. |
 | `--yes`, `-y` | false | Skip the confirmation prompt (still applies). |
-| `--json` | false | Emit structured JSON (schema_version 1.1; 1.0 before Feature 225). No colors or progress. |
+| `--json` | false | Emit structured JSON (schema_version 1.1; 1.0 before Feature 225). No colors or progress. When `.aod/scripts/bash/enforcement-check.sh` is installed, the envelope also carries an optional top-level `enforcement` object (`version`, `trust`, `settings`); the `[aod] enforcement:` notice text is never printed in this mode. |
 | `--edge` | false | Fetch upstream `main` HEAD instead of the latest tag. |
 | `--force-retag` | false | Proceed even if the upstream tag SHA changed (supply-chain tripwire override; logs a warning). |
 | `--upstream-url=<url>` | read from pin | Override the recorded upstream URL. Must be `https://` unless `--force-retag` is also passed. |
@@ -265,7 +299,7 @@ Removals (from upstream's retired-path list)
     .claude/lib/version/detect.sh
     ...
   will rename (1):
-    .claude/skills/~aod-define/skill.md → SKILL.md
+    .claude/skills/~aod-<name>/skill.md → SKILL.md
   needs your review (6):
     .claude/skills/~aod-build/README.md      modified (differs from every shipped version)
     docs/devops/FEATURE_MATRIX.md            user

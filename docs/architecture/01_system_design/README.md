@@ -20,8 +20,8 @@ The AOD Kit comprises four core component types:
 - **Specialized Support** (6): devops, code-reviewer, debugger, web-researcher, ux-ui-designer, security-analyst
 
 ### Skill Types
-- **Public** (11): User-invocable via `/skill-name` (e.g., `/aod.foundation`, `/security`)
-- **Internal** (11): Prefixed with `~`, invoked by commands or orchestrator (e.g., `~aod-run`)
+- **Public** (12): User-invocable via `/skill-name` (e.g., `/aod.foundation`, `/security`)
+- **Internal** (10): Hidden from the `/` menu by `user-invocable: false`, invoked by commands or orchestrator (e.g., `aod-run`)
 
 ---
 
@@ -39,8 +39,8 @@ The AOD Kit comprises four core component types:
 
 | Component | Location | Purpose |
 |-----------|----------|---------|
-| Core Design Rules | `.claude/rules/design-quality.md` | Stack-agnostic design quality standards (typography, spacing, color, shadows, component states). Loaded by all UI-generating agents. |
-| Design Context Loader | `.claude/rules/design-context-loader.md` | 5-step discovery sequence with precedence order: brand identity > archetype > scaffold tokens > core rules. Instructs agents to load context before generating UI code. |
+| Core Design Rules | `.claude/rules/design-quality.md` | Stack-agnostic design quality standards (typography, spacing, color, shadows, component states). Path-scoped since Feature 209: loads when Claude opens a matching UI file (`*.html`, `*.css`, `*.tsx`, `*.vue` and the other UI globs), and UI-writing agents Read it before their first write. |
+| Design Context Loader | `.claude/rules/design-context-loader.md` | 5-step discovery sequence with precedence order: brand identity > archetype > scaffold tokens > core rules. Instructs agents to load context before generating UI code. Path-scoped like the core rules (Feature 209), so writer agents Read it as a first step. |
 | Design Archetypes | `.claude/design/archetypes/` | 6 personality-based aesthetic presets (boldness, playful, precision, sophistication, technical, warmth). Define font pairing, color palette, spacing, motion style, shadow depth, border-radius. |
 | Brand Identity | `brands/{name}/` | Per-project brand overrides. Contains `brand.md` (mandatory), `tokens.css` (mandatory), `anti-patterns.md` (optional), `reference/` (optional). Highest precedence in design context. |
 | Stack Design Supplements | `stacks/{pack}/rules/design-quality-tailwind.md` | Tailwind v4 specific implementations of core design rules. Injected via Dual-Surface Injection when a stack pack is active. |
@@ -79,7 +79,7 @@ The AOD Kit comprises four core component types:
 | Component | Location | Purpose |
 |-----------|----------|---------|
 | Delivery Template Extension | `.aod/templates/delivery-template.md` | New "Test Evidence" section between "Source Artifacts" and "Documentation Updates". Fields: artifact table, test summary metrics, notes. |
-| Deliver Skill Extension | `.claude/skills/~aod-deliver/SKILL.md` | Collect Test Evidence step (currently Step 10). Auto-detect in 4 locations, confirm/prompt/skip, copy to specs archive, extract metrics. Non-fatal per ADR-006. |
+| Deliver Skill Extension | `.claude/skills/aod-deliver/SKILL.md` | Collect Test Evidence step (currently Step 10). Auto-detect in 4 locations, confirm/prompt/skip, copy to specs archive, extract metrics. Non-fatal per ADR-006. |
 | Gitignore Negation | `.gitignore` (after line 47) | `!specs/*/test-results/` and `!specs/*/test-results/**` negation rules. Allows archived test evidence while keeping project-root `test-results/` ignored. |
 | Testing Docs Update | `docs/testing/README.md` | New section documenting `specs/{NNN}-*/test-results/` convention, supported formats, size guidance, and sensitive data warnings. |
 
@@ -95,7 +95,7 @@ The AOD Kit comprises four core component types:
 
 | Component | Location | Purpose |
 |-----------|----------|---------|
-| E2E Validation Gate | `.claude/skills/~aod-deliver/SKILL.md` Step 9 | New step with 4 sub-steps: detect Playwright config, invoke tester agent, parse results, evaluate gate decision (soft/hard/autonomous). Non-fatal by default (ADR-006). |
+| E2E Validation Gate | `.claude/skills/aod-deliver/SKILL.md` Step 9 | New step with 4 sub-steps: detect Playwright config, invoke tester agent, parse results, evaluate gate decision (soft/hard/autonomous). Non-fatal by default (ADR-006). |
 | Flag Parsing Update | `.claude/commands/aod.deliver.md` Step 0 | Adds `--require-tests` flag. Updates Step 6 invocation range to include new Step 9. Updates all downstream SKILL.md step references. |
 | Template Expansion | `.aod/templates/delivery-template.md` | Adds "E2E Validation Gate" subsection to Test Evidence: status, gate mode, gate result, test summary, failure details. |
 
@@ -138,8 +138,8 @@ Wave completes → Skip check (--no-tests? no code changes?) → Detect test run
 | # | Component | File(s) | Purpose |
 |---|-----------|---------|---------|
 | 1 | Autonomous Flag | `.claude/commands/aod.document.md` | `--autonomous` flag suppresses interactive prompts |
-| 2 | State Machine Extension | `.claude/skills/~aod-run/SKILL.md` | Add document stage to core loop, skill mapping, transitions |
-| 3 | Stage Map Display | `.claude/skills/~aod-run/SKILL.md` | Extend stage map from 5 to 6 positions |
+| 2 | State Machine Extension | `.claude/skills/aod-run/SKILL.md` | Add document stage to core loop, skill mapping, transitions |
+| 3 | Stage Map Display | `.claude/skills/aod-run/SKILL.md` | Extend stage map from 5 to 6 positions |
 | 4 | GitHub Label Integration | `github-lifecycle.sh`, `backlog-regenerate.sh`, SKILL.md | Add `stage:document` label, update mappings |
 | 5 | State Validation | `run-state.sh`, `entry-modes.md` | Validate `document` as valid stage, extend initial state JSON |
 | 6 | Lifecycle Complete | `error-recovery.md` | Check 6 stages for completion, update display |
@@ -171,7 +171,7 @@ With `pr_per_cycle: single`, Deliver does not hand off to a separate document br
 
 #### Components
 
-1. **Skill Instruction Hardening** — `.claude/skills/~aod-discover/SKILL.md`: Top-level "Critical Constraints" section prohibiting direct `gh issue create`, with checklist promotion
+1. **Skill Instruction Hardening** — `.claude/skills/aod-discover/SKILL.md`: Top-level "Critical Constraints" section prohibiting direct `gh issue create`, with checklist promotion
 2. **Board Reconciliation Integration** — `.aod/scripts/bash/backlog-regenerate.sh`: Single `aod_gh_reconcile_board()` call after BACKLOG.md write, guarded by `aod_gh_check_board`
 3. **Lifecycle Script Audit** — Read-only verification that `create-issue.sh`, `aod_gh_create_issue()`, and `aod_gh_update_stage()` all include board sync calls (confirmed: no gaps)
 
@@ -293,7 +293,7 @@ See plan.md (`specs/128-directory-based-extraction-manifest/plan.md`) and contra
 |---|-----------|---------|---------|
 | 1 | Lint Tool | `.aod/scripts/bash/stack-contract-lint.sh` | Bash-3.2 fenced-YAML parser + schema validator. Single-file + `--all` modes. Stable exit codes 0/1/2/3/4/5. Stderr in `[aod-stack-contract] <file>:<line>: <SEVERITY>: <message>` format. Inline `CONTENT_PACKS=()` allowlist. |
 | 2 | STACK.md Contract Block | `stacks/*/STACK.md` Section 7 | Fenced YAML between `<!-- BEGIN/END: aod-test-contract -->` sentinels. 3-key schema: `test_command` (required) + XOR(`e2e_command`, `e2e_opt_out`). Metacharacter warnings nudge authors toward wrapper scripts. |
-| 3 | Deliver Step 9 Rewrite | `.claude/skills/~aod-deliver/SKILL.md` Steps 9a/9b/11c | Step 9a reads `.aod/stack-active.json` → lint active pack's STACK.md → branch on exit code. Step 9b parameterizes tester prompt with `${E2E_COMMAND}`. Step 11c surfaces `skip_reason` in E2E Gate table. `e2e_validation.command` populated only on pass/fail. |
+| 3 | Deliver Step 9 Rewrite | `.claude/skills/aod-deliver/SKILL.md` Steps 9a/9b/11c | Step 9a reads `.aod/stack-active.json` → lint active pack's STACK.md → branch on exit code. Step 9b parameterizes tester prompt with `${E2E_COMMAND}`. Step 11c surfaces `skip_reason` in E2E Gate table. `e2e_validation.command` populated only on pass/fail. |
 | 4 | Tester Agent Parameterization | `.claude/agents/tester.md` lines 17, 65, 134 | `playwright-automation` → `e2e-automation` in expertise array; body examples generalized to "declared E2E runner from active pack's STACK.md contract." Pre-rename grep check mandated to catch downstream skill-matching heuristics. |
 | 5 | CI Workflow | `.github/workflows/stack-contract.yml` | Runs `stack-contract-lint.sh --all` in `bash:3.2` Alpine Docker. Mirrors `manifest-coverage.yml` shell (SHA-pinned checkout, read-only permissions, cancel-in-progress). Path filters: `stacks/**/STACK.md`, lint script, workflow file. Fetch-depth 1. |
 | 6 | Migration Doc | `docs/stacks/TEST_COMMAND_CONTRACT.md` | Pack-author reference: schema, examples, error codes, wrapper-script pattern, nested-comment pathological case callout. |
@@ -459,7 +459,7 @@ Flip `/aod.deliver` from documentation-first to verification-first. Hard-gate de
 
 #### Components
 
-- **Modified**: `.claude/skills/~aod-deliver/SKILL.md` (integration point — Steps 0 / 0.5 / 9a.5 / 9c.5 / 9d / 9e / 11); `.claude/agents/tester.md` (`mode: heal`); `.aod/templates/delivery-template.md` (three-section rewrite); `.aod/templates/spec-template.md` (AC format rule); `.aod/scripts/bash/stack-contract-lint.sh` (accept `test_paths`); `stacks/{nextjs-supabase,fastapi-react,fastapi-react-local}/STACK.md` (day-1 `test_paths`).
+- **Modified**: `.claude/skills/aod-deliver/SKILL.md` (integration point — Steps 0 / 0.5 / 9a.5 / 9c.5 / 9d / 9e / 11); `.claude/agents/tester.md` (`mode: heal`); `.aod/templates/delivery-template.md` (three-section rewrite); `.aod/templates/spec-template.md` (AC format rule); `.aod/scripts/bash/stack-contract-lint.sh` (accept `test_paths`); `stacks/{nextjs-supabase,fastapi-react,fastapi-react-local}/STACK.md` (day-1 `test_paths`).
 - **New bash libraries** (7, sourced by SKILL.md): `deliver-lock.sh`, `deliver-flag-parse.sh`, `ac-coverage-parse.sh`, `scope-guard.sh`, `heal-pr.sh`, `halt-signal.sh`, `audit-log.sh`.
 - **New state/config**: `.aod/config.json` (schema v1, `deliver.heal_attempts` + `deliver.heal_max_timeout_multiplier`); `.aod/audit/deliver-opt-outs.jsonl` (append-only JSONL); `.aod/state/deliver-{NNN}.halt.json` (halt record); `.aod/state/deliver-{NNN}.state.json` (crash sentinel); `.aod/locks/deliver-{NNN}.lock` (advisory lock).
 - **New docs**: `docs/architecture/02_ADRs/ADR-013-delivery-verification-first.md`, `docs/guides/AC_COVERAGE_MIGRATION.md`, `docs/guides/DELIVERY_HARD_GATE_MIGRATION.md`.
@@ -655,7 +655,7 @@ The "data" is markdown content; the "flow" is the authorship + verification sequ
     ↓
 [Author] drafts Red Flag bullets (observable behaviors, one line each)
     ↓
-[Author] inserts at FR-005 placement (end-of-file for 17 files; AFTER line 798 / BEFORE line 800 for ~aod-define/SKILL.md ONLY)
+[Author] inserts at FR-005 placement (end-of-file for 17 files; AFTER line 798 / BEFORE line 800 for aod-define/SKILL.md ONLY)
     ↓
 [Author] commits file N via Edit tool
     ↓ (sequential — FR-006; no parallel waves; AC-006-1 enforces zero [P] markers in tasks.md)
@@ -698,9 +698,9 @@ No new dependencies introduced. Feature is strictly additive markdown — all in
 #### Architectural Decisions
 
 - **AD-001 (sequential single-author execution)**: 18 file edits run sequentially under one author in one `/aod.build` session. Tasks.md MUST encode this as a single phase with zero parallel-wave markers. Rationale is content-cohesion preference (voice consistency across the bundle), not technical necessity — 18 independent files have zero file-level race conditions. Required by Team-Lead PRD review.
-- **AD-002 (single placement exception — `~aod-define/SKILL.md` only)**: 17 files use end-of-file placement; `~aod-define/SKILL.md` uses post-pitfalls placement. Precise insertion: AFTER line 798 (closing `---` separator of existing `## Common PRD Pitfalls` block), BEFORE line 800 (next H2 `## Templates & Examples`). Verified by `grep -n "^## " .claude/skills/~aod-define/SKILL.md` at plan-revision time (2026-04-29).
+- **AD-002 (single placement exception — `aod-define/SKILL.md` only)**: 17 files use end-of-file placement; `aod-define/SKILL.md` uses post-pitfalls placement. Precise insertion: AFTER line 798 (closing `---` separator of existing `## Common PRD Pitfalls` block), BEFORE line 800 (next H2 `## Templates & Examples`). Verified by `grep -n "^## " .claude/skills/aod-define/SKILL.md` at plan-revision time (2026-04-29).
 - **AD-003 (POSIX-portable empty-line anchor contract — D-002 plan-revised)**: Both H2 headers MUST be followed by exactly one blank line. Verification path is POSIX-portable: `grep -L "^## <header>$"` for coverage + POSIX awk one-liner for blank-line anchor verification. NO `-P`, NO `-z`, NO PCRE. Original spec-phase draft used `grep -Pzo` which BSD grep on macOS rejects (`-P` not supported); architect plan-review caught the portability defect before tasks.md generation.
-- **AD-004 (citation correction propagation — D-001 second-pass)**: PRD's `aod.spec` Reality draft (`"Markers are F139 hard gates — they fail /aod.deliver"`) was twice-corrected. First-pass spec-phase D-001 cited `~aod-spec/SKILL.md:77` and "Step 3.4" — architect plan-review found two factual errors (line 77 hosts a checkbox not a gate; "Step 3.4" lives in the command file not the skill). Second-pass plan-revision cites `.claude/commands/aod.spec.md:177` (the actual `### 3.4 Quality Validation` H3 header — verified by `grep -n` at plan-revision time). Aligns with AD-005 layer split.
+- **AD-004 (citation correction propagation — D-001 second-pass)**: PRD's `aod.spec` Reality draft (`"Markers are F139 hard gates — they fail /aod.deliver"`) was twice-corrected. First-pass spec-phase D-001 cited `aod-spec/SKILL.md:77` and "Step 3.4" — architect plan-review found two factual errors (line 77 hosts a checkbox not a gate; "Step 3.4" lives in the command file not the skill). Second-pass plan-revision cites `.claude/commands/aod.spec.md:177` (the actual `### 3.4 Quality Validation` H3 header — verified by `grep -n` at plan-revision time). Aligns with AD-005 layer split.
 - **AD-005 (commands-vs-skills layer split)**: Command files host invocation-level rationalizations (flags, modes, routing, arguments); skill files host execution-level rationalizations (steps, gates, sign-offs, artifacts). 5 worked borderline examples included in plan.md AD-005 to scaffold judgment calls. Pattern: "where does this *decision* happen — at invocation time, or partway through the skill executing?"
 - **AD-006 (no helper script — inline grep/awk audits)**: The 4 verification audits are documented as one-liner POSIX grep + awk commands inline in tasks.md. No new file in `.aod/scripts/bash/`. Q-003 resolution.
 - **AD-007 (architect spot-check at commands→skills boundary — strongly recommended)**: Tasks.md includes an architect spot-check task between command file 11 and skill file 1. Per R-001 likelihood upgrade (Medium → High, based on three drift instances across three governance phases), the spot-check is now strongly recommended; opt-out framing preserved with recorded reason.
@@ -935,16 +935,16 @@ Self-modifying governance hardening (BLP-01 F-2) — 10 fixes across define/plan
 
 **Delivered**: 2026-06-02 (PR #183, squash commit `244d0e8`)
 
-**Tech Stack**: Bash 3.2 (`run-state.sh` gate library, sourced — not executed) · Markdown skills (`~aod-deliver/SKILL.md` + new `references/*.md`) · two-framework test corpus (`bats` + raw `.test.sh`). No new dependencies, languages, or services.
+**Tech Stack**: Bash 3.2 (`run-state.sh` gate library, sourced — not executed) · Markdown skills (`aod-deliver/SKILL.md` + new `references/*.md`) · two-framework test corpus (`bats` + raw `.test.sh`). No new dependencies, languages, or services.
 
 **Components** (delivered state):
 
 | Component | File | Change |
 |-----------|------|--------|
 | Close gate | `run-state.sh::aod_state_signoff_present` | FR-020: deleted 3 of 9 role-check blocks (spec→arch, spec→TL, plan→TL) → per-artifact required roles. Helper, fail-closed guards, `status:.*APPROVED` substring match, `<!-- DOD-ACK -->` grep, and 0/1/2 taxonomy all preserved. |
-| Deliver diagnostic | `~aod-deliver/SKILL.md` (Exit-1 block) | FR-020: patched over-strict all-three prose → per-artifact required roles |
-| Deliver core | `~aod-deliver/SKILL.md` (1,574 → **1,183 ln**) | FR-019: offloaded leaf sections — **391 ln (~25%) moved**, meeting SC-004's ≥300-line target. Landed at 1,183 (above the ~1,150 plan aim) because the Step-9 internals correctly stayed inline — per SC-004 a size figure must not force the stretch offload |
-| References (new) | `~aod-deliver/references/*.md` (5 files) | FR-019: on-demand L3 lazy-load (mirrors `~aod-run`) — `delivery-lock.md`, `deliver-flags.md`, `render-tables.md`, `edge-cases.md`, `close-and-document.md` |
+| Deliver diagnostic | `aod-deliver/SKILL.md` (Exit-1 block) | FR-020: patched over-strict all-three prose → per-artifact required roles |
+| Deliver core | `aod-deliver/SKILL.md` (1,574 → **1,183 ln**) | FR-019: offloaded leaf sections — **391 ln (~25%) moved**, meeting SC-004's ≥300-line target. Landed at 1,183 (above the ~1,150 plan aim) because the Step-9 internals correctly stayed inline — per SC-004 a size figure must not force the stretch offload |
+| References (new) | `aod-deliver/references/*.md` (5 files) | FR-019: on-demand L3 lazy-load (mirrors `aod-run`) — `delivery-lock.md`, `deliver-flags.md`, `render-tables.md`, `edge-cases.md`, `close-and-document.md` |
 
 **Data Flow**:
 - **Gate contract**: `(spec, plan, tasks)` → exit `0` present / `1` missing-required / `2` fail-closed; each role read scoped to its role-tagged block (no blanket grep). Per-artifact required roles: spec→PM; plan→PM+Arch; tasks→PM+Arch+TL + `<!-- DOD-ACK -->`.
@@ -963,14 +963,14 @@ See [plan.md](../../../specs/182-deliver-skill-decomposition/plan.md) + [data-mo
 
 | Component | File | Change |
 |-----------|------|--------|
-| Code Economy rule file | `.claude/rules/code-economy.md` (NEW, ~1 page) | The single source of truth: laziness ladder + safety carve-outs (stated first) + `AOD-SIMPLIFICATION:` doc-marker + "When This Applies" footer. Modeled on `design-quality.md`; auto-loaded as a project instruction. |
+| Code Economy rule file | `.claude/rules/code-economy.md` (NEW, ~1 page) | The single source of truth: laziness ladder + safety carve-outs (stated first) + `AOD-SIMPLIFICATION:` doc-marker + "When This Applies" footer. Modeled on `design-quality.md`. Originally auto-loaded as a project instruction; since Feature 209 it is path-scoped (code file globs, no `*.md`), so writer agents Read it before their first write. |
 | Economy Gate | `.claude/commands/aod.build.md` (EDIT) | New Step 0h `--no-economy`; new gate step cloning Step 6/7 — diff-scoped (`git diff main...HEAD`), content-triggered, judgment sub-agent verdict (mirrors Step 7 security skill, not grep), skip artifact `economy-check.md`, Step 8 report block. |
 | Generation salience pointers | `frontend-developer.md`, `senior-backend-engineer.md`, `architect.md` (EDIT, ~2 ln each) | Decision-point nudge to climb the ladder in `code-economy.md`. Salience, not loading; no rule text. |
 | Over-engineering review lens | `code-reviewer.md` (EDIT) | Extends the **existing** Code Quality Review step (duplication/single-responsibility) with over-build detection + carve-out-survival check; ~2-line pointer. No new command/section. |
 | Flag docs | `CLAUDE.md`, `.claude/rules/commands.md` (EDIT) | List `--no-economy` alongside `--no-security` / `--no-design-check`. |
 
 **Data Flow**:
-- **Generation**: agent reads `code-economy.md` (already in context) → climbs ladder, rung 1 ("does the spec require this?") anchored to `spec.md` (Triad-governed scope) → reuse → stdlib → native → installed dep → one-liner → minimal new code; safety carve-outs framed before the ladder, never traded away.
+- **Generation**: agent reads `code-economy.md` (path-scoped since Feature 209: it loads when a matching code file is opened, and writer agents Read it as a first step) → climbs ladder, rung 1 ("does the spec require this?") anchored to `spec.md` (Triad-governed scope) → reuse → stdlib → native → installed dep → one-liner → minimal new code; safety carve-outs framed before the ladder, never traded away.
 - **Build gate**: `/aod.build` → Economy Gate diffs `main...HEAD` → no non-doc code files ⇒ skip "no code files changed" (expected on the template); else judgment sub-agent verdict → PASS | FINDINGS (autonomous auto-ack, else Fix/Acknowledge/Abort) → status block in Step 8 report.
 - **Review**: `code-reviewer`'s existing Code Quality Review step now also flags over-build + confirms carve-outs survived.
 
@@ -987,11 +987,11 @@ See [plan.md](../../../specs/193-code-economy-ruleset/plan.md) + [spec.md](../..
 | Component | File | Change |
 |-----------|------|--------|
 | Config + mode resolver | `.aod/scripts/bash/aod-config.sh` (NEW) | Validated reads (`aod_config_get`: rc 3 on malformed JSON / non-object root / missing `jq`) and tmp+`mv` jq-merge writes that preserve other keys (`aod_config_set_string`, now also used by `aod-orchestrate` Step 2.5). `aod_pr_mode` is the single entry point: pin first, then config via `aod_pr_mode_from_config` (`has()` + `type == "string"`, never jq `//`; invalid → rc 4, prints `split`). gh-free `aod_default_branch`, and `aod_feature_branch_candidates` as the one definition of "the feature branch for NNN" (`NNN-*`, local or `origin/`, excluding `*-heal-*` and `*-document-stage`), shared with `pr-closeout.sh resolve`. |
-| Per-feature pin | `.aod/pr-mode/{NNN}` (committed, `user\|` in the manifest, not shipped) | One line, `single` or `split`. Keyed by NNN only, so it never creates or depends on a `specs/` dir. Written by plan Step 1, `~aod-run` after Discover, or the first stage that resolves on the feature branch; never on the default branch. Wins over later config changes and lands on main with the squash. |
+| Per-feature pin | `.aod/pr-mode/{NNN}` (committed, `user\|` in the manifest, not shipped) | One line, `single` or `split`. Keyed by NNN only, so it never creates or depends on a `specs/` dir. Written by plan Step 1, `aod-run` after Discover, or the first stage that resolves on the feature branch; never on the default branch. Wins over later config changes and lands on main with the squash. |
 | Closeout | `.aod/scripts/bash/pr-closeout.sh` (NEW, standalone entry point) | Subcommands `resolve` / `verify` / `prepare` / `merge` / `post-merge` / `outcome` (contract: [pr-closeout-cli.md](../../../specs/204-single-pr-per-cycle/contracts/pr-closeout-cli.md)). One shared diff-based classifier, `_commits_needing_verification` (code-touching, non-merge commits after the newest `docs: close Feature NNN - update all documentation` anchor), feeds both `verify` and the `_prc_gate` verification gate. |
 | Document halt record | `halt-signal.sh::write_document_halt_record` (NEW sibling function) | Atomic tmp+`mv` `document-{NNN}.halt.json` under `AOD_HALT_STATE_DIR`; closed reason enum (`head_mismatch`, `conflict`, `checks_failed`, `tests_failed`, `heal_pr_open`, `gh_unavailable`, `not_merged`, `invalid_config`, `precondition_failed`). Deliver's `write_halt_record` is untouched. |
 | Tripwire | `check-no-merge-heal.sh` (EDIT) | Adds a `.claude/commands/**/*.md` scan root next to `.claude/skills/`, same pattern and exclusions. |
-| Mode-branching prose | `~aod-plan`, `aod.deliver.md` + `~aod-deliver` references, `aod.document.md`, `~aod-run`, `aod-orchestrate` (EDIT) | Branch on the resolved mode and call the libraries; no merge decision lives in prose. Deliver gains `--orchestrated`. |
+| Mode-branching prose | `aod-plan`, `aod.deliver.md` + `aod-deliver` references, `aod.document.md`, `aod-run`, `aod-orchestrate` (EDIT) | Branch on the resolved mode and call the libraries; no merge decision lives in prose. Deliver gains `--orchestrated`. |
 
 **Merge-authorization flow** (single mode, Document Step 5b → Step 6):
 - **`verify`** (every entry, including re-entry): no in-scope commit → `skipped`. Otherwise run the active stack pack's `TEST_COMMAND` and commit `specs/{NNN}-*/test-results/post-refactor.json` (`verified_sha`, `result`). No stack pack → `not_reverified` (allowed, reported). A stack pack whose command cannot be resolved → `tests_failed`.
@@ -1000,18 +1000,18 @@ See [plan.md](../../../specs/193-code-economy-ruleset/plan.md) + [spec.md](../..
 - **`merge`** re-asserts prepare's authorization (KB 41: every entry point into the authorization path carries its own full gate): 40-hex `--sha` == local HEAD, clean tree, labels and heal-PR re-check, no Document halt record, deliver preconditions, the same `_prc_gate`, and one non-polling checks + `mergeStateStatus` + `isDraft` read. Calling `merge` without `prepare` cannot bypass the gate. Then `gh pr merge --squash --match-head-commit <sha>` (never `--admin`, `--auto` or `--delete-branch`).
 - **Verify the merge**: success is `gh pr view` `state == MERGED`, regardless of gh's rc. Not merged with gh rc 0 → `not_merged detail=queued`.
 - **`post-merge`**: close the issue if still open, ff-pull the default branch, delete the remote branch, delete the local branch only if it equals the merged head, prune. Failures here are warnings (`post_merge=partial`), never a halt.
-- **`outcome`** (`~aod-run` after Document): decides from `gh pr view` facts, never transcript text → `completed` (MERGED) / `failed` (record present, PR closed or missing, or autonomous with no merge and no record) / `awaiting_merge` (interactive, PR open; stage stays `in_progress`, no Lifecycle Complete).
+- **`outcome`** (`aod-run` after Document): decides from `gh pr view` facts, never transcript text → `completed` (MERGED) / `failed` (record present, PR closed or missing, or autonomous with no merge and no record) / `awaiting_merge` (interactive, PR open; stage stays `in_progress`, no Lifecycle Complete).
 
 **Fail-closed guarantees**:
 - Any `prepare` or `merge` failure before a verified `MERGED` writes a Document halt record, prints the Channel-1 halt line, and exits 10. Nothing writes a record after `MERGED` is verified.
 - Invalid config or pin under `--autonomous` → rc 4 → `invalid_config`, before any stage and with no pin written. Interactive warns and uses `split`.
-- `gh` missing or below 2.40 or unauthenticated: autonomous halts `gh_unavailable` (in `~aod-run`, before any stage). Interactive prints the manual closeout steps.
+- `gh` missing or below 2.40 or unauthenticated: autonomous halts `gh_unavailable` (in `aod-run`, before any stage). Interactive prints the manual closeout steps.
 - Classifier or git errors → `tests_failed`. Ambiguous feature PR (rc 5) → autonomous `precondition_failed`.
 - `prepare` deletes a stale Document record and re-evaluates from scratch. The gate reads branch history, not the halt record or the current session.
 
 **Split / single mode boundary**:
 - **Default `split`** (this repo runs split): stage flow, PR bodies, deliver auto-merge, `git push origin main` plus its exception note, the `{NNN}-document-stage` branch and the `stage:done` story-export gate are byte-identical to the pre-204 behavior, pinned by `tests/unit/pr-cycle-contracts.test.sh`. The only split-visible additions are the pin file, the mode resolution and its rc 4 halt, and the widened tripwire scope (FR-032 audit in plan.md).
-- **`single`**: one PR from `/aod.plan` (or Deliver Step 1 under `/aod.run`) with `Closes #N` and `<!-- aod:pr_per_cycle=single -->`. Deliver pushes to the feature ref, stops at a ready PR and leaves the issue at `stage:deliver`, skipping cleanup and upstream sync. Document runs on the same branch, and `pr-closeout.sh` is the only place that merges. `~aod-run` skips the post-Deliver relabel and BACKLOG regen so main stays untouched until the squash.
+- **`single`**: one PR from `/aod.plan` (or Deliver Step 1 under `/aod.run`) with `Closes #N` and `<!-- aod:pr_per_cycle=single -->`. Deliver pushes to the feature ref, stops at a ready PR and leaves the issue at `stage:deliver`, skipping cleanup and upstream sync. Document runs on the same branch, and `pr-closeout.sh` is the only place that merges. `aod-run` skips the post-Deliver relabel and BACKLOG regen so main stays untouched until the squash.
 
 See [plan.md](../../../specs/204-single-pr-per-cycle/plan.md) (D-1..D-12) + [contracts/](../../../specs/204-single-pr-per-cycle/contracts/) + [docs/guides/PR_PER_CYCLE.md](../../guides/PR_PER_CYCLE.md). The single-mode data-flow note under Feature 108 above describes the Document handoff. No new ADR: ADR-013 (verification before delivery completes) holds, and its appended Feature 204 note records that the merge moves to the end of Document. The tripwire scope note is in [03_patterns](../03_patterns/README.md). No new pattern.
 
@@ -1029,9 +1029,9 @@ See [plan.md](../../../specs/204-single-pr-per-cycle/plan.md) (D-1..D-12) + [con
 | Skills `~aod-build`, `~aod-project-plan`, `code-execution-helper` | **Deleted.** `/aod.build` and `/aod.project-plan` are self-contained commands. Skill count is now 22 (11 public, 11 internal). Agents no longer reference `code-execution-helper` or an `execute_code` tool. |
 | Triad rubrics | **Moved** from `.claude/skills/triad/` to `.aod/templates/rubrics/{pm,architect,teamlead}-review.md`. The `triad` skill directory is gone. `/aod.spec` Step 3.6, `/aod.project-plan` Step 2e and `/aod.tasks` Step 2f preload from the new path. |
 | `docs/devops/FEATURE_MATRIX.md`, `docs/devops/MIGRATION.md` | **Deleted.** The root `MIGRATION.md` is a different file and stays. |
-| `~aod-define/skill.md` | **Renamed** to `SKILL.md` (two-step rename for case-insensitive filesystems). |
+| `~aod-*/skill.md` (the define skill, before Feature 209 dropped the `~`) | **Renamed** to `SKILL.md` (two-step rename for case-insensitive filesystems). |
 | `/aod.build` + `orchestrator` agent | No wave-count stop and no "run `/continue`, STOP" step. Step 0h never prompts. The completion-guard predicate is unchanged; its failure branch routes to a defined incomplete-build stop that still emits the PARTIAL signal under `--orchestrated`. |
-| `~aod-run` | No context-clearing claims and no `session_strategy` / `estimated_sessions` computation (keys stay null). The two `build_progress` writes are now read-modify-write: `s="$(…)" && aod_state_write "$s"`, so a failed read or `jq` filter leaves `run-state.json` untouched. |
+| `aod-run` | No context-clearing claims and no `session_strategy` / `estimated_sessions` computation (keys stay null). The two `build_progress` writes are now read-modify-write: `s="$(…)" && aod_state_write "$s"`, so a failed read or `jq` filter leaves `run-state.json` untouched. |
 
 **Rules reconciled to one value each**:
 - Subagent return limit: **15 lines / ~200 tokens** (`CLAUDE.md`, agents, 00_Tech_Stack, 03_patterns).
@@ -1164,3 +1164,119 @@ flowchart TD
 **Adopter impact**: the first `/aod.update` that carries #225 installs the new updater and removes nothing; the second applies removals (run twice, FR-031). Only unmodified `owned` kit files are removed, into a recoverable quarantine; everything else is listed under "needs your review". Walkthrough: [DOWNSTREAM_UPDATE.md § Removals](../../guides/DOWNSTREAM_UPDATE.md#removals). Full flow: [downstream-update-architecture.md § Removals Phase](downstream-update-architecture.md#removals-phase-feature-225).
 
 See [plan.md](../../../specs/225-propagate-upstream-deletions/plan.md) (§0-§10, D-1..D-18, deliver errata) + [spec.md](../../../specs/225-propagate-upstream-deletions/spec.md) + [data-model.md](../../../specs/225-propagate-upstream-deletions/data-model.md) + [contracts/](../../../specs/225-propagate-upstream-deletions/contracts/). New ADR: [ADR-016](../02_ADRs/ADR-016-fingerprint-gated-template-retirement.md). No new pattern: quarantine-verify-restore and the fd 9 hint channel each have one instance, below the Rule of Three.
+
+### Feature 209: native-enforcement
+
+**Delivered**: 2026-12-05 (PR #240, single-PR mode, merged at `/aod.document` closeout; 63/63 tasks). New ADR: [ADR-017](../02_ADRs/ADR-017-native-enforcement.md). No new pattern: the fail-closed / fail-open hook split and the reviewer-proposes / main-session-applies revision flow each have one instance, below the Rule of Three.
+
+Source: [specs/209-native-enforcement/plan.md](../../../specs/209-native-enforcement/plan.md) (PM + Architect approved with concerns, 2026-12-04).
+
+#### Components
+
+```mermaid
+flowchart LR
+  subgraph Frontmatter["Agent frontmatter (owned, ships)"]
+    RG[reviewer-guard.sh<br/>PreToolUse, 4 reviewers<br/>onFailure: block]
+    RC[return-check.sh<br/>Stop→SubagentStop, 13 agents]
+  end
+  subgraph Settings["settings.json (user|, via snippet)"]
+    DG[deploy-guard.sh<br/>PreToolUse Bash]
+    HG[heal-merge-guard.sh<br/>PreToolUse Bash<br/>onFailure: block]
+    BR[worktree.baseRef: head]
+  end
+  LIB[.claude/hooks/lib/aod-hook-lib.sh<br/>scanner · jq gate · trap · watchdog]
+  RG --> LIB
+  DG --> LIB
+  HG --> LIB
+  DG --- PAT[deploy-patterns.default owned<br/>deploy-patterns.local user|]
+  subgraph Tools[".aod/scripts/bash (owned)"]
+    WM[worktree-merge.sh]
+    AR[apply-revision.sh]
+    RR[repro-run.sh]
+    EC[enforcement-check.sh]
+  end
+  BUILD[/aod.build/] --> WM
+  BUILD --> RR
+  BUILD --> EC
+  PLAN[/aod.plan, /aod.run/] --> EC
+  UPD[update.sh] --> EC
+  REV[/aod.define, project-plan, tasks, deliver/] --> AR
+  RP[scripts/retire-paths.sh --also-hash] --> RPT[.aod/retired-paths.txt]
+```
+
+| Component | Path | Kind | Ships | Story |
+|---|---|---|---|---|
+| Hook library | `.claude/hooks/lib/aod-hook-lib.sh` | sourced bash 3.2 | owned (`.claude/hooks/**`) | US-1, US-6 |
+| Reviewer guard | `.claude/hooks/reviewer-guard.sh` | frontmatter PreToolUse | owned | US-1 |
+| Return check | `.claude/hooks/return-check.sh` | frontmatter Stop | owned | US-2 |
+| Deploy guard | `.claude/hooks/deploy-guard.sh` + `deploy-patterns.default` | settings PreToolUse | owned; `.local` is `user|` | US-6 |
+| Heal-merge guard | `.claude/hooks/heal-merge-guard.sh` | settings PreToolUse | owned | US-6 |
+| Settings snippet | `.claude/hooks/settings-snippet.json` | data (printed by the notice) | owned | Cross-cutting |
+| Merge-back | `.aod/scripts/bash/worktree-merge.sh` | CLI | owned | US-3 |
+| Revision helper | `.aod/scripts/bash/apply-revision.sh` | CLI | owned | US-1 (D-2) |
+| Repro runner | `.aod/scripts/bash/repro-run.sh` | CLI | owned | US-1 (D-3, FR-043) |
+| Enforcement check | `.aod/scripts/bash/enforcement-check.sh` | CLI | owned | Cross-cutting (D-7) |
+| Retire helper extension | `scripts/retire-paths.sh --also-hash` | maintainer CLI | PLSK-only | US-5 (D-8) |
+| Rename gate | `tests/unit/skill-rename-gate.test.sh` | test | PLSK-only | US-5 |
+
+#### Data Flow
+
+**Reviewer tool call**:
+1. Claude Code runs the reviewer guard with JSON on stdin.
+2. The guard arms its trap, checks for `jq`, and reads `tool_name` and `agent_type`.
+3. It classifies the call:
+   - Read-class tools pass.
+   - Write must match the agent's own D-1 basename and canonicalize into `<root>/.aod/results/`.
+   - Bash runs through the scanner; every segment must match the allowlist.
+   - Anything else is blocked.
+4. The guard exits 0 to allow, or prints the reason to stderr and exits 2. A crash or timeout blocks too (`onFailure`).
+
+**Agent return**:
+1. On `SubagentStop`, the return check reads `last_assistant_message`.
+2. It counts the lines (≤ 15) and finds the `DETAILS:` line.
+3. It resolves the path against the git root of `cwd`, which is the worktree for isolated writers, and requires an existing file under `.aod/results/`.
+4. On a pass it exits 0. Otherwise it exits 2 with a reason, and the agent rewrites its return.
+
+**Concurrent-writer wave (`/aod.build` Step 4)**:
+1. **Classify**: decide whether the wave holds two or more writers in one message.
+2. **Prepare**:
+   - Reroute any untagged reviewer task (U-7).
+   - Commit and record `BASE_SHA`.
+3. **Spawn**: send each writer with `isolation: "worktree"` and a prompt that holds:
+   - the pin as its first action,
+   - its per-task results name,
+   - "no `tasks.md` / `.aod` state",
+   - "one git command per Bash call",
+   - the rule Reads.
+4. **Merge back**: for each writer that reported success, in task order, run `worktree-merge.sh`:
+   1. Verify the pair.
+   2. Check for forbidden paths.
+   3. Copy the results files out.
+   4. Commit in the worktree.
+   5. Check ancestry.
+   6. `merge --no-ff`.
+   7. Remove the worktree and delete the branch.
+
+   Any non-zero exit halts the wave, and the worktree is kept.
+5. **Test**: run the wave's tests in the main checkout, then the post-wave tester.
+6. **Mark**: the main session marks `[X]`.
+7. **Commit**: the wave commit runs classify only if `scripts/check-extract-coverage.sh` exists, then pushes.
+
+**Revision**:
+1. The reviewer writes `.aod/results/{agent}[-suffix].revision.md` with target blocks.
+2. The main session runs `apply-revision.sh --dry-run` and shows the diffs.
+3. After confirmation, or `--yes` under `--autonomous`, it runs `apply-revision.sh --yes`.
+4. The reviewer re-reviews.
+
+**REPRO REQUEST**:
+1. The reviewer writes the request into its results file.
+2. The main session displays the commands and runs `repro-run.sh`. Scratch copy is the default; `--in-place` is opt-in.
+3. The script records porcelain and HEAD before and after, and exits non-zero on a mutation.
+4. The main session continues the reviewer with the output, one round only. Under `--autonomous` it logs and skips.
+
+**Update notice**:
+1. `update.sh` finishes `aod_update_apply` (or takes the no-op path).
+2. It calls `enforcement-check.sh --notice`.
+3. If any settings item is missing, the check prints the snippet from `.claude/hooks/settings-snippet.json`.
+4. JSON mode gets an `enforcement` object.
+

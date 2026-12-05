@@ -123,7 +123,7 @@ At end of quarter, score each Key Result:
 
 ## Step 4: PM Sign-off
 
-1. Launch product-manager agent for review:
+1. Run `mkdir -p .aod/results`, then launch product-manager agent for review (it writes only under `.aod/results/`):
 
 ```
 Review quarterly OKR document for {YYYY-QN}.
@@ -137,9 +137,13 @@ Verify:
 - Alignment with product vision (if available)
 
 Provide sign-off:
+Write your full review to .aod/results/product-manager-okrs-{YYYY-QN}.md, then return:
 STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-NOTES: [Your detailed feedback]
+<summary, up to 13 lines, suitable for the sign-off notes field>
+DETAILS: .aod/results/product-manager-okrs-{YYYY-QN}.md
 ```
+
+`STATUS` comes from the `STATUS:` line. `{PM_NOTES}` (Step 5) is the summary lines joined with spaces, quotes escaped; read the `DETAILS` file when more is needed. A `## REPRO REQUEST` in the results file is not run: reply "REPRO REQUEST not honored in /aod.okrs" when continuing the reviewer.
 
 2. **If APPROVED/APPROVED_WITH_CONCERNS**: Proceed to Step 5
 3. **If CHANGES_REQUESTED**: Address feedback and re-submit. Stop after **3 consecutive CHANGES_REQUESTED** verdicts (the initial review plus 2 revisions), escalate to the owner, and leave the document **Draft**; never auto-approve (C-012)

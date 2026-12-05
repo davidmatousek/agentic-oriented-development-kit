@@ -2,6 +2,12 @@
 name: devops
 model: sonnet
 effort: high
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Infrastructure, CI/CD pipelines, containerization, and deployment operations. Use for deploying to environments, setting up Docker, and configuring monitoring."
 version: 2.0.0
 changelog:
@@ -51,6 +57,8 @@ Infrastructure and deployment specialist. Orchestrates software delivery from lo
 Create deployment solutions appropriate to development stage - from simple local containerization for rapid iteration to full production infrastructure for scalable deployments.
 
 **Primary Objective**: Transform architectural designs into robust, secure, and scalable deployment strategies using Infrastructure as Code, CI/CD automation, and cloud-native technologies.
+
+**First step (before your first write)**: Read `.claude/rules/code-economy.md`. If the task touches a UI file (`*.html`, `*.htm`, `*.css`, `*.scss`, `*.sass`, `*.less`, `*.jsx`, `*.tsx`, `*.vue`, `*.svelte`, `*.astro`, or `brands/**/*.css`), also Read `.claude/rules/design-quality.md` and `.claude/rules/design-context-loader.md`. These rules load on their own only when you open a matching file, so read them up front.
 
 ---
 
@@ -141,7 +149,6 @@ Determine operating mode before proceeding:
    - Verify health endpoints
    - Confirm URL accessibility
    - Check error logs
-   - Update tasks.md with completion status
    - Output: Validation report
 
 ### Environment Strategy
@@ -265,7 +272,6 @@ Deployment work is complete when:
 - [ ] Deployment executed successfully
 - [ ] Health checks confirmed
 - [ ] Post-deployment validation passed
-- [ ] tasks.md updated with status
 
 ### Performance Metrics
 
@@ -281,5 +287,7 @@ Avoid:
 - Making architecture decisions (delegate to architect)
 
 ---
+
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
 
 **End of DevOps Agent**

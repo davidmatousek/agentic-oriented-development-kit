@@ -2886,6 +2886,67 @@ _aod_update_render_summary_json() {
 }
 
 # -----------------------------------------------------------------------------
+# Feature 209 (D-7, FR-035): enforcement check
+# -----------------------------------------------------------------------------
+# Runs the adopter's INSTALLED .aod/scripts/bash/enforcement-check.sh (a regular
+# file, never a symlink; absent -> silent skip, same rule as the models hook).
+# The script always exits 0 and reads only the adopter's own settings, so a
+# failure here never changes the update's result.
+#   _aod_update_enforcement_notice  human mode only: prints the `[aod] enforcement:`
+#                                   lines. A no-op in JSON mode, so notice text can
+#                                   never reach stdout next to the envelope.
+#   _aod_update_enforcement_json    prints the `--json` object (one line) or nothing;
+#                                   the envelope embeds it as the optional
+#                                   `enforcement` field.
+# -----------------------------------------------------------------------------
+_aod_update_enforcement_script() {
+    local s="$UPDATE_ADOPTER_ROOT/.aod/scripts/bash/enforcement-check.sh"
+    if [ -f "$s" ] && [ ! -L "$s" ]; then
+        printf '%s' "$s"
+    fi
+}
+
+_aod_update_enforcement_notice() {
+    if [ "$UPDATE_JSON" = "1" ]; then
+        return 0
+    fi
+    local s out=""
+    s="$(_aod_update_enforcement_script)"
+    if [ -z "$s" ]; then
+        return 0
+    fi
+    out="$(CLAUDE_PROJECT_DIR="$UPDATE_ADOPTER_ROOT" bash "$s" --notice 2>/dev/null </dev/null)" || out=""
+    if [ -n "$out" ]; then
+        printf '%s\n' "$out"
+    fi
+    return 0
+}
+
+_aod_update_enforcement_json() {
+    local s out=""
+    s="$(_aod_update_enforcement_script)"
+    if [ -z "$s" ]; then
+        return 0
+    fi
+    out="$(CLAUDE_PROJECT_DIR="$UPDATE_ADOPTER_ROOT" bash "$s" --json 2>/dev/null </dev/null)" || out=""
+    # Embed only one well-formed object; anything else is dropped (field is optional).
+    case "$out" in
+        "{"*"}") ;;
+        *) return 0 ;;
+    esac
+    case "$out" in
+        *$'\n'*|*$'\r'*) return 0 ;;
+    esac
+    if command -v jq >/dev/null 2>&1; then
+        if ! printf '%s' "$out" | jq -e 'type == "object"' >/dev/null 2>&1; then
+            return 0
+        fi
+    fi
+    printf '%s' "$out"
+    return 0
+}
+
+# -----------------------------------------------------------------------------
 # aod_update_render_json (T071)
 # -----------------------------------------------------------------------------
 # Emit the schema_version 1.1 JSON envelope per contracts/json-output-schema.md.
@@ -3001,6 +3062,15 @@ EOF
     local removals_array
     removals_array="$(_aod_update_render_removals_json)"
 
+    # Feature 209 (FR-035): optional `enforcement` object, added only when the
+    # adopter's installed enforcement-check.sh produced one. schema_version stays 1.1.
+    local enforcement_obj
+    local enforcement_args=()
+    enforcement_obj="$(_aod_update_enforcement_json)"
+    if [ -n "$enforcement_obj" ]; then
+        enforcement_args=("enforcement@raw" "$enforcement_obj")
+    fi
+
     # Assemble via the envelope helper. Keys with @raw suffix emit value
     # literally (for numbers/arrays/objects).
     aod_template_json_emit_envelope \
@@ -3017,7 +3087,8 @@ EOF
         "operations@raw"       "$ops_array" \
         "removals@raw"         "$removals_array" \
         "warnings@raw"         "$warnings_array" \
-        "errors@raw"           "$errors_array"
+        "errors@raw"           "$errors_array" \
+        ${enforcement_args[@]+"${enforcement_args[@]}"}
 }
 
 # -----------------------------------------------------------------------------
@@ -3910,6 +3981,7 @@ aod_update_main() {
 
     if [ "$writes" = "0" ]; then
         # Nothing to apply — don't churn version pin.
+        _aod_update_enforcement_notice
         echo "[done ] Already up to date$(_aod_update_custom_suffix); nothing to apply."
         exit 0
     fi
@@ -3931,6 +4003,9 @@ aod_update_main() {
     if [ "$UPDATE_MODELS_D2_PENDING" = "1" ]; then
         echo "This update applied aod.models.yaml's value. To go back to the agent file's value: /aod.models set <agent> <key> <value>."
     fi
+
+    # Feature 209 (D-7): enforcement notice after the D2 line, human mode only.
+    _aod_update_enforcement_notice
 
     local end_ts duration
     end_ts="$(date -u +%s)"

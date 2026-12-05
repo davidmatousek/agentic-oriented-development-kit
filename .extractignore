@@ -85,3 +85,6 @@ docs/branding/*.spec.md
 # to the private product-led-spec-kit repo). The upstream template starts
 # its own CHANGELOG from scratch.
 CHANGELOG.md
+
+# Claude Code agent worktrees (feature 209 D-14; ephemeral, never ship)
+.claude/worktrees/

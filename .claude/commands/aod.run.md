@@ -10,7 +10,7 @@ $ARGUMENTS
 
 ## Overview
 
-Single-command lifecycle orchestrator. Accepts 4 input modes and 1 combinable flag (`--dry-run`), and delegates to the `~aod-run` skill.
+Single-command lifecycle orchestrator. Accepts 4 input modes and 1 combinable flag (`--dry-run`), and delegates to the `aod-run` skill.
 
 **Usage**: `/aod.run <idea | #NNN | --resume | --status | --dry-run>`
 
@@ -29,7 +29,7 @@ Single-command lifecycle orchestrator. Accepts 4 input modes and 1 combinable fl
 
 **State File**: `.aod/run-state.json` — persisted after every stage transition for session resilience.
 
-**Skill Reference**: `.claude/skills/~aod-run/SKILL.md` — full orchestration logic.
+**Skill Reference**: `.claude/skills/aod-run/SKILL.md` — full orchestration logic.
 
 ## Step 0: Parse Flags
 
@@ -90,7 +90,7 @@ Read the (possibly stripped) arguments and determine the entry mode:
 
 ## Step 2: Invoke Orchestrator Skill
 
-Use the Skill tool to invoke `~aod-run` with the parsed mode and arguments:
+Use the Skill tool to invoke `aod-run` with the parsed mode and arguments:
 
 - Pass the determined mode (`idea`, `issue`, `resume`, `status`) and relevant data (idea text, issue number) as context in the skill invocation
 - The skill handles all orchestration logic, state management, and stage delegation
@@ -103,7 +103,7 @@ Idea: {idea_text or "none"}
 DryRun: {true or false}
 ```
 
-The `~aod-run` skill will take over from here.
+The `aod-run` skill will take over from here.
 
 ## Expected Behavior by Mode
 

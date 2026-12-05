@@ -1,3 +1,19 @@
+---
+paths:
+  - "**/*.html"
+  - "**/*.htm"
+  - "**/*.css"
+  - "**/*.scss"
+  - "**/*.sass"
+  - "**/*.less"
+  - "**/*.jsx"
+  - "**/*.tsx"
+  - "**/*.vue"
+  - "**/*.svelte"
+  - "**/*.astro"
+  - "brands/**/*.css"
+---
+
 # Design Quality Standards
 
 <!-- Stack-agnostic core rules — loaded by ALL agents working on UI code -->

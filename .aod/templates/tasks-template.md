@@ -18,8 +18,9 @@ description: "Task list template for feature implementation"
 
 <!-- DOD-ACK -->
 
-## Format: `[ID] [P?] [Story] Description`
+## Format: `[ID] [P?] [RO?] [Story] Description`
 - **[P]**: Can run in parallel (different files, no dependencies)
+- **[RO]**: Read-only task: its only output is a results file (review, checkpoint, verification, diagnosis, or a test run). Put it after `[P]` and before `[Story]`. Every task owned by `product-manager`, `architect`, `team-lead` or `code-reviewer` MUST carry it, because those reviewers cannot edit project files. A read-only task is never worktree-isolated. On any other agent's task, `[RO]` only disables worktree isolation; nothing enforces read-only for that agent. If you hand-edit tasks.md, add `[RO]` to new reviewer tasks and run `.aod/scripts/bash/ro-classify.sh --check specs/[###-feature-name]/tasks.md` to check.
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
 - Include exact file paths in descriptions
 
@@ -247,6 +248,7 @@ With multiple developers:
 ## Notes
 
 - [P] tasks = different files, no dependencies
+- [RO] tasks write only a results file; authoring work goes to a non-reviewer agent
 - [Story] label maps task to specific user story for traceability
 - Each user story should be independently completable and testable
 - Verify tests fail before implementing

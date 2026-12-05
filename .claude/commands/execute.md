@@ -34,7 +34,7 @@ See **[Agent Registry](.claude/agents/)** for task-to-agent mapping.
 | security, vulnerability, auth | security-analyst |
 | design, mockup, ux | ux-ui-designer |
 | research, evaluate, best practice | web-researcher |
-| docs/architecture/ | architect |
+| docs/architecture/ | senior-backend-engineer (architect reviews in Step 5) |
 | docs/devops/ | devops |
 
 ---
@@ -53,10 +53,17 @@ Map each task to primary agent using the Agent Registry table.
 - Sequential keywords ("then", "after") create dependencies
 
 ### Step 4: Execute
-Launch agents in parallel within each wave using Agent tool. Wait for wave completion before starting next wave.
+Launch agents in parallel within each wave using Agent tool. Wait for wave completion before starting next wave. Reviewer agents (architect, code-reviewer, product-manager) are never assigned authoring tasks; they only review.
 
 ### Step 5: Architect Review
-If any code was changed, invoke architect agent to review technical decisions.
+If any code or `docs/architecture/` file was changed, run `mkdir -p .aod/results`, then invoke architect agent to review technical decisions. The reviewer writes only under `.aod/results/`. End its prompt with:
+```
+Write your full review to .aod/results/architect-execute.md, then return:
+STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
+<summary, up to 13 lines>
+DETAILS: .aod/results/architect-execute.md
+```
+Read `STATUS` from the `STATUS:` line and the `DETAILS` file for more. A `## REPRO REQUEST` in the results file is not run: reply "REPRO REQUEST not honored in /execute" when continuing the reviewer.
 
 ### Step 6: Summary
 Report completed tasks, files modified, wave timings, and any issues.
@@ -75,7 +82,7 @@ Report completed tasks, files modified, wave timings, and any issues.
 ```
 /execute Add logging to the API, update the README
 ```
-→ Wave 1: senior-backend-engineer + product-manager (parallel)
+→ Wave 1: senior-backend-engineer (logging) + senior-backend-engineer (README) (parallel)
 
 **Full stack**:
 ```

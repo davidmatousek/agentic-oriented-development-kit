@@ -72,6 +72,8 @@ Before deploying:
 4. DevOps outputs verification summary
 5. Only then proceed with deployment
 
+**Optional tripwire**: `.claude/hooks/deploy-guard.sh` blocks a Bash command that matches an active pattern in `.claude/hooks/deploy-patterns.local` unless the devops agent runs it. No pattern is active by default; add your platform's deploy commands (for example `vercel deploy`) to turn it on. It catches an accidental deploy. It does not stop a deliberate one, so the policy above still applies. Setup: [NATIVE_ENFORCEMENT.md](../../guides/NATIVE_ENFORCEMENT.md). Decision: [ADR-017](../02_ADRs/ADR-017-native-enforcement.md).
+
 ---
 
 **Template Instructions**: Create separate markdown files for each environment. Update as infrastructure evolves.

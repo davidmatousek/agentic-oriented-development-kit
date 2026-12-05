@@ -37,7 +37,7 @@ Captures a raw feature idea, scores it with ICE (Impact, Confidence, Effort), an
 
 ## Step 2: Execute Idea Capture
 
-Follow the workflow defined in the ~aod-discover skill (`.claude/skills/~aod-discover/SKILL.md`):
+Follow the workflow defined in the aod-discover skill (`.claude/skills/aod-discover/SKILL.md`):
 
 1. Create GitHub Issue and use the auto-assigned Issue number as the canonical ID
 2. Capture source via AskUserQuestion (Brainstorm / Customer Feedback / Team Idea / User Request)

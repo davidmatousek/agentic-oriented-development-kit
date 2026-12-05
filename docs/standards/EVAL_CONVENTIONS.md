@@ -12,7 +12,7 @@ This document defines the conventions for authoring, running, and maintaining ev
 
 **Audience**: Template maintainers and adopters who author, run, or interpret skill evals.
 
-**Scope**: Phase 1 covers 2 skills (`~aod-spec`, `security`). Conventions apply to all current and future eval suites.
+**Scope**: Phase 1 covers 2 skills (`aod-spec`, `security`). Conventions apply to all current and future eval suites.
 
 ---
 
@@ -89,7 +89,7 @@ Each `evals.json` file defines a single eval suite targeting one skill. The form
 |-------|------|----------|---------|-------------|
 | `name` | string | Yes | — | Human-readable suite name. Max 128 characters. Example: `"aod-spec eval suite"` |
 | `version` | string | Yes | — | Semantic version of the eval suite. Must match `^\d+\.\d+\.\d+$`. Example: `"1.0.0"` |
-| `skill` | string | Yes | — | Target skill name. Must match the parent directory name. Example: `"~aod-spec"` |
+| `skill` | string | Yes | — | Target skill name. Must match the parent directory name. Example: `"aod-spec"` |
 | `pass_threshold` | number | Yes | `0.8` | Minimum pass rate (0.0-1.0) for the suite to receive an overall PASS. See [Pass Threshold Configuration](#5-pass-threshold-configuration). |
 | `evals` | array | Yes | — | Array of eval pairs (prompt/expectation test cases). Minimum 1 item per schema; Phase 1 convention is 3-5 items. |
 
@@ -112,7 +112,7 @@ Each item in the `evals` array represents a single test case.
 {
   "name": "aod-spec eval suite",
   "version": "1.0.0",
-  "skill": "~aod-spec",
+  "skill": "aod-spec",
   "pass_threshold": 0.8,
   "evals": [
     {
@@ -698,8 +698,8 @@ Replace all `REPLACE:` placeholders with content specific to your skill.
 
 **Key rules for IDs**:
 - IDs must match `^[a-z0-9-]+$` — only lowercase letters, numbers, and hyphens
-- If your skill name has a `~` prefix (e.g., `~my-tool`), strip the `~` for IDs: use `my-tool-happy-path-01`, not `~my-tool-happy-path-01`
-- Use a short, recognizable prefix from the skill name (e.g., `~aod-spec` uses `spec-`)
+- Skill names are lowercase letters, digits and hyphens, so a skill name can be used in an ID directly (e.g., `my-tool-happy-path-01`)
+- Use a short, recognizable prefix from the skill name (e.g., `aod-spec` uses `spec-`)
 
 **Key rules for prompts**:
 - Embed all context directly in the prompt string
@@ -882,7 +882,7 @@ The Comparator writes results to `_eval-results/{skill-name}/comparison.json`. T
 
 ```json
 {
-  "skill": "~aod-spec",
+  "skill": "aod-spec",
   "comparison_results": [
     {
       "prompt": "...",
@@ -984,23 +984,23 @@ The top-level `summary` object aggregates results across all prompts.
 - **Entity definitions**: See `specs/083-skill-eval-suites/data-model.md` for the Comparison Result and Dimension Scores entity specifications
 - **Related schema**: See `specs/083-skill-eval-suites/contracts/grading-output-schema.json` for the Grader output schema; `comparison.json` follows a parallel structure documented in the data model
 
-### Worked Example: Comparing ~aod-spec Skill Versions
+### Worked Example: Comparing aod-spec Skill Versions
 
-This walkthrough demonstrates a complete Comparator run. A template maintainer has rewritten the `~aod-spec` skill to improve how it handles architect concerns -- specifically, the rewritten version adds a dedicated "Architect Considerations" section and restructures how non-functional requirements are presented. The maintainer wants to compare the old and new versions before shipping.
+This walkthrough demonstrates a complete Comparator run. A template maintainer has rewritten the `aod-spec` skill to improve how it handles architect concerns -- specifically, the rewritten version adds a dedicated "Architect Considerations" section and restructures how non-functional requirements are presented. The maintainer wants to compare the old and new versions before shipping.
 
 #### Scenario
 
-- **Version A**: The current `~aod-spec` skill on the `main` branch
-- **Version B**: A rewritten `~aod-spec` skill on the `083-improve-architect-concerns` feature branch
+- **Version A**: The current `aod-spec` skill on the `main` branch
+- **Version B**: A rewritten `aod-spec` skill on the `083-improve-architect-concerns` feature branch
 - **Goal**: Determine whether the rewrite improves output quality enough to justify replacing the current version
 
 #### Setup
 
 The maintainer ensures both versions are accessible:
 
-1. The current `SKILL.md` exists at `.claude/skills/~aod-spec/SKILL.md` (Version A)
+1. The current `SKILL.md` exists at `.claude/skills/aod-spec/SKILL.md` (Version A)
 2. The rewritten `SKILL.md` is available on the feature branch (Version B)
-3. The eval suite at `.claude/skills/~aod-spec/evals/evals.json` contains the prompts to use for comparison
+3. The eval suite at `.claude/skills/aod-spec/evals/evals.json` contains the prompts to use for comparison
 
 No changes to the eval suite are needed. The Comparator reuses the existing prompts.
 
@@ -1013,13 +1013,13 @@ The maintainer invokes the Comparator through Anthropic's skill-creator pipeline
 3. Executes each prompt against Version B in isolation
 4. Labels the outputs "Version A" and "Version B" (blind -- the Comparator does not know which is old vs. new)
 5. Scores each pair of outputs on all 6 dimensions
-6. Writes results to `_eval-results/~aod-spec/comparison.json`
+6. Writes results to `_eval-results/aod-spec/comparison.json`
 
 #### Sample comparison.json Output
 
 ```json
 {
-  "skill": "~aod-spec",
+  "skill": "aod-spec",
   "comparison_results": [
     {
       "prompt": "Generate a feature specification for a user authentication system. The PRD requires email/password login, OAuth2 support, and session management. The feature branch is 042-user-auth. Include all mandatory sections from the spec template.",

@@ -85,7 +85,7 @@ After each stage skill returns, detect the governance gate result by reading the
       - `{artifact_key}`: `prd`, `spec`, `plan`, or `tasks` (matches step 2a)
       - `{reviewer}`: `pm`, `architect`, or `techlead`
       - `{status}`: The sign-off status (APPROVED, CHANGES_REQUESTED, BLOCKED, etc.)
-      - `{summary}`: Brief summary of reviewer notes (truncate to 100 chars if needed)
+      - `{summary}`: The reviewer's return summary lines (the lines between `STATUS:` and `DETAILS:`), joined with spaces, quotes escaped (truncate to 100 chars if needed). Read the `DETAILS:` file only when the full review is needed.
 
       **Example** (after reading spec.md frontmatter with PM approval):
       ```bash
@@ -102,7 +102,7 @@ After each stage skill returns, detect the governance gate result by reading the
 
 ## Governance Tier
 
-The orchestrator reads the governance tier from the project constitution to determine which gates are active. This follows the same pattern as `~aod-plan`.
+The orchestrator reads the governance tier from the project constitution to determine which gates are active. This follows the same pattern as `aod-plan`.
 
 **How to read the tier**:
 

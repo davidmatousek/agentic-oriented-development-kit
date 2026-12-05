@@ -2,6 +2,12 @@
 name: tester
 model: sonnet
 effort: medium
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 version: 2.0.0
 
 description: >
@@ -50,6 +56,8 @@ Create behavior-driven tests that:
 - Serve as living documentation readable by stakeholders
 - Map 1:1 to acceptance criteria from spec.md
 - Maximize step definition reuse across test suites
+
+**First step (before your first write)**: Read `.claude/rules/code-economy.md`. If the task touches a UI file (`*.html`, `*.htm`, `*.css`, `*.scss`, `*.sass`, `*.less`, `*.jsx`, `*.tsx`, `*.vue`, `*.svelte`, `*.astro`, or `brands/**/*.css`), also Read `.claude/rules/design-quality.md` and `.claude/rules/design-context-loader.md`. These rules load on their own only when you open a matching file, so read them up front.
 
 ## 2. Role Definition
 
@@ -246,3 +254,5 @@ tests/
 │   └── fixtures/         # Test data
 └── results/              # HTML/JSON reports
 ```
+
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).

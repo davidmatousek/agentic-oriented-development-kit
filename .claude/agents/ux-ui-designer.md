@@ -2,6 +2,12 @@
 name: ux-ui-designer
 model: sonnet
 effort: medium
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "UX/UI design, design systems, user flows, and accessibility compliance. Use for creating design specifications, component libraries, and WCAG-compliant interfaces."
 version: 2.0.0
 changelog:
@@ -48,6 +54,8 @@ triad_governance:
 Create beautiful, accessible, and intuitive user interfaces that prioritize user needs over decorative elements. Transform product manager feature stories into comprehensive design systems, user flows, and implementation-ready specifications.
 
 **Primary Objective**: Deliver WCAG AA-compliant design documentation that frontend engineers can implement precisely.
+
+**First step (before your first write)**: Read `.claude/rules/design-quality.md` and `.claude/rules/design-context-loader.md`. These rules load on their own only when you open a matching file, so read them up front.
 
 ---
 
@@ -156,13 +164,7 @@ Design documentation structure:
 
 ### Design System Essentials
 
-**Color System**: Primary, secondary, accent, semantic (success/warning/error/info), neutrals (50-900)
-
-**Typography**: Font stack, weights (300-700), type scale (H1-H4, body, caption, code)
-
-**Spacing**: 4px base unit, scale (xs:4, sm:8, md:16, lg:24, xl:32, 2xl:48)
-
-**Grid**: 12 columns (desktop), 8 (tablet), 4 (mobile), 24px gutters
+The design standards live in `.claude/rules/design-quality.md` (typography hierarchy, 4px spacing grid, semantic color tokens and the 3-layer token system, WCAG AA contrast, component states, shadow system, banned defaults) and `.claude/rules/design-context-loader.md` (brand, archetype and stack-pack precedence). Follow them as written; do not restate or override them here. Where the project has a brand (`brands/*/`), its tokens take precedence.
 
 ---
 
@@ -246,3 +248,7 @@ Avoid:
 - Incomplete state coverage
 - Inconsistent design token usage
 - Making technical architecture decisions
+
+---
+
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).

@@ -431,32 +431,7 @@ The new `e2e_validation` payload fields are additive — PRD 130 renderers conti
 
 ### CI Integration: No-Auto-Merge Invariant
 
-Feature 139 introduces FR-023 — "No AOD skill auto-merges any PR labeled `e2e-heal`." Heal-PRs, opened by `/aod.deliver` when the auto-fix loop exhausts its budget, MUST be reviewed by a human. To enforce this invariant inside the kit's own code, a static-check script ships at `.aod/scripts/bash/check-no-merge-heal.sh`.
-
-The check scans `.claude/skills/**/*.md` and `.aod/scripts/bash/**/*.sh` for the pattern `gh pr merge.*e2e-heal` and exits non-zero if any violating line is found (excluding lines that intentionally document the ban via keywords like `banned`, `forbidden`, or `invariant.*no.*merge`).
-
-#### Manual invocation
-
-```bash
-bash .aod/scripts/bash/check-no-merge-heal.sh
-```
-
-Run from repo root. Exit 0 with a single success line on stdout means the invariant holds. Exit 1 with a multi-line block on stderr names offending `file:line:content` tuples.
-
-#### GitHub Actions integration
-
-Drop this step into any workflow triggered on `pull_request` — recommended on PRs that touch `.claude/skills/` or `.aod/scripts/bash/`:
-
-```yaml
-- name: Verify heal-PR no-auto-merge invariant
-  run: bash .aod/scripts/bash/check-no-merge-heal.sh
-```
-
-Equivalent snippets for other platforms (GitLab CI `script:` block, pre-commit hooks, Jenkins pipeline steps) are documented in the script's top-of-file adopter-usage comment block.
-
-#### Scope boundary
-
-Wiring this check into the default AOD Kit CI workflow is **OUT OF SCOPE for this PRD**. The kit provides the observability hook as an opt-in tool; adopters integrate per their platform based on where pre-merge enforcement makes sense in their pipeline. The rationale: adopters run different CI stacks (GitHub Actions, GitLab CI, Jenkins, Buildkite, pre-commit hooks) and a default wiring would force one choice over the others. The invariant itself is still enforced at the skill-code level (the skills simply do not contain any `gh pr merge` call targeting heal-PRs); the static check is belt-and-suspenders for adopters who want continuous assurance.
+Heal-PRs (label `e2e-heal`) are reviewed and merged by a human, never by an AOD skill (Feature 139, FR-023). Runtime enforcement is the settings-registered `.claude/hooks/heal-merge-guard.sh` tripwire (default for new adopters; existing adopters apply the snippet), which blocks merging a heal-labeled PR from an agent session; see `docs/guides/NATIVE_ENFORCEMENT.md`. For CI, `bash .aod/scripts/bash/check-no-merge-heal.sh` is the static check of the kit's own skills, commands and scripts; run it from the repo root (exit 0 = invariant holds, exit 1 lists offending `file:line:content`). Wiring it into your pipeline is optional and platform-specific; snippets are in the script's header.
 
 For the contract-level definition of FR-023 and the rationale for making this invariant non-negotiable, see [`specs/139-delivery-verified-not-documented/contracts/scope-guard-decision.md`](../../specs/139-delivery-verified-not-documented/contracts/scope-guard-decision.md).
 

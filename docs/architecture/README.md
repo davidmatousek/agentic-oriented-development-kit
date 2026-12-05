@@ -43,6 +43,7 @@ Significant technical decisions with context and trade-offs
 - `ADR-014-per-agent-model-tiering-alias-convention.md` - Per-agent model tiering via alias frontmatter (stable alias over pinned version) (Feature 178; amended Feature 208: `aod.models.yaml` settings file, `effort:`, corrected resolution order)
 - `ADR-015-canonical-dod-source.md` - Constitution Principle VII is the canonical Definition of Done; `DEFINITION_OF_DONE.md` is the conforming procedure doc (authority pointer points up) (Feature 180)
 - `ADR-016-fingerprint-gated-template-retirement.md` - `/aod.update` removes a retired template file only when it is `owned` and matches a shipped-version SHA-256; quarantine + re-hash, no-clobber restore, versioned list header (Feature 225)
+- `ADR-017-native-enforcement.md` - Governance enforced through harness primitives: deny-by-default reviewer guard, Stop-hook return check, deploy and heal-merge settings guards as tripwires, worktree merge-back, the trusted-workspace limit, REPRO REQUEST; `omitClaudeMd` rejected with measurements (Feature 209)
 - `ADR-NNN-decision-title.md` - Individual ADRs
 
 ### 03_patterns/

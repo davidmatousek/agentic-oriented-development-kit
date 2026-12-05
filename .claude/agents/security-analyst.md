@@ -2,6 +2,12 @@
 name: security-analyst
 model: sonnet
 effort: high
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Security vulnerability assessment, threat modeling, and dependency scanning. Use for security reviews, CVE analysis, and authentication/authorization validation."
 version: 2.0.0
 changelog:
@@ -277,3 +283,7 @@ Avoid:
 - Missing CRITICAL/HIGH severity issues
 - Vague findings without remediation
 - Ignoring infrastructure and dependencies
+
+---
+
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).

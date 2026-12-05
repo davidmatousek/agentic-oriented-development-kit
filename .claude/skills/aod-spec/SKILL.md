@@ -1,6 +1,7 @@
 ---
-name: ~aod-spec
+name: aod-spec
 description: Validates specification completeness and quality by checking for mandatory sections, [NEEDS CLARIFICATION] markers, testable criteria, and clear scope boundaries. Use this skill when you need to check if spec is complete, validate specifications, review spec.md, or check specification quality. Ensures specifications are ready for architecture and implementation phases.
+user-invocable: false
 ---
 
 # Spec Validator Skill

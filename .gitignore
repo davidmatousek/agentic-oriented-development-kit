@@ -205,3 +205,6 @@ _site/
 
 # Subagent result artifacts (ephemeral, session-scoped)
 .aod/results/
+
+# Claude Code agent worktrees (feature 209 D-14; ephemeral isolation checkouts)
+.claude/worktrees/

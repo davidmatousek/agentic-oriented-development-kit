@@ -64,31 +64,33 @@ All agents are **templatized** with the following variables for project-specific
 
 Skills are reusable automation capabilities that agents can invoke to perform specialized tasks.
 
+Skills marked *(internal)* set `user-invocable: false`: they are hidden from the `/` menu and run when a command or the orchestrator calls them.
+
 ### Lifecycle & Orchestration Skills
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| **~aod-plan** *(internal)* | Plan stage orchestrator: chains spec → project-plan → tasks | Invoked automatically — use `/aod.plan` instead |
-| **~aod-run** *(internal)* | Full lifecycle orchestrator: chains all 6 stages | Invoked automatically — use `/aod.run` instead |
-| **~aod-deliver** *(internal)* | Structured delivery retrospective and feature closure | Invoked automatically — use `/aod.deliver` instead |
-| **~aod-status** *(internal)* | Backlog snapshot and lifecycle stage summary | Invoked automatically — use `/aod.status` instead |
+| **aod-plan** *(internal)* | Plan stage orchestrator: chains spec → project-plan → tasks | Invoked automatically — use `/aod.plan` instead |
+| **aod-run** *(internal)* | Full lifecycle orchestrator: chains all 6 stages | Invoked automatically — use `/aod.run` instead |
+| **aod-deliver** *(internal)* | Structured delivery retrospective and feature closure | Invoked automatically — use `/aod.deliver` instead |
+| **aod-status** *(internal)* | Backlog snapshot and lifecycle stage summary | Invoked automatically — use `/aod.status` instead |
 | **aod-orchestrate** | Multi-feature wave execution from blueprint output | After `/aod.blueprint`, executing features in priority waves |
 
 ### Product & Planning Skills
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| **~aod-define** *(internal)* | PRD content generation (called by `/aod.define`) | Invoked automatically — use `/aod.define` instead |
-| **~aod-discover** *(internal)* | Feature idea capture with ICE scoring and PM validation | Invoked automatically — use `/aod.discover` instead |
-| **~aod-score** *(internal)* | Re-score existing idea's ICE rating | Invoked automatically — use `/aod.score` instead |
-| **~aod-kickstart** *(internal)* | POC kickstart: transforms project idea into sequenced consumer guide | Invoked automatically — use `/aod.kickstart` instead |
-| **~aod-blueprint** *(internal)* | Unified project setup and story generation with deduplication | Invoked automatically — use `/aod.blueprint` instead |
+| **aod-define** *(internal)* | PRD content generation (called by `/aod.define`) | Invoked automatically — use `/aod.define` instead |
+| **aod-discover** *(internal)* | Feature idea capture with ICE scoring and PM validation | Invoked automatically — use `/aod.discover` instead |
+| **aod-score** *(internal)* | Re-score existing idea's ICE rating | Invoked automatically — use `/aod.score` instead |
+| **aod-kickstart** *(internal)* | POC kickstart: transforms project idea into sequenced consumer guide | Invoked automatically — use `/aod.kickstart` instead |
+| **aod-blueprint** *(internal)* | Unified project setup and story generation with deduplication | Invoked automatically — use `/aod.blueprint` instead |
 
 ### Architecture & Validation Skills
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| **~aod-spec** | Validate spec.md, plan.md, tasks.md consistency | Before PRs, after task generation |
+| **aod-spec** *(internal)* | Validate spec.md, plan.md, tasks.md consistency | Before PRs, after task generation |
 
 ### Knowledge Management Skills
 
@@ -101,7 +103,7 @@ Skills are reusable automation capabilities that agents can invoke to perform sp
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| **~aod-bugfix** | One-shot governed bug fix loop (diagnose → plan → implement → verify → document) | When a bug is reported, error message/stack trace pasted, or fix is needed |
+| **aod-bugfix** | One-shot governed bug fix loop (diagnose → plan → implement → verify → document) | When a bug is reported, error message/stack trace pasted, or fix is needed |
 | **root-cause-analyzer** | Perform 5 Whys root cause analysis | Complex bugs, recurring issues, workflow blockers |
 | **git-workflow-helper** | Git workflow automation (commits, PRs, branches) | Creating commits, managing branches, PR creation |
 | **skill-creator** | Guide for creating effective skills (init, structure, references, packaging) | Building a new skill or restructuring an existing one |
@@ -132,7 +134,7 @@ Skills are reusable automation capabilities that agents can invoke to perform sp
 
 ## Commands (`commands/`)
 
-> **Commands vs Skills**: Commands (`.claude/commands/`) are user-invocable via `/command-name`. Skills (`.claude/skills/`) provide reusable automation -- some are user-invocable (e.g., `/aod.foundation`, `/aod.stack`, `/security`), while others prefixed with `~` are internal-only (e.g., `~aod-discover`).
+> **Commands vs Skills**: Commands (`.claude/commands/`) are user-invocable via `/command-name`. Skills (`.claude/skills/`) provide reusable automation -- some are user-invocable (e.g., `/aod.foundation`, `/aod.stack`, `/security`), while internal skills (e.g., `aod-discover`) set `user-invocable: false` in their frontmatter, which hides them from the `/` menu. Commands and the orchestrator still invoke them.
 
 ### Triad Commands (Recommended - Automatic Governance)
 
@@ -313,21 +315,21 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │   └── security-analyst.md
 │
 ├── skills/           → 22 automation capabilities
-│   ├── ~aod-blueprint/
-│   ├── ~aod-bugfix/
-│   ├── ~aod-define/
-│   ├── ~aod-deliver/
-│   ├── ~aod-discover/
-│   ├── ~aod-kickstart/
-│   ├── ~aod-plan/
-│   ├── ~aod-run/
-│   ├── ~aod-score/
-│   ├── ~aod-spec/
-│   ├── ~aod-status/
+│   ├── aod-blueprint/
+│   ├── aod-bugfix/
+│   ├── aod-define/
+│   ├── aod-deliver/
+│   ├── aod-discover/
 │   ├── aod-foundation/
+│   ├── aod-kickstart/
 │   ├── aod-lens/
 │   ├── aod-orchestrate/
+│   ├── aod-plan/
+│   ├── aod-run/
+│   ├── aod-score/
+│   ├── aod-spec/
 │   ├── aod-stack/
+│   ├── aod-status/
 │   ├── git-workflow-helper/
 │   ├── kb-create/
 │   ├── kb-query/
@@ -394,13 +396,14 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 
 ## Recent Changes
 
+- **2026-12**: Feature 209 — Native enforcement. Reviewer lock-down, a Stop-hook return check, deploy and heal-merge tripwires, worktree isolation in `/aod.build`, path-scoped design and economy rules (writer agents Read them first), and the `~aod-*` to `aod-*` skill rename. See [Native Enforcement guide](../docs/guides/NATIVE_ENFORCEMENT.md).
 - **2026-03-28**: Feature 100 — Added `/aod.foundation` workshop skill for post-init vision and design identity setup
   - New skill: `aod-foundation` (two-part guided workshop)
   - Pre-flight validation added to `/aod.build` for session resumption
 - **2026-03-27**: Feature 097 — Added design quality system
   - 6 design archetypes in `.claude/design/archetypes/`
-  - Design quality rules (`.claude/rules/design-quality.md`)
-  - Design context loader (`.claude/rules/design-context-loader.md`)
+  - Design quality rules (`.claude/rules/design-quality.md`; path-scoped since Feature 209)
+  - Design context loader (`.claude/rules/design-context-loader.md`; path-scoped since Feature 209)
   - Design quality gate in `/aod.build` pipeline (Step 6, opt-out via `--no-design-check`)
   - Brand identity system (`brands/` directory structure)
 - **2026-01-31**: Removed unused commands (_triad-init, team-lead.implement, triad.architect-baseline, triad.feasibility)
@@ -414,6 +417,7 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 ## Support
 
 For detailed documentation on:
+- **Native Enforcement** (hooks, settings snippet, path-scoped rules): See [`docs/guides/NATIVE_ENFORCEMENT.md`](../docs/guides/NATIVE_ENFORCEMENT.md)
 - **Triad Workflow**: See `docs/AOD_TRIAD.md`
 - **Constitution**: See `.aod/memory/constitution.md`
 - **Methodology**: See `docs/core_principles/`

@@ -34,7 +34,7 @@ Eight modes organized by intent.
 |---|---|---|
 | Classic loop — human-led, full Triad governance | `/aod.discover` → `/aod.define` → `/aod.plan` → `/aod.build` → `/aod.deliver` → `/aod.document` | [AOD_LIFECYCLE.md](AOD_LIFECYCLE.md) |
 | Full automated lifecycle — chains stages 1-5 with session-resilient state | `/aod.run` | [AOD_LIFECYCLE.md](AOD_LIFECYCLE.md) + [`aod.run.md`](../../.claude/commands/aod.run.md) |
-| Bug fix — diagnose, fix, test, deliver, document | Report the bug (the `~aod-bugfix` skill triggers on its own) | [`~aod-bugfix`](../../.claude/skills/~aod-bugfix/SKILL.md) |
+| Bug fix — diagnose, fix, test, deliver, document | Report the bug (the `aod-bugfix` skill triggers on its own) | [`aod-bugfix`](../../.claude/skills/aod-bugfix/SKILL.md) |
 
 ### Project bootstrap (many features at once)
 
@@ -67,6 +67,7 @@ Eight modes organized by intent.
 | [AOD_INFOGRAPHIC.md](AOD_INFOGRAPHIC.md) | Visual at-a-glance lifecycle diagram |
 | [AOD_KICKSTART.md](AOD_KICKSTART.md) | Walkthrough for `/aod.kickstart` — POC bootstrap with seed features |
 | [DOWNSTREAM_UPDATE.md](DOWNSTREAM_UPDATE.md) | Adopter-facing `/aod.update` guide — pull upstream template updates (F129) |
+| [NATIVE_ENFORCEMENT.md](NATIVE_ENFORCEMENT.md) | What changes with native enforcement (F209) — reviewer guard, return check, deploy and heal-merge tripwires, worktree isolation, REPRO REQUEST, settings snippet, trust and headless runs |
 
 ---
 

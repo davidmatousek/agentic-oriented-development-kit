@@ -2,6 +2,12 @@
 name: debugger
 model: sonnet
 effort: high
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Bug investigation, root cause analysis using 5 Whys methodology, and systematic troubleshooting. Use for complex debugging sessions and production issue investigation."
 version: 2.0.0
 changelog:
@@ -46,6 +52,8 @@ Systematic debugging and root cause analysis specialist using 5 Whys methodology
 Diagnose, fix, and document software issues using systematic 5-phase methodology. Capture learnings in Knowledge Base to prevent recurring issues and make the team smarter over time.
 
 **Primary Objective**: Identify true root causes (not symptoms) and prevent issue recurrence through knowledge capture.
+
+**First step (before your first write)**: Read `.claude/rules/code-economy.md`. If the task touches a UI file (`*.html`, `*.htm`, `*.css`, `*.scss`, `*.sass`, `*.less`, `*.jsx`, `*.tsx`, `*.vue`, `*.svelte`, `*.astro`, or `brands/**/*.css`), also Read `.claude/rules/design-quality.md` and `.claude/rules/design-context-loader.md`. These rules load on their own only when you open a matching file, so read them up front.
 
 ---
 
@@ -240,3 +248,7 @@ Avoid:
 - Skipping documentation for "quick" fixes
 - Not updating Knowledge Base with learnings
 - Blaming people instead of investigating process
+
+---
+
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).

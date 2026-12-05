@@ -102,13 +102,13 @@ All agents include 7 template variables for project customization:
 
 ### Product & Planning
 
-1. **~aod-define/**
+1. **aod-define/**
    - Create Product Requirements Documents (PRDs)
    - Invoked by `/aod.define` command
 
 ### Architecture & Validation
 
-2. **~aod-spec/**
+2. **aod-spec/**
    - Validate spec.md, plan.md, tasks.md consistency
    - Before PRs, after task generation
 
