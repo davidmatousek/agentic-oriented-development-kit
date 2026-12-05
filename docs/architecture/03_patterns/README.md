@@ -273,7 +273,7 @@ A Navigation table in the core file maps every conditionally-needed section to i
 #### Example
 ```
 # Directory structure
-.claude/skills/~aod-run/
+.claude/skills/aod-run/
   SKILL.md                     # Core loop (~620 lines, always loaded)
   references/
     governance.md              # Loaded at governance gates
@@ -1122,13 +1122,14 @@ The core tension: governance reviews are valuable because they are thorough. Tru
 Decouple the subagent's work product from its return to the main context using **file-based offloading**:
 
 1. The subagent writes its complete findings to `.aod/results/{agent-name}.md` before returning
-2. The subagent returns only a brief status summary to the main context: STATUS + ITEMS count + DETAILS file path, capped at 15 lines / ~200 tokens
+2. The subagent returns only a brief status summary to the main context: a STATUS line, a short summary and the DETAILS file path, capped at 15 lines / ~200 tokens
 3. The main agent reads the results file on-demand when it needs to act on specific findings (e.g., when CHANGES_REQUESTED)
 4. Results files use overwrite semantics -- each invocation replaces the prior file, keeping only the current review
 
-The approach has two enforcement layers:
+The approach has three enforcement layers:
 - **Project-wide**: A "Subagent Return Policy" section in CLAUDE.md establishes the convention for all agents
-- **Agent-level**: A "Return Format (STRICT)" section in each agent prompt specifies exact format and line limits
+- **Agent-level**: Each agent carries a one-line `**Returns**:` reference to the canonical Return Contract in `.claude/agents/_AGENT_BEST_PRACTICES.md`
+- **Runtime**: AOD-shipped agents have a Stop hook (`return-check`) that checks the shape (at most 15 lines, one `DETAILS:` line, file exists under `.aod/results/`) and blocks a return that breaks it, so the agent shortens it and tries again
 
 The `.aod/results/` directory is gitignored as ephemeral session-scoped artifacts.
 
@@ -1137,30 +1138,22 @@ The `.aod/results/` directory is gitignored as ephemeral session-scoped artifact
 ```markdown
 # In .claude/agents/architect.md
 
-## Return Format (STRICT)
-
-When invoked as a **subagent** (via the Agent tool), you MUST:
-
-1. Write your full review to `.aod/results/architect.md` (overwrite, do not append)
-2. Return to the caller ONLY the following format:
-
-```
-STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-ITEMS: [N findings/concerns]
-DETAILS: .aod/results/architect.md
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
 ```
 
-Maximum return: 15 lines / ~200 tokens. Do NOT include review rationale, specific concerns,
-recommendations, code snippets, or file contents in the return.
+The canonical contract in `_AGENT_BEST_PRACTICES.md` § Return Contract:
 
-This restriction applies ONLY when invoked as a subagent. When invoked directly
-by the user, provide full output.
 ```
+STATUS: <verdict, or pass | fail | done>
+<summary: up to 13 lines — what the caller needs to act on>
+DETAILS: <path of your results file>
+```
+
+No code snippets or file contents in the return; put them in the results file. The limit applies only when invoked as a subagent. When invoked directly by the user, provide full output.
 
 ```
 # Results file written by architect: .aod/results/architect.md
 STATUS: CHANGES_REQUESTED
-ITEMS: 3
 
 ## Finding 1: Missing rate limiting on public endpoints (BLOCKING)
 [Full rationale, code references, recommendations ...]
@@ -1171,7 +1164,7 @@ ITEMS: 3
 ```
 # Return to main orchestrator (from architect subagent) — ~8 lines, ~80 tokens
 STATUS: CHANGES_REQUESTED
-ITEMS: 3
+3 findings: 1 blocking (rate limiting on public endpoints), 2 advisory
 DETAILS: .aod/results/architect.md
 ```
 
@@ -1215,7 +1208,7 @@ DETAILS: .aod/results/architect.md
 ### Pattern: Governed Skill Phase Loop
 
 **Added**: Feature 071 (One-Shot Bug Fix Command — `/aod.bugfix`)
-**Skill**: `.claude/skills/~aod-bugfix/SKILL.md`
+**Skill**: `.claude/skills/aod-bugfix/SKILL.md`
 
 #### Problem
 
@@ -1431,7 +1424,7 @@ See: docs/stacks/TEST_COMMAND_CONTRACT.md#allowed-keys
 ### Pattern: Layered Design Context Discovery
 
 **Added**: Feature 097 (Design Capabilities Enhancement)
-**Rule file**: `.claude/rules/design-context-loader.md`
+**Rule file**: `.claude/rules/design-context-loader.md` (path-scoped since Feature 209: it loads when Claude opens a matching UI file, and UI-writing agents Read both design rules before their first write)
 
 #### Problem
 
@@ -1447,7 +1440,7 @@ Define a mandatory 5-step discovery sequence that all UI-generating agents execu
 4. **Core Rules**: Read `.claude/rules/design-quality.md` and stack-specific supplements
 5. **Aesthetic Philosophy**: Answer 4 questions (visual mood, typeface pairing, color temperature, visual density) before writing code
 
-Core rules (layer 4) always apply as minimum standards regardless of higher-layer overrides. The Aesthetic Philosophy step ensures agents articulate design intent rather than picking defaults.
+Core rules (layer 4) always apply as minimum standards regardless of higher-layer overrides. "Always apply" describes precedence, not loading: since Feature 209 the rule files are path-scoped, so the sequence reads them explicitly. The Aesthetic Philosophy step ensures agents articulate design intent rather than picking defaults.
 
 #### Precedence Table
 
@@ -1472,7 +1465,7 @@ Read brands/acme-corp/anti-patterns.md  # No gradients, no rounded corners > 8px
 # Step 3: Load stack tokens
 Read stacks/nextjs-supabase/scaffold/app/globals.css  # @theme baseline
 
-# Step 4: Load design quality rules (always applies)
+# Step 4: Load design quality rules (path-scoped: Read it explicitly before the first write)
 Read .claude/rules/design-quality.md
 
 # Step 5: Document Aesthetic Philosophy as code comment
@@ -2032,7 +2025,7 @@ A command file (invocation-level — `.claude/commands/aod.spec.md`):
 - Agent fabricates Acceptance Criteria without Given/When/Then structure.
 ```
 
-A peer skill file (execution-level — `.claude/skills/~aod-spec/SKILL.md`) hosts complementary execution-level Rationalizations (e.g., "the spec already has these sections, I don't need to validate") — never verbatim duplicates of the command-layer entries.
+A peer skill file (execution-level — `.claude/skills/aod-spec/SKILL.md`) hosts complementary execution-level Rationalizations (e.g., "the spec already has these sections, I don't need to validate") — never verbatim duplicates of the command-layer entries.
 
 #### Verification (POSIX-portable forward-CI contract)
 

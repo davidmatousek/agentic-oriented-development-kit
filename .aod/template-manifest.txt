@@ -88,6 +88,14 @@ owned|.claude/skills/**
 # Adopters pull new template permissions in manually. See #187.
 user|.claude/settings.json
 
+# deploy-patterns.local is the adopter's per-project deploy-command pattern list
+# (feature 209 D-9). It is written by the adopter after init and never shipped by
+# the template, so /aod.update must never touch it. Without this narrow `user|`
+# entry the broad `owned|.claude/hooks/**` glob would classify it as template-owned
+# and overwrite or delete it (the owned-accumulation trap, #187/#188). Narrow
+# `user|` wins over the broad owned glob via precedence.
+user|.claude/hooks/deploy-patterns.local
+
 # .claude/rules/ — most rules carry a `<!-- Rule file for {{PROJECT_NAME}} -->`
 # header comment, so they're categorized `personalized|` below to keep the
 # adopter's substituted project name on every /aod.update. `scope.md` is

@@ -57,8 +57,7 @@ Production environment serves live users. All changes require careful validation
 ### Deployment Process
 
 ```bash
-# 1. Invoke devops agent (REQUIRED)
-# Use Agent tool or agent command
+# 1. Invoke devops agent (REQUIRED; procedure and opt-in deploy-guard tripwire: .claude/rules/deployment.md)
 
 # 2. DevOps agent reads:
 #    - docs/architecture/04_deployment_environments/production.md

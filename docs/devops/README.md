@@ -57,6 +57,7 @@ All three workflows share the same bash:3.2 Docker pattern, SHA-pinned checkout 
 - **Exit code 1**: uncategorized files — stderr reports `<path>:1: uncategorized (no manifest entry or ignore match)` (compiler-diagnostic format; GitHub Actions annotators parse it automatically)
 - **Local equivalent**: run `scripts/check-manifest-coverage.sh` before pushing, or install the opt-in pre-commit hook documented in `CONTRIBUTING.md`
 - **Also runs (F225)**: `scripts/retire-paths.sh --check` in the same container (validates `.aod/retired-paths.txt`), plus a second job, `retired-paths-bats`, that runs the F225 `update.sh` bats suites on bash 3.2 (Docker) and natively on `ubuntu-latest`. See `docs/devops/CI_CD_GUIDE.md` -> "Feature 225 Retired-Paths CI".
+- **Also runs (F209)**: `.aod/scripts/bash/check-no-merge-heal.sh` as a separate step of the `check` job (on the runner, not in the container), plus a third job, `enforcement-tests-bash32`, that runs the F209 enforcement test suites in a `bash:3.2` container. See `docs/devops/CI_CD_GUIDE.md` -> "Feature 209 Enforcement CI".
 
 ### Reference: Extract Coverage Workflow (F128)
 
@@ -92,16 +93,7 @@ See `docs/devops/CI_CD_GUIDE.md` → "Stack Contract Workflow (F130)" for the fu
 
 ## Deployment Policy (MANDATORY)
 
-**ALL deployments MUST go through the devops agent.**
-
-Before deploying to ANY environment:
-1. Invoke devops agent (never run deploy commands directly)
-2. DevOps reads: `docs/architecture/04_deployment_environments/{env}.md`
-3. DevOps reads: `docs/devops/{01_Local|02_Staging|03_Production}/README.md`
-4. DevOps outputs verification summary
-5. Only then proceed with deployment
-
-**Never deploy without verification** - Mismatched targets can cause data loss or service disruption.
+Deployments go through the devops agent, following the procedure in `.claude/rules/deployment.md`. `.claude/hooks/deploy-guard.sh` is an opt-in tripwire, configured in `.claude/hooks/deploy-patterns.local` (no pattern is active by default).
 
 ---
 
@@ -333,6 +325,20 @@ The **Propagate Upstream Deletions** feature (PR #237, branch `225-propagate-ups
 - **No staging, production or local-environment changes.** `01_Local`, `02_Staging` and `03_Production` READMEs were intentionally left unchanged.
 
 **Adopter action**: none at the DevOps layer. CI wrappers around `make update` see no exit-code change. Details: `docs/devops/CI_CD_GUIDE.md` -> "Feature 225 Retired-Paths CI". Maintainer guide: `docs/guides/PLSK_MAINTAINER_GUIDE.md`. PRD: `docs/product/02_PRD/225-propagate-upstream-deletions-2026-11-29.md`. Spec and evidence: `specs/225-propagate-upstream-deletions/`.
+
+---
+
+## Feature 209 Additions (2026-12-05)
+
+The **Native Enforcement** feature (PR #240, branch `209-native-enforcement`) moved several governance rules from prose into Claude Code hooks: a reviewer guard, a return check, a deploy guard, a heal-merge guard, and an enforcement check that reports their state. Upstream template CI changed, and adopters get two new prerequisites:
+
+- **CI changes (`manifest-coverage.yml`)**: the `check` job gains a step that runs `bash .aod/scripts/bash/check-no-merge-heal.sh` (FR-023: no kit skill, command or script merges a PR labeled `e2e-heal`). A new `enforcement-tests-bash32` job runs 11 enforcement `.test.sh` suites in a `bash:3.2` container (installs `jq git tar grep coreutils` with apk). `actions/checkout` stays pinned by SHA (`11bd719...`, v4.2.2) and `permissions: contents: read` is unchanged.
+- **New prerequisites for adopters**: `jq` on `PATH` and Claude Code 2.1.331 or later. Without `jq` the reviewer guard blocks every reviewer tool call. See `docs/devops/01_Local/README.md`.
+- **New opt-in config**: `.claude/hooks/deploy-patterns.local` lists the deploy commands the deploy-guard tripwire blocks outside the devops agent. No pattern is active by default, so existing deploys are unaffected until you add one. See "Deployment Policy" below and `.claude/rules/deployment.md`.
+- **No new secrets or services.** The jobs use no secrets. `CI=true` and a placeholder git identity (`GIT_AUTHOR_*` and `GIT_COMMITTER_*`, `ci@example.invalid`) are the only variables, and they are set inside the job.
+- **No staging, production or deployment-environment changes.** `02_Staging` and `03_Production` READMEs were intentionally left unchanged: the deployment verification steps there already point at `.claude/rules/deployment.md`.
+
+**Adopter action**: install `jq`, check the Claude Code version, and run `bash .aod/scripts/bash/enforcement-check.sh`. Guide: `docs/guides/NATIVE_ENFORCEMENT.md`. Design record: `docs/architecture/02_ADRs/ADR-017-native-enforcement.md`. PRD: `docs/product/02_PRD/209-native-enforcement-2026-12-04.md`. Spec: `specs/209-native-enforcement/`.
 
 ---
 

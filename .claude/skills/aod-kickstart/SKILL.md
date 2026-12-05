@@ -1,11 +1,12 @@
 ---
-name: ~aod-kickstart
+name: aod-kickstart
 description: >-
   POC kickstart skill that transforms a project idea into a sequenced consumer
   guide with 6-10 seed features. Use when a developer invokes /aod.kickstart to
   generate a consumer guide, when starting a new project and needing a structured
   backlog plan, or when converting a project idea into seed features for the AOD
   lifecycle. Three-stage workflow: Idea Intake, Stack Selection, Guide Generation.
+user-invocable: false
 ---
 
 # /aod.kickstart Skill
@@ -319,7 +320,7 @@ Next steps:
 
 ## Guide Template
 
-At the start of Step 3.3, use the Read tool to load `KICKSTART_TEMPLATE.md` (co-located with this SKILL.md in `.claude/skills/~aod-kickstart/`). This template defines the exact structure, section ordering, and formatting for all generated consumer guides — including setup phases, feature blocks, and tail sections. Follow it section by section, replacing all `{placeholders}` with actual content derived from Stages 1-2.
+At the start of Step 3.3, use the Read tool to load `KICKSTART_TEMPLATE.md` (co-located with this SKILL.md in `.claude/skills/aod-kickstart/`). This template defines the exact structure, section ordering, and formatting for all generated consumer guides — including setup phases, feature blocks, and tail sections. Follow it section by section, replacing all `{placeholders}` with actual content derived from Stages 1-2.
 
 Derive `{project_slug}` from `{project_name}` (lowercase, kebab-case). Use `{github_org}` from Step 1.4.
 

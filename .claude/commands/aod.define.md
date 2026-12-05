@@ -28,9 +28,23 @@ Consider user input before proceeding (if not empty).
 
 ## Overview
 
-Wraps ~aod-define skill with automatic Triad triple sign-off.
+Wraps aod-define skill with automatic Triad triple sign-off.
 
 **Flow**: Check vision docs → Validate topic → Classify type → Draft PRD → Reviews → Handle blockers → Inject frontmatter → Update INDEX
+
+## Reviewer Contract (applies to every agent spawn below)
+
+Reviewers write only under `.aod/results/`; the main session writes every other file. Before the first spawn, run `mkdir -p .aod/results`.
+
+- **Prompt tail (D-6)**: each review prompt ends with the return block shown in Step 3 (results file `.aod/results/{agent}-{NNN}-define[-{stage}].md`, `STATUS:`, up to 13 summary lines, `DETAILS:`).
+- **Parsing**: `STATUS` comes from the `STATUS:` line. Sign-off `notes:` are the summary lines joined with spaces, quotes escaped. Read the `DETAILS` file when more is needed.
+- **Revision blocks**: content a reviewer would write (baseline, feasibility body, PRD update) comes back in `.aod/results/{agent}-{NNN}-define[-{stage}].revision.md` (format: `contracts/revision-and-repro.md` §A), never as a direct file write. The main session applies it:
+  1. `bash .aod/scripts/bash/apply-revision.sh --dry-run <allow flags> <revision-file>`, then display the diffs.
+  2. Interactive runs: confirm with the user if any warning appeared. `autonomous == true`: proceed.
+  3. `bash .aod/scripts/bash/apply-revision.sh --yes <allow flags> <revision-file>`. Any non-zero exit: STOP and report; do not continue with partial artifacts.
+  4. Re-run the requesting review.
+- **Define allow flags**: `--allow "specs/{NNN}-*/architect-baseline.md" --allow "specs/{NNN}-*/feasibility-check.md" --allow "docs/product/02_PRD/{NNN}-*.md"`.
+- **REPRO REQUEST**: this command does not honor it. If a results file contains `## REPRO REQUEST`, run nothing and reply "REPRO REQUEST not honored in /aod.define" when continuing the reviewer.
 
 ## Step 0: Check Product Vision (Optional)
 
@@ -158,11 +172,11 @@ Use AskUserQuestion to determine workflow type:
 6. Proceed directly to Step 4 (reviews) after updating the PRD
 
 **Infrastructure workflow**:
-1. Launch architect agent for baseline technical assessment
-2. Invoke ~aod-define skill with architect baseline context
-3. Launch team-lead agent for timeline/feasibility review
-4. Launch architect agent for final technical review
-5. **Persist governance artifacts** — write both files to `specs/{feature-id}/` with the §1 frontmatter schema:
+1. Launch architect agent for baseline technical assessment. It returns the baseline body as one revision block (`.aod/results/architect-{NNN}-define-baseline.revision.md`) targeting `specs/{feature-id}/architect-baseline.md`.
+2. Invoke aod-define skill with architect baseline context (read from that revision block)
+3. Launch team-lead agent for timeline/feasibility review. It returns the review body as one revision block (`.aod/results/team-lead-{NNN}-define-feasibility.revision.md`) targeting `specs/{feature-id}/feasibility-check.md`, and ends its results file (`.aod/results/team-lead-{NNN}-define-feasibility.md`) with the lines `planning_days: N`, `floor_days: N`, `ceiling_days: N`.
+4. Launch architect agent for final technical review (results file only, `.aod/results/architect-{NNN}-define-final.md`)
+5. **Persist governance artifacts** — the main session applies both revision blocks with the Reviewer Contract protocol, then prepends the §1 frontmatter to each applied file (the architect and team-lead never write these files):
 
    **`specs/{feature-id}/architect-baseline.md`** (Infrastructure/deployment type only — constitution.md:533 scopes this to "deployment PRDs"; do NOT emit for Feature defines unless explicitly opted in):
    ```yaml
@@ -192,12 +206,12 @@ Use AskUserQuestion to determine workflow type:
      ceiling_days: {number}
    ---
    ```
-   Body: team-lead's timeline/feasibility review from step 3.
+   Body: team-lead's timeline/feasibility review from step 3 (estimate values from the results-file lines).
 
-   **Validation**: `feature_id == prd_number`; `owner` matches artifact (architect / team-lead); `floor_days ≤ planning_days ≤ ceiling_days`. If `specs/{feature-id}/` does not yet exist, create it.
+   **Validation**: `feature_id == prd_number`; `owner` matches artifact (architect / team-lead); `floor_days ≤ planning_days ≤ ceiling_days`. If `specs/{feature-id}/` does not yet exist, the helper creates it under `--yes`.
 
 **Feature workflow**:
-1. Invoke ~aod-define skill directly
+1. Invoke aod-define skill directly
 2. Launch **two subagents in parallel** (single message, two Agent tool calls):
 
 | Agent | subagent_type | Focus | Key Criteria |
@@ -213,11 +227,15 @@ PRD Topic: {topic}
 Draft Content: {prd_draft_content}
 
 Provide sign-off:
+Write your full review to .aod/results/{agent}-{NNN}-define.md, then return:
 STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-NOTES: [Your detailed feedback]
+<summary, up to 13 lines, suitable for the sign-off notes field>
+DETAILS: .aod/results/{agent}-{NNN}-define.md
 ```
 
-3. **Persist governance artifact** — write to `specs/{feature-id}/` with the §1 frontmatter schema:
+Team-lead addition: end the results file with the lines `planning_days: N`, `floor_days: N`, `ceiling_days: N` (numbers, floor ≤ planning ≤ ceiling).
+
+3. **Persist governance artifact** — an explicit main-session write (the team-lead returns only a review, not a file) to `specs/{feature-id}/` with the §1 frontmatter schema:
 
    **`specs/{feature-id}/feasibility-check.md`** (ALL defines — Feature and Infrastructure):
    ```yaml
@@ -234,11 +252,11 @@ NOTES: [Your detailed feedback]
      ceiling_days: {number}
    ---
    ```
-   Body: team-lead's timeline/feasibility review from the parallel review above.
+   Body: the review text and `planning_days`/`floor_days`/`ceiling_days` lines read from `.aod/results/team-lead-{NNN}-define.md` (the results file, not the return).
 
    **Note**: For Feature-type defines, `architect-baseline.md` is NOT emitted unless explicitly opted in (constitution.md:533 scopes it to "deployment PRDs" only). No silent mandate expansion.
 
-   **Validation**: `feature_id == prd_number`; `owner: team-lead`; `floor_days ≤ planning_days ≤ ceiling_days`. If `specs/{feature-id}/` does not yet exist, create it.
+   **Validation**: `feature_id == prd_number`; `owner: team-lead`; `floor_days ≤ planning_days ≤ ceiling_days`. If `specs/{feature-id}/` does not yet exist, create it (`mkdir -p`).
 
 ## Step 4: Handle Review Results
 
@@ -246,7 +264,7 @@ NOTES: [Your detailed feedback]
 
 **Any CHANGES_REQUESTED**:
 1. Display feedback from reviewers who requested changes
-2. Use product-manager agent to update PRD addressing the feedback
+2. Use product-manager agent to update the PRD addressing the feedback. If the PRD file does not exist yet, the main session first writes the current draft to `docs/product/02_PRD/{NNN}-{topic}-{YYYY-MM-DD}.md` as the revision base. The PM writes its full updated PRD as one block in `.aod/results/product-manager-{NNN}-define.revision.md`, and the main session applies it with the Reviewer Contract protocol (the PM does not write the PRD file)
 3. Re-run reviews only for reviewers who requested changes
 4. Loop until all approved, or until **3 consecutive CHANGES_REQUESTED** verdicts on the PRD (the initial review plus 2 revisions). On exhaustion: STOP, escalate to the owner, and leave the PRD **In Review**; never auto-approve (C-012). BLOCKED escalates immediately.
 
@@ -287,7 +305,7 @@ source:           # Automatically populated from GitHub Issue
 ```
 
 2. **Derive Timeline & Milestones from the team-lead estimate (FR-012/AC-012c)**: Before writing, populate the PRD's **Timeline & Milestones** section from the persisted `specs/{feature-id}/feasibility-check.md` `estimate.planning_days` (the team-lead's central estimate) — NOT a PM guess. Size the phase breakdown and the **Dev Complete** milestone to `planning_days`, using `floor_days`..`ceiling_days` as the spread, so the PRD timeline traces 1:1 to the team-lead's estimate. If `feasibility-check.md` is absent, leave the drafted timeline and note the missing estimate.
-3. Write to `docs/product/02_PRD/{filename}`
+3. Write to `docs/product/02_PRD/{filename}` (if Step 4 already created the file, read it and prepend the frontmatter to its body)
 
 ## Step 6b: Regenerate BACKLOG.md
 
@@ -326,8 +344,9 @@ Next: /aod.plan PRD: {prd_number} - {topic}
 
 - [ ] Topic validated (no duplicates or user-approved suffix)
 - [ ] Workflow type classified (infrastructure or feature)
-- [ ] PRD drafted via ~aod-define skill
-- [ ] Reviews executed (sequential for infra, parallel for feature)
+- [ ] PRD drafted via aod-define skill
+- [ ] Reviews executed (sequential for infra, parallel for feature), with `mkdir -p .aod/results` and D-6 return blocks
+- [ ] Revision blocks applied via `apply-revision.sh` (no reviewer wrote a PRD or governance file)
 - [ ] Blockers handled (resolved, overridden, or aborted)
 - [ ] PRD number matches GitHub Issue number
 - [ ] Frontmatter injected with all three sign-offs

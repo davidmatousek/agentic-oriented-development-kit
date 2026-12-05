@@ -4,15 +4,10 @@
 # ============================================================================
 #
 # Purpose:
-#   Verify FR-023 invariant "No AOD skill auto-merges any PR labeled `e2e-heal`"
-#   (see specs/139-delivery-verified-not-documented/contracts/scope-guard-decision.md
-#   and specs/139-delivery-verified-not-documented/spec.md FR-023).
-#
-#   Heal-PRs are opened by `/aod.deliver` when the auto-fix loop exhausts its
-#   budget (default 2 attempts). Such PRs carry the `e2e-heal` + `requires-review`
-#   labels and MUST be reviewed by a human — never auto-merged by any AOD skill
-#   or helper script. This check scans the kit's own code for any pattern that
-#   would violate that invariant.
+#   Static check of FR-023 (Feature 139): no kit skill, command or script merges a
+#   PR labeled `e2e-heal`; a human reviews those PRs. Runtime enforcement is the
+#   settings-registered `.claude/hooks/heal-merge-guard.sh` tripwire (default for new
+#   adopters; existing adopters apply the snippet) (docs/guides/NATIVE_ENFORCEMENT.md).
 #
 # What it scans:
 #   - .claude/skills/**/*.md   — all skill files

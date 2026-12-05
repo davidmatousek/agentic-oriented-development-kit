@@ -26,7 +26,7 @@ Updates an existing idea's ICE score when circumstances change, new information 
 
 ## Step 2: Execute Re-Scoring
 
-Follow the workflow defined in the ~aod-score skill (`.claude/skills/~aod-score/SKILL.md`):
+Follow the workflow defined in the aod-score skill (`.claude/skills/aod-score/SKILL.md`):
 
 1. Find GitHub Issue: For numeric input, call `aod_gh_find_issue NNN`; for legacy IDEA-NNN, call `aod_gh_find_issue "[IDEA-NNN]"`
 2. Read issue body to extract current ICE scores and status

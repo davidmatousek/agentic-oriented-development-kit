@@ -1,6 +1,7 @@
 ---
-name: ~aod-define
+name: aod-define
 description: "Internal skill invoked by /aod.define to generate industry-standard PRD content using proven frameworks from Google, Amazon, and Intercom. Do NOT invoke directly — use /aod.define instead, which wraps this skill with Triad governance and sign-offs."
+user-invocable: false
 ---
 
 # PRD Creation Skill
@@ -729,14 +730,14 @@ Before invoking Triad review, load governance rules just-in-time:
 
 **Review Process**:
 1. **Self-review**: Walk through PRD as if you're seeing it fresh
-2. **Stakeholder review**: Share with architect, team-lead for technical feasibility
+2. **Stakeholder review**: The main session (`/aod.define`) runs the architect and team-lead reviews for technical feasibility. They return a verdict and write only to `.aod/results/`; any governance file content comes back as a revision block that the main session applies
 3. **User validation**: If possible, validate assumptions with actual users
 4. **Revision**: Incorporate feedback, answer open questions
 5. **Approval**: Get sign-offs from required stakeholders
 
 ### Step 4b: Persist Governance Artifacts (FR-012 / D-7)
 
-After Triad reviews complete (Step 4), write governance artifacts to `specs/{feature-id}/` using the §1 minimal frontmatter schema. Create the directory if it does not exist.
+After Triad reviews complete (Step 4), the main session writes governance artifacts to `specs/{feature-id}/` using the §1 minimal frontmatter schema (no reviewer agent writes them; reviewer content arrives through the results files and revision blocks per `/aod.define`). Create the directory if it does not exist.
 
 **Always emit — for every define (Feature AND Infrastructure)**:
 
@@ -755,7 +756,7 @@ estimate:
   ceiling_days: {number}
 ---
 ```
-Body: team-lead's timeline/feasibility review output from Step 4.
+Body: team-lead's timeline/feasibility review output from Step 4 (read from its `.aod/results/` file).
 
 **Conditionally emit — Infrastructure/deployment PRD type only (or explicit opt-in)**:
 
@@ -998,7 +999,7 @@ You've used this skill successfully when:
 
 - **kb-query**: Search knowledge base for similar features or patterns
 - **root-cause-analyzer**: Dig into complex requirement ambiguities
-- **~aod-spec**: Validate consistency between PRD and spec
+- **aod-spec**: Validate consistency between PRD and spec
 
 ---
 

@@ -233,8 +233,7 @@ state:
     - .aod/spec.md        # Feature requirements
     - .aod/plan.md         # Technical design
   writes:
-    - .aod/tasks.md        # Generated work items
-    - .aod/results/team-lead.md  # Review output
+    - .aod/results/team-lead.md  # Review output (reviewers write only under .aod/results/)
 ```
 
 ### Principle 11: Session Resilience
@@ -260,7 +259,7 @@ state:
 # Good: checkpoint at each phase
 1. Research → write specs/NNN/research.md
 2. Draft spec → write .aod/spec.md (draft)
-3. Review → write .aod/results/pm-review.md
+3. Review → write .aod/results/product-manager.md
 4. Finalize → update .aod/spec.md (approved)
 ```
 
@@ -823,35 +822,35 @@ When handing to [target-agent]:
 - Notify: [communication method]
 ```
 
-### Return Format Pattern
+### Return Contract
 
-Add this section to agents invoked as subagents (via the Agent tool) to prevent context overflow. Full details are offloaded to a results file; the parent receives only a minimal status summary.
+When you run as a subagent, write your full findings to a results file first, then return
+at most 15 lines in this shape:
 
-**When to apply**: Governance reviewers, quality checkers, diagnostic agents — any agent whose full output would exhaust the parent's context window.
+    STATUS: <verdict, or pass | fail | done>
+    <summary: up to 13 lines — what the caller needs to act on>
+    DETAILS: <path of your results file>
 
-**Template** — insert before `## 8. Success Criteria`, replace `{agent-name}` with the agent's filename (e.g., `product-manager`):
+- Results file: the path your prompt names; otherwise `.aod/results/<your-agent-name>.md`
+  (overwrite, do not append). Parallel runs of the same agent use the per-task name the
+  prompt gives (`.aod/results/<agent>-<task-id>.md`).
+- No code snippets or file contents in the return; put them in the results file.
+- AOD-shipped agents have a Stop hook that checks this shape (≤ 15 lines, one DETAILS line,
+  file exists under `.aod/results/`). If it blocks, shorten the return and try again.
+- Your own agents: copy this section into their body. AOD does not hook agents it did not ship.
+
+**In an agent file**, add one line before `## 8. Success Criteria`:
 
 ```markdown
-## Return Format (STRICT)
-
-When invoked as a **subagent** (via the Agent tool), you MUST:
-
-1. Write your full review to `.aod/results/{agent-name}.md` (overwrite, do not append)
-2. Return to the caller ONLY:
-    STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-    ITEMS: [N findings/concerns]
-    DETAILS: .aod/results/{agent-name}.md
-
-Maximum return: 15 lines / ~200 tokens. No review rationale, code snippets, or file contents.
-Subagent-only restriction — provide full output when invoked directly by the user.
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
 ```
 
-**Examples by agent type**:
-- **Governance reviewer** (product-manager, architect, team-lead): APPROVED/CHANGES_REQUESTED
-- **Explorer** (debugger, security-analyst): pass/fail + findings count
-- **Tester**: pass/fail + test count
-
-**Custom agent guidance**: See CLAUDE.md "Subagent Return Policy" for project-wide context.
+**Applying it to your own agents** (FR-013):
+- Add the line above to each agent you write, or copy the section into its body.
+- To enforce the shape, register `.claude/hooks/return-check.sh` yourself as a `SubagentStop` hook
+  for your agent; AOD only registers it for the agents it ships and never edits your `settings.json`.
+- Caller commands ask for the same shape, take the verdict from the `STATUS:` line, and read the
+  `DETAILS:` file when they need more.
 
 ---
 
@@ -1001,9 +1000,9 @@ Key insights from the agent refactoring effort (Feature 003, 2026-01-31):
 - Methodology: Concrete values
 - Agentic Oriented Development Kit: Always concrete
 
-### Return Format Pattern
+### Return Contract
 
-For agents invoked as subagents: write full output to `.aod/results/{agent-name}.md`, return only STATUS / ITEMS / DETAILS (≤15 lines / ~200 tokens). See Section 7 Common Patterns → Return Format Pattern for full template.
+For agents invoked as subagents: write full output to a results file under `.aod/results/`, return at most 15 lines: `STATUS:`, a short summary, `DETAILS: <path>`. See Section 7 Common Patterns → Return Contract.
 
 ---
 

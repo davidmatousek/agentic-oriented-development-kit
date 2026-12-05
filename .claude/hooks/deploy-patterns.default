@@ -1,0 +1,53 @@
+# AOD deploy patterns - shipped with NO active pattern (comments only).
+#
+# deploy-guard.sh blocks a Bash command that matches an active pattern, unless the caller is the
+# devops agent. With no active pattern in this file or in deploy-patterns.local, the guard does
+# nothing. Once any pattern is active, jq is required: without it the guard blocks every Bash
+# command and says so.
+#
+# This guard is a tripwire against accidental deploys, not a guarantee. It does not stop an agent
+# that deliberately evades it.
+#
+# To activate a pattern, add it to .claude/hooks/deploy-patterns.local (yours; AOD never
+# overwrites it). Copy the lines you want from the examples below and remove the leading "# ".
+#
+# Format: one pattern per line, 1 to 6 space-separated words. Lines starting with "#" and blank
+# lines are ignored. Patterns are read as data and never executed. No regex.
+#
+# How matching works:
+# - A pattern matches when its words appear next to each other, in order, starting at ANY word
+#   of ANY command segment. So "vercel deploy" also matches "sudo vercel deploy",
+#   "npx -y vercel deploy", "( vercel deploy )", "if ok; then vercel deploy; fi" and
+#   "echo vercel deploy" (a false positive that is accepted).
+# - A "*" word matches exactly one word. "vercel * * deploy" matches "vercel --token T deploy"
+#   (a flag and its value are two words).
+# - Words must be contiguous. A flag between your words breaks the match unless you add "*" for
+#   it. Write separate patterns for each variant you use, for example "npm run deploy" and
+#   "npm run deploy:prod", or "make deploy" and "make * deploy" for "make -C x deploy".
+# - A command the guard cannot parse (for example one containing $( ), backticks, a heredoc, or
+#   more than 8 KB) is matched as plain text: punctuation becomes spaces and the pattern's words
+#   are looked for anywhere. This can block a commit message that mentions a deploy command.
+#   Write such messages to a file and use "git commit -F".
+# - Not detected: brace expansion, variables or aliases standing in for words, shell functions,
+#   and scripts that deploy internally.
+#
+# Examples per stack pack:
+#
+# nextjs-supabase
+#   vercel deploy
+#   vercel --prod
+#   vercel * * deploy
+#   prisma migrate deploy
+#   supabase db push
+#   supabase functions deploy
+#
+# swiftui-cloudkit
+#   fastlane deliver
+#   fastlane pilot
+#
+# fastapi-react / generic
+#   make deploy
+#   npm run deploy
+#   npm run deploy:prod
+#   railway up
+#   kubectl * production

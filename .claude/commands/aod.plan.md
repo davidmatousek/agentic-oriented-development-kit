@@ -18,7 +18,9 @@ Orchestrates all three Plan sub-steps in sequence. Advances automatically when g
 
 ## Execution
 
-Invoke the `~aod-plan` skill to perform orchestration. Pass any user arguments through to the sub-commands.
+First, print the native-enforcement notice (non-blocking, always exits 0; skip it when the script is absent): `[ -f .aod/scripts/bash/enforcement-check.sh ] && bash .aod/scripts/bash/enforcement-check.sh --notice`.
+
+Then invoke the `aod-plan` skill to perform orchestration. Pass any user arguments through to the sub-commands.
 
 The skill will:
 1. Determine the current feature from the git branch

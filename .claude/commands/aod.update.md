@@ -71,10 +71,12 @@ Removals and case renames come from upstream's retired-path list. They count as 
    - a "Removals" section printed after the `Already up to date` line. It lists files that need your review, warnings, or both, each with its reason. Nothing was changed. When review items are listed, the section ends with a pointer to `docs/guides/DOWNSTREAM_UPDATE.md#removals`; pass it on;
    - a single `Removals: disabled — …` or `Removals: skipped — …` line. Show it as is.
 
+   Before you stop, if `.aod/scripts/bash/enforcement-check.sh` exists (`test -f`), run `bash .aod/scripts/bash/enforcement-check.sh --notice` and relay its `[aod] enforcement:` line and the `[aod]   …` guidance lines under it verbatim. A dry-run preview prints no enforcement notice of its own, so this is the only place a no-op shows it.
+
    Then stop. Any Model settings rows were already shown in step 1.
 
    If there is **no** `Already up to date` line, go on to step 3, even when the only pending changes are removals or case renames ("will remove", "will rename"). Those are writes and need your yes.
-3. **Confirm.** Ask with AskUserQuestion: "Apply this update?" with options `Apply` and `Don't apply`. `Don't apply` or a dismissed question stops with nothing written or removed. On `Apply`, run `scripts/update.sh --yes [passthrough]` and show the output verbatim, including stderr, where the `[aod]` restore and kept-file notes print. Pass those on, along with any `[note ]` lines, such as the two `git mv` commands for a renamed file.
+3. **Confirm.** Ask with AskUserQuestion: "Apply this update?" with options `Apply` and `Don't apply`. `Don't apply` or a dismissed question stops with nothing written or removed. On `Apply`, run `scripts/update.sh --yes [passthrough]` and show the output verbatim, including stderr, where the `[aod]` restore and kept-file notes print. Pass those on, along with any `[note ]` lines, such as the two `git mv` commands for a renamed file. Also relay any `[aod] enforcement:` lines, and the `[aod]   …` guidance lines under them (including a settings snippet to add), exactly as printed. Don't edit `.claude/settings.json` yourself: the update only reports what is missing.
 4. **Did the apply succeed?** It succeeded only if step 3 exited 0 **and** its output contains `[done ] Update complete`.
    - A non-zero exit: report it using Step 3's exit-code table and stop. Don't ask about offers: the template reference didn't advance, so adopting an offer would write a value the installed template doesn't ship yet.
    - Exit 0 with `[done ] Dry-run complete; no files written.` (for example, `CI` is set in this shell): say nothing was applied, suggest re-running with `--apply`, and stop. No offer question.

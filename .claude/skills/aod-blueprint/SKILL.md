@@ -1,5 +1,5 @@
 ---
-name: ~aod-blueprint
+name: aod-blueprint
 description: >-
   Unified project setup and story generation skill that auto-detects new vs
   existing projects. Three modes: first-run (creates repo, registers project,
@@ -7,6 +7,7 @@ description: >-
   and demo (loads pre-built Hello World stories). Generates ICE-scored,
   dependency-ordered stories as GitHub Issues and outputs a consumer guide.
   Use when a developer invokes /aod.blueprint to bootstrap or extend a project.
+user-invocable: false
 ---
 
 # /aod.blueprint Skill
@@ -353,7 +354,7 @@ curl -sf -X POST ${AOD_API_URL:-http://localhost:8000}/api/v1/projects/{project_
 
 ### 6.1: Load Template
 
-Read `BLUEPRINT_TEMPLATE.md` (co-located with this SKILL.md in `.claude/skills/~aod-blueprint/`) via the Read tool.
+Read `BLUEPRINT_TEMPLATE.md` (co-located with this SKILL.md in `.claude/skills/aod-blueprint/`) via the Read tool.
 
 ### 6.2: Generate Guide Content
 

@@ -10,7 +10,7 @@ On-demand backlog snapshot and lifecycle stage summary. Regenerates BACKLOG.md f
 
 ## Execute
 
-Follow the workflow defined in the ~aod-status skill (`.claude/skills/~aod-status/SKILL.md`):
+Follow the workflow defined in the aod-status skill (`.claude/skills/aod-status/SKILL.md`):
 
 1. Run `.aod/scripts/bash/backlog-regenerate.sh --json` to regenerate BACKLOG.md
 2. Parse output to count items per stage (Discover, Define, Plan, Build, Deliver, Untracked)

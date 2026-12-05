@@ -27,7 +27,7 @@ This section documents three reference CI workflows that the upstream template u
 
 | Workflow | Feature | Protects |
 |----------|---------|----------|
-| `.github/workflows/manifest-coverage.yml` | F129 (downstream template update); F225 added two steps | File-ownership invariant for `.aod/template-manifest.txt`; `.aod/retired-paths.txt` validity; the F225 `update.sh` bats suites |
+| `.github/workflows/manifest-coverage.yml` | F129 (downstream template update); F225 added two steps; F209 added a step and a job | File-ownership invariant for `.aod/template-manifest.txt`; `.aod/retired-paths.txt` validity; the F225 `update.sh` bats suites; the F209 no-merge-heal invariant and enforcement test suites |
 | `.github/workflows/extract-coverage.yml` | F128 (directory-based extraction manifest) | Classification-snapshot invariant for `scripts/extract-classification.txt` |
 | `.github/workflows/stack-contract.yml` | F130 (Stack Pack Test Contract) | Test contract invariant for every `stacks/*/STACK.md` (excluding content-pack allowlist) |
 
@@ -53,9 +53,9 @@ All three workflows share the same CI pattern (bash:3.2 Docker, SHA-pinned check
 | Workflow file | `.github/workflows/manifest-coverage.yml` |
 | Validator script | `scripts/check-manifest-coverage.sh` (bash 3.2 compatible) |
 | Local invocation | `scripts/check-manifest-coverage.sh` |
-| Jobs | `check` (F129; F225 added a retired-paths `--check` step) and `retired-paths-bats` (F225) |
+| Jobs | `check` (F129; F225 added a retired-paths `--check` step; F209 added a no-merge-heal step), `retired-paths-bats` (F225) and `enforcement-tests-bash32` (F209) |
 
-**Added in Feature 225.** The workflow now has two jobs. See "Feature 225 Retired-Paths CI" below for what each runs.
+**Added in Feature 225 and 209.** The workflow now has three jobs. See "Feature 225 Retired-Paths CI" and "Feature 209 Enforcement CI" below for what each runs.
 
 **Exit contract**:
 
@@ -447,6 +447,30 @@ Adopter walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md` (release notes) and `doc
 - **Publish path (extract.sh)**: Step 2b copies `.aod/retired-paths.txt` to the kit. `scripts/retire-paths.sh` is excluded from the kit (`.extractignore`); `.aod/scripts/bash/template-retired.sh` ships. Any new tracked file under this feature needs `make extract-classify` (extract-coverage CI), and `extract.sh --sync --dry-run` skips the deny-list defense scan, so a clean dry-run does not prove the real sync.
 
 Maintainer walkthrough: `docs/guides/PLSK_MAINTAINER_GUIDE.md` (retiring a path). Adopter walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md`. PRD: `docs/product/02_PRD/225-propagate-upstream-deletions-2026-11-29.md`. Spec and test evidence: `specs/225-propagate-upstream-deletions/`.
+
+---
+
+### Feature 209 Enforcement CI (2026-12-05)
+
+**Added in Feature 209** (PR #240, native enforcement). The feature ships hooks that block or flag reviewer, deploy and heal-merge actions. Upstream template only: the workflow does not ship to adopters.
+
+`.github/workflows/manifest-coverage.yml` changed in two places:
+
+| Job | What it runs | Notes |
+|-----|--------------|-------|
+| `check` (existing) | New step: `bash .aod/scripts/bash/check-no-merge-heal.sh` | Runs on the runner after the container step, not inside `bash:3.2`. It is a pure grep over tracked skills, commands and scripts for a merge of an `e2e-heal` PR (FR-023, from Feature 139). Exit 1 prints the offending `file:line`. |
+| `enforcement-tests-bash32` (new) | One `docker run` of the `bash:3.2` image. It installs `jq git tar grep coreutils` with apk, confirms the shell is bash 3.2, then runs each suite as `bash <suite>` | 11 suites: `tests/unit/{hook-lib,reviewer-guard,return-check,deploy-guard,heal-merge-guard,apply-revision,repro-run,enforcement-check,ro-classify,skill-rename-gate}.test.sh` and `tests/integration/worktree-merge.test.sh`. |
+
+- **Why the extra packages**: the `bash:3.2` image is Alpine/busybox. The scripts expect GNU `grep`, `tar` and coreutils (`stat`), so the job installs them, and `jq` because the guards need it (reviewer guard and deploy guard). This extends the reusable pattern in "bash:3.2 Docker Pattern (Reusable)": the `git` and `safe.directory` lines are the same, but `safe.directory` is set to `*` because the tests also commit in `mktemp` scratch repos.
+- **Git identity**: the tests commit in scratch repos, so the job sets `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` (`ci` / `ci@example.invalid`) and `CI=true` in the container.
+- **A missing suite fails the job.** The loop reports `FAIL: missing test file <path>` instead of skipping. A new enforcement suite must be added to the list in the workflow. Never add `continue-on-error` or skip logic to turn the job green.
+- **Fetch depth**: the job sets `fetch-depth: 0` (full history), like `retired-paths-bats`. Bump the checkout SHA with the others (see "Action Pinning Convention").
+- **Secrets and environment variables**: none added beyond the job-local values above. `permissions: contents: read` is unchanged.
+- **Local invocation**: `bash .aod/scripts/bash/check-no-merge-heal.sh`, then `bash tests/unit/<suite>.test.sh` for each suite (macOS `/bin/bash` is 3.2.57). For the Linux baseline, run the same `docker run` command as the workflow (needs Docker). `jq` must be installed locally.
+- **Related local tool**: `bash .aod/scripts/bash/enforcement-check.sh` reports the hook state of a checkout (always exit 0). It is a notice, not a CI gate.
+- **Publish path (extract.sh)**: any new tracked file under this feature needs `make extract-classify` (extract-coverage CI).
+
+Adopter walkthrough: `docs/guides/NATIVE_ENFORCEMENT.md`. Design record: `docs/architecture/02_ADRs/ADR-017-native-enforcement.md`. PRD: `docs/product/02_PRD/209-native-enforcement-2026-12-04.md`. Spec and test evidence: `specs/209-native-enforcement/`.
 
 ---
 

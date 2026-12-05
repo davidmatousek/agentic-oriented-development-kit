@@ -1,3 +1,32 @@
+---
+paths:
+  - "**/*.py"
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/*.js"
+  - "**/*.jsx"
+  - "**/*.mjs"
+  - "**/*.cjs"
+  - "**/*.go"
+  - "**/*.rs"
+  - "**/*.java"
+  - "**/*.kt"
+  - "**/*.rb"
+  - "**/*.cs"
+  - "**/*.php"
+  - "**/*.swift"
+  - "**/*.sh"
+  - "**/*.bash"
+  - "**/*.bats"
+  - "**/*.sql"
+  - "**/*.prisma"
+  - "**/Dockerfile*"
+  - "Makefile"
+  - ".aod/scripts/**/*.sh"
+  - ".claude/hooks/**/*.sh"
+  - ".claude/skills/**/scripts/**/*.py"
+---
+
 # Code Economy Standards
 
 These rules apply to ALL agents that generate or modify code, regardless of stack.

@@ -14,4 +14,4 @@ $ARGUMENTS
 
 ## Execution
 
-Invoke the `~aod-kickstart` skill via the Skill tool. Pass any user arguments through.
+Invoke the `aod-kickstart` skill via the Skill tool. Pass any user arguments through.

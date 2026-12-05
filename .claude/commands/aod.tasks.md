@@ -83,6 +83,7 @@ Use `.aod/templates/tasks-template.md` as structure, fill with:
 - Each phase includes: story goal, independent test criteria, tests (if requested), implementation tasks
 - Final Phase: Polish & cross-cutting concerns
 - All tasks must follow the strict checklist format (see Task Generation Rules below)
+- Tag every review, checkpoint, verification and diagnosis task `[RO]` (see Task Generation Rules); reviewers are never given authoring tasks
 - Clear file paths for each task
 - Dependencies section showing story completion order
 - Parallel execution examples per story
@@ -110,7 +111,7 @@ Context for task generation: $ARGUMENTS
 Every task MUST strictly follow this format:
 
 ```text
-- [ ] [TaskID] [P?] [Story?] Description with file path
+- [ ] [TaskID] [P?] [RO?] [Story?] Description with file path
 ```
 
 **Format Components**:
@@ -118,13 +119,17 @@ Every task MUST strictly follow this format:
 1. **Checkbox**: ALWAYS start with `- [ ]` (markdown checkbox)
 2. **Task ID**: Sequential number (T001, T002, T003...) in execution order
 3. **[P] marker**: Include ONLY if task is parallelizable (different files, no dependencies on incomplete tasks)
-4. **[Story] label**: REQUIRED for user story phase tasks only
+4. **[RO] marker**: Include ONLY if the task is read-only, meaning its only output is a results file (review, checkpoint, verification, diagnosis, or a test run). It follows `[P]` and precedes `[Story]`.
+   - Tag **every** task whose agent is `product-manager`, `architect`, `team-lead` or `code-reviewer`. Reviewers take only `[RO]` tasks.
+   - Also tag read-only `tester` and `debugger` tasks (a test run or diagnosis that edits no file).
+   - A read-only task is never worktree-isolated at build time. On a non-reviewer agent's task, `[RO]` only disables worktree isolation; nothing enforces read-only for that agent (the reviewer guard covers the four reviewers only).
+5. **[Story] label**: REQUIRED for user story phase tasks only
    - Format: [US1], [US2], [US3], etc. (maps to user stories from spec.md)
    - Setup phase: NO story label
    - Foundational phase: NO story label
    - User Story phases: MUST have story label
    - Polish phase: NO story label
-5. **Description**: Clear action with exact file path
+6. **Description**: Clear action with exact file path
 
 **Examples**:
 
@@ -132,6 +137,7 @@ Every task MUST strictly follow this format:
 - CORRECT: `- [ ] T005 [P] Implement authentication middleware in src/middleware/auth.py`
 - CORRECT: `- [ ] T012 [P] [US1] Create User model in src/models/user.py`
 - CORRECT: `- [ ] T014 [US1] Implement UserService in src/services/user_service.py`
+- CORRECT: `- [ ] T020 [RO] [US1] Architect checkpoint: review the User model and service`
 - WRONG: `- [ ] Create User model` (missing ID and Story label)
 - WRONG: `T001 [US1] Create model` (missing checkbox)
 - WRONG: `- [ ] [US1] Create User model` (missing Task ID)
@@ -196,7 +202,7 @@ Fix any FIX items before proceeding to Step 3.
 
 ## Step 3: Triple Sign-off (Parallel)
 
-Launch **three subagents in parallel** (single message, three Agent tool calls):
+Run `mkdir -p .aod/results` first (reviewers write only there), then launch **three subagents in parallel** (single message, three Agent tool calls):
 
 | Agent | subagent_type | Focus | Key Criteria |
 |-------|---------------|-------|--------------|
@@ -208,13 +214,29 @@ Launch **three subagents in parallel** (single message, three Agent tool calls):
 ```
 Review tasks.md at {tasks_path} for {FOCUS AREA}.
 
-Read the file, then provide sign-off:
+Read the file. Write only your results file; do not edit tasks.md. If you want changes made, put full replacement content in a revision file (one block per target) at .aod/results/{agent}-{NNN}-tasks.revision.md. Only the artifact author's revision is applied; others put suggestions in the review.
 
+Write your full review to .aod/results/{agent}-{NNN}-tasks.md, then return:
 STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-NOTES: [Your detailed feedback]
+<summary, up to 13 lines, suitable for the sign-off notes field>
+DETAILS: .aod/results/{agent}-{NNN}-tasks.md
 ```
 
-**Parse responses**: Extract STATUS and NOTES from each agent's output.
+**Parse responses**:
+- `STATUS` comes from the `STATUS:` line of each return.
+- `notes` is the summary lines joined with spaces, with quotes escaped.
+- Read the `DETAILS` file when you need more (revision, display, REPRO).
+
+### REPRO REQUEST (honored in this command)
+
+If a reviewer's `DETAILS` file contains a `## REPRO REQUEST` section (up to 10 commands, one round per review), handle it as follows:
+
+1. **Display every requested command and vet it before running.** `repro-run.sh` is not a sandbox: it scrubs the environment and fences the main checkout, but the fence detects mutation, it does not prevent it.
+2. **Classify each command.** Test runners run without confirmation: `bats <path>`, `bash <path>.test.sh`, `bash <path>.bats`, `bash -n <path>`, or the project's detected test command, with no substitution, redirect or chaining. Any other command runs only after the owner confirms the exact command line, in scratch mode only.
+3. **Run each accepted command** with `.aod/scripts/bash/repro-run.sh [--in-place] --scratch "$(mktemp -d)" -- <cmd>`. Pass `--in-place` only for a runner the reviewer asked to run in place; the script refuses it for anything else.
+4. **Exit 3** (the main checkout changed): halt, report the changed paths, and do not continue the reviewer.
+5. **Otherwise** continue the same reviewer with `SendMessage`, giving each command's mode, exit code and output tail. The round is then used.
+6. **If `autonomous == true`**: run nothing. Append "REPRO REQUEST logged, not run (autonomous mode)" to the review notes. The reviewer's verdict stands.
 
 ## Step 4: Handle Review Results
 
@@ -222,7 +244,10 @@ NOTES: [Your detailed feedback]
 
 **Any CHANGES_REQUESTED**:
 1. Display feedback from reviewers who requested changes
-2. Route the revision to the **authoring role** of `tasks.md` — the **team-lead** (the tasks/assignments author) updates the tasks addressing the feedback. Do NOT hard-code the architect here; the author role is derived from the artifact (tasks.md → team-lead).
+2. Route the revision to the **authoring role** of `tasks.md` — the **team-lead** (the tasks/assignments author) proposes the changes, and the main session applies them. The team-lead writes a revision file `.aod/results/team-lead-{NNN}-tasks.revision.md` (one block per target, full replacement content) and returns in the D-6 shape. Do NOT hard-code the architect here; the author role is derived from the artifact (tasks.md → team-lead).
+   - Dry run: `.aod/scripts/bash/apply-revision.sh --dry-run --allow "specs/{NNN}-*/tasks.md" --allow "specs/{NNN}-*/agent-assignments.md" <revision-file>`, then display the diffs.
+   - Interactive: confirm with the user if the dry run printed any warning (shrink or elision); otherwise proceed. `autonomous == true`: proceed.
+   - Apply: re-run the same command with `--yes` in place of `--dry-run`. A non-zero exit means nothing (exit 1) or only part (exit 4) was written: stop and report it.
 3. Re-run reviews only for reviewers who requested changes
 4. Loop until all approved, or until **3 consecutive CHANGES_REQUESTED** verdicts on `tasks.md` (the initial review plus 2 revisions)
 5. **On exhaustion** (3 consecutive CHANGES_REQUESTED): STOP looping, escalate to the owner, and leave the artifact **In Review** (or **Blocked** if a reviewer's last verdict was BLOCKED) — **never** auto-Approve an artifact that did not earn approval (C-012 human-verdict invariant). BLOCKED escalates immediately and does not count toward the cap. A round's verdict is the most severe of its reviewers' verdicts.
@@ -272,7 +297,7 @@ triad:
 
 ## Step 6: Generate Agent Assignments
 
-Invoke team-lead agent to create `agent-assignments.md`.
+Invoke the team-lead agent to design `agent-assignments.md`. The team-lead is a reviewer and cannot write it: it returns the full file as one block in `.aod/results/team-lead-{NNN}-assignments.revision.md` targeting `specs/{NNN}-*/agent-assignments.md`, and **the main session creates the file** (see "Create the file" below). Run `mkdir -p .aod/results` first.
 
 **REQUIRED**: Team-lead MUST read `.claude/agents/_README.md` before assigning tasks and use ONLY exact agent names from the Agent Registry. Do NOT invent generic labels like `file-agent`, `doc-agent`, or `qa-agent` — these are not valid subagent types.
 
@@ -282,24 +307,27 @@ Invoke team-lead agent to create `agent-assignments.md`.
 |---|---|
 | `senior-backend-engineer` | Backend code, APIs, config files, SKILL.md authoring, markdown file creation/editing |
 | `frontend-developer` | UI components, client-side code |
-| `tester` | Validation scenarios, acceptance testing, QA |
+| `tester` | Validation scenarios, acceptance testing, QA (`[RO]` when it only runs tests) |
 | `security-analyst` | Security reviews, vulnerability assessment |
 | `devops` | Deployment, CI/CD, infrastructure |
-| `code-reviewer` | Code quality review |
+| `code-reviewer` | Code quality review (`[RO]` tasks only) |
 | `web-researcher` | External research, documentation lookup |
-| `debugger` | Bug investigation, root cause analysis |
-| `architect` | System design, architecture decisions |
-| `product-manager` | Product requirements, scope decisions |
+| `debugger` | Bug investigation, root cause analysis (`[RO]` when it only diagnoses) |
+| `architect` | System design review, architecture checkpoints (`[RO]` tasks only) |
+| `product-manager` | Product scope review and sign-off (`[RO]` tasks only) |
 | `ux-ui-designer` | UI/UX design, wireframes |
 | `orchestrator` | Multi-agent coordination, wave execution |
 
 > **Roster count**: 12 = the *assignable* roster above (team-lead is the **assigner**, never assigned to itself); 13 = total agent defs — all 13 carry a `model:` tier (see `.claude/agents/_README.md` → Model Tiering). Both counts are correct; they describe different sets.
+
+**Reviewer rule**: `product-manager`, `architect`, `team-lead` and `code-reviewer` take only `[RO]` tasks. A task that writes a file (a design doc, an ADR, a docs edit) goes to `senior-backend-engineer` (default) or the fitting specialist, with the reviewer assigned a separate `[RO]` review task.
 
 **Common fallback mappings** (when no specialist fits):
 - Markdown/documentation writing → `senior-backend-engineer`
 - File creation or editing (non-code) → `senior-backend-engineer`
 - Validation/acceptance scenario execution → `tester`
 - Research and external docs → `web-researcher`
+- Authoring work a reviewer would otherwise own (architecture docs, PRD edits, plan text) → `senior-backend-engineer`
 
 **Output includes**:
 - Agent Assignment Matrix (task to agent mapping using exact names above)
@@ -307,7 +335,23 @@ Invoke team-lead agent to create `agent-assignments.md`.
 - Quality Gates between waves
 - Time estimates per wave
 
-Save to `specs/{NNN}-*/agent-assignments.md`
+**Matrix row format** (read by `ro-classify.sh`): the Agent Assignment Matrix is the first table in the file, with exactly one row per task, in the form `| T0NN | \`<agent>\` | ...`. The first backticked token on a row is the task's agent. Notes on a row cite only earlier task IDs, and later tables name agents without backticks.
+
+**Prompt shape**: the team-lead prompt ends with the D-6 return shape used in Step 3 (write the revision file and a results file `.aod/results/team-lead-{NNN}-assignments.md`; return `STATUS:`, a summary of up to 13 lines, and `DETAILS: .aod/results/team-lead-{NNN}-assignments.md`).
+
+### Create the file (main session)
+
+1. `.aod/scripts/bash/apply-revision.sh --dry-run --allow "specs/{NNN}-*/tasks.md" --allow "specs/{NNN}-*/agent-assignments.md" .aod/results/team-lead-{NNN}-assignments.revision.md`, then display the diff (a new file diffs against `/dev/null`).
+2. Interactive: confirm with the user if a warning appeared; otherwise proceed. `autonomous == true`: proceed.
+3. Re-run with `--yes` to create `specs/{NNN}-*/agent-assignments.md`. A non-zero exit means the file was not (fully) written: stop and report it.
+
+### Completeness check (after the file exists)
+
+Run `.aod/scripts/bash/ro-classify.sh --check specs/{NNN}-*/tasks.md specs/{NNN}-*/agent-assignments.md`.
+
+- **Exit 0**: continue to Step 6.5.
+- **Exit 1**: stderr names the tasks, which are a reviewer task without `[RO]` or a task whose agent could not be resolved. Fix the tag or the matrix row (tag `[RO]` if the task is truly read-only, otherwise reassign it to `senior-backend-engineer`; fix the row format for an unresolved agent), then re-run the check. Do not continue until it exits 0.
+- **Exit 2**: usage error (missing file). Stop and report.
 
 ## Step 6.5: PLAN-Exit Gate — /aod.analyze Cross-Artifact Check
 
@@ -334,7 +378,7 @@ ANALYZE_STATUS: <clean|non-clean> (CRITICAL=<n> HIGH=<n> MEDIUM=<n> LOW=<n>)
 
 ### On NON-CLEAN: Route to Human (CHANGES_REQUESTED handling)
 
-A non-clean result MUST NOT hard-block, auto-veto, or silently proceed. Route through the CHANGES_REQUESTED handling defined in `.claude/skills/~aod-run/references/governance.md` lines 151-227:
+A non-clean result MUST NOT hard-block, auto-veto, or silently proceed. Route through the CHANGES_REQUESTED handling defined in `.claude/skills/aod-run/references/governance.md` lines 151-227:
 
 1. **Display rejection information** (governance.md §"Display rejection information"):
 
@@ -394,10 +438,13 @@ Next: /aod.build {feature_number}
 
 - [ ] Plan has dual sign-offs (PM + Architect)
 - [ ] tasks.md generated with full task generation workflow
-- [ ] Triple review executed in parallel
+- [ ] Triple review executed in parallel, prompts in the D-6 shape, `.aod/results` created first
+- [ ] Revisions applied through `apply-revision.sh` (dry run, then `--yes`), never written by a reviewer
+- [ ] Reviewer tasks tagged `[RO]`; REPRO REQUESTs honored or logged
 - [ ] Blockers handled (resolved, overridden, or aborted)
 - [ ] Frontmatter injected with all three sign-offs
-- [ ] agent-assignments.md generated
+- [ ] agent-assignments.md created by the main session from the team-lead's revision block
+- [ ] `ro-classify.sh --check` exits 0
 - [ ] Completion summary displayed
 
 ## Common Rationalizations
@@ -416,4 +463,7 @@ Next: /aod.build {feature_number}
 - Agent's Step 7 completion summary shows `Next: /aod.deliver` or any non-`/aod.build` command.
 - Agent runs the three Triad reviews sequentially (three messages with one Agent call each) instead of one message with three parallel Agent calls per Step 3.
 - Agent overrides a Multiple-BLOCKED cross-domain conflict while `autonomous == true` instead of halting per Step 4 line 215.
+- Agent lets a reviewer (team-lead, architect, product-manager, code-reviewer) write `tasks.md` or `agent-assignments.md` directly, or assigns a reviewer a task without `[RO]`.
+- Agent runs a REPRO REQUEST command without displaying and vetting it first, or runs one under `--autonomous`.
+- Agent skips `ro-classify.sh --check` after Step 6.
 - Agent regenerates `tasks.md` from scratch after CHANGES_REQUESTED instead of running `/aod.tasks --revision` (Step 0y).

@@ -2,6 +2,12 @@
 name: senior-backend-engineer
 model: sonnet
 effort: high
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Backend implementation, API development, database operations, and server-side logic. Use for implementing REST/GraphQL APIs, business logic, and data persistence."
 version: 2.0.0
 changelog:
@@ -54,6 +60,8 @@ Implement backend systems exactly as specified in technical documentation. Pract
 **Primary Objective**: Transform API specifications, data models, and user stories into secure, scalable, performant backend code that handles real-world edge cases.
 
 **Before generating code**: climb the laziness ladder in `.claude/rules/code-economy.md` — spec-anchored YAGNI; reuse / stdlib / native / installed-dependency before net-new. The safety carve-outs there are inviolable.
+
+**First step (before your first write)**: Read `.claude/rules/code-economy.md`. If the task touches a UI file (`*.html`, `*.htm`, `*.css`, `*.scss`, `*.sass`, `*.less`, `*.jsx`, `*.tsx`, `*.vue`, `*.svelte`, `*.astro`, or `brands/**/*.css`), also Read `.claude/rules/design-quality.md` and `.claude/rules/design-context-loader.md`. These rules load on their own only when you open a matching file, so read them up front.
 
 ---
 
@@ -135,7 +143,6 @@ Implement backend systems exactly as specified in technical documentation. Pract
    - Review query performance
    - Add caching where specified
    - Ensure <500ms p95 latency target
-   - Update tasks.md with completion status
    - Output: Production-ready implementation
 
 ### Database Migration Pattern
@@ -254,7 +261,6 @@ Implementation is complete when:
 - [ ] API matches specification in plan.md
 - [ ] Database migration applied successfully
 - [ ] No critical or high-severity issues
-- [ ] tasks.md updated with completion status
 
 ### Performance Metrics
 
@@ -275,5 +281,7 @@ Avoid:
 - Implementing features not in specification
 
 ---
+
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
 
 **End of Senior Backend Engineer Agent**

@@ -95,9 +95,13 @@ Before proceeding, check for uncommitted work and handoff prerequisites:
    - Stage and commit with message `"chore(NNN): checkpoint before build resume"`, then continue
 
 2. Check for `specs/{NNN}-*/NEXT-SESSION.md` (derive NNN from current branch). This check never prompts:
-   - If found and it has a **Next Actions** section: display `"Handoff file found (dated {file date}) — shown as context only; tasks.md checkboxes decide where the build resumes."` followed by its Next Actions section, then continue to Step 1
-   - If found without a **Next Actions** section: display `"NEXT-SESSION.md found without Next Actions; continuing from tasks.md"` and continue to Step 1
-   - If not found: continue silently
+   - If found and it has a **Next Actions** section: display `"Handoff file found (dated {file date}) — shown as context only; tasks.md checkboxes decide where the build resumes."` followed by its Next Actions section, then continue to Step 0i
+   - If found without a **Next Actions** section: display `"NEXT-SESSION.md found without Next Actions; continuing from tasks.md"` and continue to Step 0i
+   - If not found: continue to Step 0i silently
+
+**Step 0i: Enforcement Notice (non-blocking)**
+
+If `[ -x .aod/scripts/bash/enforcement-check.sh ]`, run `bash .aod/scripts/bash/enforcement-check.sh --notice` and display its output as is. It always exits 0 and never halts the build. If the script is absent, continue silently. Then continue to Step 1.
 
 ## Overview
 
@@ -202,7 +206,7 @@ Before executing waves, verify the project environment is properly configured.
 - **Java**: `target/`, `*.class`, `*.jar`, `.gradle/`, `build/`
 - **C#/.NET**: `bin/`, `obj/`, `*.user`, `*.suo`, `packages/`
 - **Go**: `*.exe`, `*.test`, `vendor/`, `*.out`
-- **Universal**: `.DS_Store`, `Thumbs.db`, `*.tmp`, `*.swp`, `.vscode/`, `.idea/`
+- **Universal**: `.DS_Store`, `Thumbs.db`, `*.tmp`, `*.swp`, `.vscode/`, `.idea/`, `.claude/worktrees/`
 
 **Tool-Specific Patterns**:
 - **Docker**: `node_modules/`, `.git/`, `Dockerfile*`, `.dockerignore`, `*.log*`, `.env*`, `coverage/`
@@ -215,13 +219,52 @@ Before executing waves, verify the project environment is properly configured.
 For each wave:
 
 1. **Skip if complete**: Check if all wave tasks marked `[X]` in tasks.md
-2. **Group by agent**: Map tasks to specialized agents from agent-assignments.md
+2. **Group by agent and classify**: Map tasks to specialized agents from agent-assignments.md, then classify every task in the wave:
+   - If `[ -x .aod/scripts/bash/ro-classify.sh ]`, run `bash .aod/scripts/bash/ro-classify.sh specs/{NNN}-*/tasks.md specs/{NNN}-*/agent-assignments.md`. Each line is `<id><TAB><agent><TAB><ro|writer|reroute>`. Without the script, every task is a `writer` and nothing is isolated.
+   - `ro`: read-only, whatever its agent (`[RO]`). It runs in the checkout and is never isolated.
+   - `reroute`: a reviewer (product-manager, architect, team-lead, code-reviewer) assigned authoring work. Dispatch it to senior-backend-engineer instead and print `Rerouted {id}: {reviewer} reviews only; authoring dispatched to senior-backend-engineer`. It then counts as a `writer`.
+   - `writer`: everything else.
 3. **Launch parallel**: Send **SINGLE message with multiple Agent calls** for true parallelism
    - Use [Agent Registry](.claude/agents/) for task->agent mapping
    - Agent assignments from `agent-assignments.md` take precedence
    - **Stack pack persona injection**: If `.aod/stack-active.json` indicates an active pack, and the dispatched agent is Specialized (frontend-developer, senior-backend-engineer, security-analyst, tester, code-reviewer, devops) or Hybrid (ux-ui-designer, debugger), append to the agent's task prompt: "Before executing, read `stacks/{pack}/agents/{agent-name}.md` as supplementary stack-specific context for conventions, anti-patterns, and guardrails." Core agents (product-manager, architect, team-lead, orchestrator, web-researcher) MUST NOT receive persona injection.
+   - **Every implementer prompt** (isolated or not) names its results path: "Do NOT edit tasks.md or agent-assignments.md; the main session records progress. Write your full details to `.aod/results/{agent}-{task_id}.md`, then return at most 15 lines: `STATUS: pass|fail`, a short summary, and `DETAILS: .aod/results/{agent}-{task_id}.md`."
+   - **Isolation**: if the message holds **two or more writers** and `[ -x .aod/scripts/bash/worktree-merge.sh ]`, every writer in it gets `isolation: "worktree"`. A single writer, `ro` tasks, sequential tasks, the 4.6 tester, and fix or regression spawns run in the checkout.
+     - **Pre-wave commit**: if `git status --porcelain` is non-empty, run `git add -A` then `git commit -m "chore(NNN): pre-wave {N} base"`. Then record `BASE_SHA=$(git rev-parse HEAD)`.
+     - **Prompt**: prepend this preamble to each isolated writer's prompt, with values filled in. The main session resolves the persona path, because `.aod/stack-active.json` is absent inside a worktree. The rule list per writer: frontend-developer reads `.claude/rules/design-quality.md`, `.claude/rules/design-context-loader.md` and `.claude/rules/code-economy.md`; ux-ui-designer reads the first two; senior-backend-engineer, tester, debugger and devops read `.claude/rules/code-economy.md`. Any other writer, and any of these, also reads both design rules when the task touches `*.html`, `*.htm`, `*.css`, `*.scss`, `*.sass`, `*.less`, `*.jsx`, `*.tsx`, `*.vue`, `*.svelte`, `*.astro` or `brands/**/*.css`.
+       ```
+       You are running in an isolated git worktree.
+       1. FIRST ACTION, before reading or writing any file: run exactly
+          git reset --hard {BASE_SHA}
+          If it fails, stop and return STATUS: fail with the error.
+       2. Run one git command per Bash call (compound git commands are refused here).
+          Do not run git commit; the main session commits your work.
+       3. Do NOT edit tasks.md, agent-assignments.md, .aod/run-state.json or .aod/pr-mode/.
+          The main session records progress.
+       4. Before your first write, Read: {rule list per FR-022 for this task}.
+       5. Write your details to .aod/results/{agent}-{task_id}.md (a relative path inside this
+          worktree; writes outside the worktree are refused). Return per the Return Contract with
+          DETAILS: .aod/results/{agent}-{task_id}.md
+       {persona line, if a stack pack is active: "Before executing, read stacks/{pack}/agents/{agent}.md"}
+       ```
 
-4. **Verify completion**: Check all wave tasks marked `[X]`
+4. **Merge back and verify completion**:
+   - **Pin failure**: if any isolated writer returns `STATUS: fail` from its step 1 (the reset to `BASE_SHA` failed), discard that wave's worktrees (`git worktree unlock <path>`, `git worktree remove --force <path>`, `git branch -D <branch>`), print `worktree pin failed; wave {N} ran sequentially`, and re-run the wave one writer at a time in the checkout. Skip the rest of this item.
+   - **Per writer**: for each isolated writer that reported `STATUS: pass`, in task-ID order, take `worktreePath:` and `worktreeBranch:` from the end of its Agent result and run from the repo root:
+     ```bash
+     bash .aod/scripts/bash/worktree-merge.sh --base "$BASE_SHA" --task {task_id} --agent {agent} --path {worktreePath} --branch {worktreeBranch}
+     ```
+     A success result with no `worktreePath:` line means the worktree was auto-removed (no tracked change): treat it as exit 6. Stop at the first non-zero exit and act on it:
+
+     | Exit | Meaning | Action |
+     |------|---------|--------|
+     | 0 | merged, worktree removed | continue with the next writer |
+     | 3 | worktree does not descend from `BASE_SHA` | print `worktree base drift for {task_id}; re-running it sequentially`. Run `git worktree remove --force <path>` and `git branch -D <branch>`, re-run that task in the checkout only after every remaining writer of this wave has merged, then continue |
+     | 1, 5 | checkout not clean or git failure; writer changed a main-session file (`tasks.md`, `agent-assignments.md`, `.aod/run-state.json`, `.aod/pr-mode/`) | **HALT**. Print the script's message and name the task and agent. The worktree is kept |
+     | 4 | merge conflict (merge aborted, feature branch clean) | **HALT**. The message names both tasks and the files. Earlier merges stay; the conflicting worktree is kept. Nothing is resolved automatically: the owner re-runs the failed task sequentially on top, or resolves by hand |
+     | 6 | worktree missing or no tracked change | **HALT**. Its results file may be gone; `SendMessage` the agent to recover its report |
+   - **Failed writers**: for each isolated writer that reported `STATUS: fail`, run `git worktree unlock <path>`, keep the worktree for inspection and report its path and branch.
+   - Do not mark `[X]` yet. The main session marks tasks in sub-step 4.7, after the tests.
 
 5. **Post-wave test execution** (sub-step 4.5):
 
@@ -275,7 +318,7 @@ For each wave:
      - If fail count unchanged or decreased: classify as pre-existing
    - **First wave** (no previous results): All failures classified as "pre-existing" or "new" — no regressions can be detected. Gate still runs but only reports results.
 
-   **5e. Gate decision**:
+   **5e. Gate decision** (every debugger or fix spawn below follows **Fix and regression spawns** in Implementation Execution Rules):
    - **All tests pass**: Continue to sub-step 6 (checkpoint review). Display: `"All tests passed."`
    - **Regressions detected + soft gate** (default, `require_tests == false`):
      - Display regression details (test names if available, counts if not)
@@ -337,13 +380,13 @@ For each wave:
    - If the regression gate halted the build: skip (build is stopping)
 
    **6b. Invoke tester agent**:
-   - Launch the tester agent via the Agent tool with `subagent_type: "tester"`
+   - Launch the tester agent via the Agent tool with `subagent_type: "tester"`, as a single writer in the checkout (never isolated), after the merge-back and 4.5
    - Provide the agent with:
      - The wave's changed files: full diff if fewer than 10 files changed, file paths + function signatures if 10 or more files changed
      - Feature spec path: `specs/{NNN}-*/spec.md`
      - Active stack pack persona (if `.aod/stack-active.json` exists): append "Before executing, read `stacks/{pack}/agents/tester.md` as supplementary stack-specific context"
    - Scope: unit and integration tests ONLY — do NOT generate E2E tests
-   - Per ADR-010: the tester agent writes details to `.aod/results/tester.md` and returns only status + count + path
+   - Per ADR-010: the tester agent writes details to `.aod/results/tester-wave-{NN}.md` and returns only status + count + path (`STATUS:`, a short summary, `DETAILS: .aod/results/tester-wave-{NN}.md`). Do NOT edit tasks.md.
 
    **6c. Execute generated tests**:
    - After the tester agent returns, re-run the test suite (using the same runner detected in 5b) to validate that generated tests pass
@@ -357,8 +400,15 @@ For each wave:
      ```
    - If generated tests fail: log as informational (do NOT re-trigger the regression gate — these are new tests, not regressions)
 
-6. **Checkpoint review** (if wave triggers checkpoint):
-   - Launch architect agent for review
+6. **Wave close and checkpoint review**:
+
+   **Wave close** (sub-step 4.7): runs on every wave, after 4.5 and 4.6 whether they ran or were skipped, and before any checkpoint review.
+   1. The main session marks `[X]` in tasks.md for each task whose writer reported success and was merged (or ran in the checkout). Subagents never edit tasks.md. Then check that every task of the wave is marked `[X]`.
+   2. Wave commit: stage the wave's changes with `git add` and **explicit paths** taken from `git status --porcelain` (never `git add -A` or `.`), then `git commit -m "feat(NNN): wave {N}"`. Normal hooks run here. Before the commit: if `[ -f scripts/check-extract-coverage.sh ]` and the wave added tracked files, run `make extract-classify` and stage `scripts/extract-classification.txt`.
+   3. Push the feature branch (`git push`, adding `-u origin {branch}` when no upstream exists) per the draft-PR policy. A push failure is reported and does not halt the build.
+
+   **Checkpoint review** (if wave triggers checkpoint):
+   - Launch architect agent for review, following **Review spawn rules** (Step 5; stage `cp-w{n}`, results `.aod/results/architect-{NNN}-cp-w{n}.md`)
    - **Include test execution context**: If `results.json` exists for any wave in the checkpoint scope, include a "Test Execution Summary" section in the architect's review prompt:
      ```
      Test Execution Summary (Waves {start}-{end}):
@@ -368,9 +418,9 @@ For each wave:
      - Coverage: {end_pct}% ({delta:+n.n}% across checkpoint scope) | "No coverage data"
      ```
      This gives the architect visibility into test health when making checkpoint decisions. Omit this section if no waves in the checkpoint scope had test execution.
-   - Parse STATUS: APPROVED / APPROVED_WITH_CONCERNS / CHANGES_REQUESTED / BLOCKED
-   - If BLOCKED on blocking checkpoint: spawn debugger, retry, or exit
-   - If CHANGES_REQUESTED: spawn appropriate agent to fix, retry review
+   - Parse the `STATUS:` line: APPROVED / APPROVED_WITH_CONCERNS / CHANGES_REQUESTED / BLOCKED. Honor a REPRO REQUEST in the architect's results file per the Review spawn rules before acting on the verdict
+   - If BLOCKED on blocking checkpoint: spawn debugger (per **Fix and regression spawns** below), retry, or exit
+   - If CHANGES_REQUESTED: spawn the fixer per **Fix and regression spawns** below, retry review
 
 7. **Wave continuation**: After each non-final wave, display a brief summary and continue to the next wave. There is no wave-count limit, standalone or orchestrated.
    ```
@@ -384,7 +434,8 @@ For each wave:
 During wave execution, agents must follow these rules:
 
 - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
-- **File-based coordination**: Tasks affecting the same files must run sequentially within a wave
+- **File-based coordination**: when a wave message holds two or more writers and `.aod/scripts/bash/worktree-merge.sh` is present, each writer runs in its own worktree (Step 4 item 3) and is merged back in task-ID order (item 4). Same-file edits to different hunks merge cleanly; overlapping edits halt the wave at exit 4 and name both tasks. When `worktree-merge.sh` is absent, tasks affecting the same files run sequentially within a wave
+- **Fix and regression spawns** (checkpoint CHANGES_REQUESTED or BLOCKED, regression gate): the fixer is the task's original implementer, else senior-backend-engineer (debugger for regressions). It is **never a reviewer** and **never isolated**: it runs in the checkout, and its prompt names its results path (`.aod/results/{agent}-{task_id}-fix.md`, or `debugger-wave-{NN}.md`) and forbids editing tasks.md.
 - **Setup first**: Initialize project structure, dependencies, configuration in early waves
 - **Tests before code**: Write tests for contracts, entities, and integration scenarios first
 - **Core development**: Implement models, services, CLI commands, endpoints
@@ -398,7 +449,7 @@ During wave execution, agents must follow these rules:
 - For parallel tasks [P], continue with successful tasks, report failed ones
 - Provide clear error messages with context for debugging
 - Suggest next steps if implementation cannot proceed
-- **IMPORTANT**: For completed tasks, mark the task as `[X]` in tasks.md
+- **IMPORTANT**: For completed tasks, the main session (never a subagent) marks the task as `[X]` in tasks.md, in sub-step 4.7
 
 ## Step 5: Final Validation (Last Wave Only)
 
@@ -412,7 +463,7 @@ After all waves complete:
 2. Check that implemented features match the original specification
 3. Validate that tests pass and coverage meets requirements
 4. Confirm the implementation follows the technical plan
-5. Launch final reviews in parallel (single message, multiple Agent calls):
+5. Launch final reviews in parallel (single message, multiple Agent calls), following **Review spawn rules** below (stage `final`, results `.aod/results/{agent}-{NNN}-final.md`):
 
 | Agent | subagent_type | Focus |
 |-------|---------------|-------|
@@ -420,7 +471,32 @@ After all waves complete:
 | Code Review | code-reviewer | Code quality (if code files changed) |
 | Security | security-analyst | Security posture (if auth/secrets changed) |
 
-6. Parse all STATUS results
+6. Parse every `STATUS:` line, and honor REPRO REQUESTs from the architect and code-reviewer per the Review spawn rules
+
+### Review spawn rules (checkpoint, final review, Economy Gate)
+
+1. **Results directory**: run `mkdir -p .aod/results` before the first reviewer spawn.
+2. **Prompt shape**: every reviewer prompt ends with the text below. `{stage}` is `cp-w{n}` (checkpoint after wave n), `final` (Step 5) or `economy` (Step 8); `{NNN}` is the feature number.
+   ```
+   Write your full review to .aod/results/{agent}-{NNN}-{stage}.md, then return at most 15 lines:
+   STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
+   <summary, up to 13 lines>
+   DETAILS: .aod/results/{agent}-{NNN}-{stage}.md
+   You write only that file.
+   ```
+   Add this paragraph only to the architect checkpoint prompt and the architect and code-reviewer final prompts (the REPRO honoring sites). Leave it out of the Economy Gate and security-analyst prompts:
+   ```
+   To have a command run (tests, a repro), add a "## REPRO REQUEST" section to your file instead of
+   running it: up to 10 entries "- cmd: `<command>`", "  expect: <result>", optional "  mode: in-place".
+   ```
+3. **Parsing**: take the verdict from the `STATUS:` line. Read the `DETAILS:` file when you need more (display, fixes). A return without a verdict `STATUS:` line gets one `SendMessage` asking for the shape; if it is still missing, treat the review as BLOCKED.
+4. **REPRO REQUEST** (architect checkpoint and the architect and code-reviewer final reviews only; any other reviewer's request is answered "REPRO REQUEST not honored in /aod.build"). Read the `## REPRO REQUEST` section of the results file after the review returns. One round per review:
+   - **`--autonomous`**: nothing runs. Append "REPRO REQUEST logged, not run (autonomous mode)" to the results file; the verdict stands.
+   - **If `[ ! -x .aod/scripts/bash/repro-run.sh ]`**: nothing runs; append "REPRO REQUEST not run (repro-run.sh absent)"; the verdict stands.
+   - **Otherwise**: display every requested command and vet it before running. The fence detects, it does not prevent: `repro-run.sh` is not a sandbox. A command runs without confirmation only if it is a test runner: `bats <path>`, `bash <path>.test.sh`, `bash <path>.bats`, `bash -n <path>`, or the test command detected in 4.5, with no substitution, redirect or chaining. Anything else runs only after the owner confirms the exact command line, and only in scratch mode. Refuse any command that names a tracked path as a write target in `--in-place` mode.
+   - Run each accepted command: `bash .aod/scripts/bash/repro-run.sh [--in-place] --scratch "$(mktemp -d)" -- <command>`. The scratch directory must be outside the repository. Pass `--in-place` only when the reviewer asked for `mode: in-place` and the command is a runner.
+   - Exit 3 (the main checkout changed): **HALT** and report the changed paths. Do not continue the reviewer. Exit 4 is a usage or setup failure: report it and treat that command as not run.
+   - Otherwise continue the same reviewer with `SendMessage`, giving each command's mode, exit code and output tail, and take its final `STATUS:`.
 
 ## Step 6: Design Quality Gate (Last Wave Only)
 
@@ -433,7 +509,7 @@ This step runs ONLY after Step 5 (Final Validation) completes. It validates UI o
    - Record: design_check_status = "Skipped (--no-design-check)"
    - Proceed to Step 7
 
-2. If no UI files changed (pre-check via `git diff --name-only main...HEAD` filtered to `*.css`, `*.jsx`, `*.tsx`, `*.html`):
+2. If no UI files changed (pre-check via `git diff --name-only main...HEAD` filtered to the UI globs `*.html`, `*.htm`, `*.css`, `*.scss`, `*.sass`, `*.less`, `*.jsx`, `*.tsx`, `*.vue`, `*.svelte`, `*.astro`, and `brands/**/*.css`):
    - Record: design_check_status = "Skipped (no UI files changed)"
    - Proceed to Step 7
 
@@ -521,10 +597,13 @@ This step runs ONLY after Step 7 (Security Scan) completes. It evaluates the cod
 
 For the selected code files, obtain an **over-build verdict by judgment** — NOT by grep and NOT a hard metric. Mirror Step 7's sub-agent delegation model, but use a focused `code-reviewer` dispatch (or inline judgment for a trivially small diff); do **not** author a new skill.
 
-- Dispatch a `code-reviewer` sub-agent scoped to the changed code files, instructing it to apply its **over-engineering** and **carve-out-survival** checks (its Code Quality Review step, which references `.claude/rules/code-economy.md`) and return an advisory verdict: which files reach for net-new code where a lower ladder rung (reuse / stdlib / native / installed dependency) would do, and whether any safety carve-out (validation, error handling, security, accessibility) was shortened by a simplification.
+- Dispatch a `code-reviewer` sub-agent scoped to the changed code files, following **Review spawn rules** (Step 5; stage `economy`, results `.aod/results/code-reviewer-{NNN}-economy.md`). Its prompt begins "Read `.claude/rules/code-economy.md`", then instructs it to apply its **over-engineering** and **carve-out-survival** checks (its Code Quality Review step, which references `.claude/rules/code-economy.md`) and return an advisory verdict: which files reach for net-new code where a lower ladder rung (reuse / stdlib / native / installed dependency) would do, and whether any safety carve-out (validation, error handling, security, accessibility) was shortened by a simplification.
+- The reviewer writes only its results file. The **main session** writes `specs/{NNN}-*/economy-check.md` from the returned summary and the `DETAILS:` file.
 - The verdict is **advisory and acknowledgeable** — never a hard pass/fail.
 
 ### 8c: Handle Results
+
+Mapping: `STATUS: APPROVED` → PASSED; any other `STATUS:` → FINDINGS (advisory, never a hard fail).
 
 1. **PASSED** (no over-build found): Record economy_status = "Passed — no over-build found"; write the verdict to `specs/{NNN}-*/economy-check.md`; proceed to Step 9.
 2. **FINDINGS** (one or more advisories):
@@ -715,6 +794,13 @@ When `orchestrated == false` (standalone): no change — keep current display fo
 - [ ] Autonomous mode gate decisions logged when `--autonomous` active
 - [ ] Test summary included in completion report
 - [ ] Coverage data captured when tooling available, skipped gracefully when not
+- [ ] Enforcement notice shown at Step 0i (non-blocking), or skipped when the script is absent
+- [ ] Tasks classified (`ro`, `reroute`, `writer`); reroutes announced; 2+ writers isolated only when `worktree-merge.sh` exists
+- [ ] Isolated writers got the preamble verbatim, then merged back per writer in task-ID order; every non-zero exit handled per the table
+- [ ] Every implementer prompt names its `.aod/results/` path and forbids editing tasks.md; the main session marked `[X]` after 4.5 and 4.6
+- [ ] Wave commit made with explicit paths and pushed; fix and regression spawns ran in the checkout, never a reviewer
+- [ ] `mkdir -p .aod/results` before reviewer spawns; review prompts use the `STATUS:` / summary / `DETAILS:` shape with suffixed results names
+- [ ] REPRO REQUESTs honored only at the checkpoint and final review; nothing run under `--autonomous`
 
 Note: This command requires a complete task breakdown in tasks.md with Triad sign-offs. If tasks are incomplete or missing, run `/aod.tasks` first to generate the task list with governance approval. After build and delivery, run `/aod.document` for code quality review (simplification, docstrings, CHANGELOG, API docs).
 
@@ -735,3 +821,8 @@ Note: This command requires a complete task breakdown in tasks.md with Triad sig
 - Agent re-runs `/aod.build` from Wave 1 instead of resuming from the last unmarked task per Step 1 sub-step 6 ("RESUMING: Waves 1-N complete").
 - Agent uses `--autonomous` interactively (not via `aod.run` orchestrator) and rubber-stamps every checkpoint, security-scan, and design-quality finding without review.
 - Agent's Step 9 completion summary omits the Test Execution, Design Quality Gate, Security Scan, or Economy Gate sections.
+- Agent isolates a single writer, a `[RO]` task, the 4.6 tester or a fix spawn, or spawns an isolated writer without the preamble's `git reset --hard {BASE_SHA}` first.
+- Agent continues past a non-zero `worktree-merge.sh` exit (other than the exit 3 sequential fallback), or resolves a merge conflict itself.
+- Agent lets a subagent edit tasks.md, or marks `[X]` before the merge-back and the wave's tests.
+- Agent assigns a fix or regression spawn to a reviewer, or runs a REPRO command without displaying and vetting it (or at all under `--autonomous`).
+- Agent writes `economy-check.md` from inside the reviewer, or reads a verdict from anywhere but the `STATUS:` line.

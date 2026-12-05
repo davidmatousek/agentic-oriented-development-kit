@@ -14,4 +14,4 @@ $ARGUMENTS
 
 ## Execution
 
-Invoke the `~aod-blueprint` skill via the Skill tool. Pass any user arguments through.
+Invoke the `aod-blueprint` skill via the Skill tool. Pass any user arguments through.

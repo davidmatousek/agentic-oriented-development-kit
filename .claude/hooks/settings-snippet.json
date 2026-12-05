@@ -1,0 +1,14 @@
+{
+  "worktree": { "baseRef": "head" },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/deploy-guard.sh", "timeout": 10 },
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/heal-merge-guard.sh", "timeout": 20, "onFailure": "block" }
+        ]
+      }
+    ]
+  }
+}

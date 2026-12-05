@@ -2,6 +2,20 @@
 name: code-reviewer
 model: opus
 effort: high
+disallowedTools: Edit, NotebookEdit, Agent
+hooks:
+  PreToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reviewer-guard.sh code-reviewer"
+          timeout: 10
+          onFailure: block
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Code quality analysis, best practices enforcement, and PR reviews. Use for reviewing code changes, identifying issues, and ensuring coding standards."
 version: 2.0.0
 changelog:
@@ -102,9 +116,9 @@ Ensure production-ready code through thorough, actionable review. Identify issue
 ### Standard Review Workflow
 
 1. **Context Gathering**
-   - Read specs/{feature-id}/spec.md and plan.md
+   - Read `.claude/rules/code-economy.md`, specs/{feature-id}/spec.md and plan.md
    - Run `git status` and `git diff` to identify changes
-   - Search KB using `make kb-search QUERY="..."` for known patterns
+   - `grep` `docs/INSTITUTIONAL_KNOWLEDGE.md` for known patterns
    - Output: Review scope and context
 
 2. **Architecture Alignment**
@@ -121,7 +135,7 @@ Ensure production-ready code through thorough, actionable review. Identify issue
    - Output: Security findings
 
 4. **Code Quality Review**
-   - Verify TypeScript compilation (`npx tsc --noEmit`)
+   - Check type correctness by reading the code; request compilation evidence through a REPRO REQUEST
    - Check function single responsibility
    - Identify code duplication
    - Validate error handling
@@ -219,39 +233,17 @@ Always verify:
 - **Bash**: Git operations (read-only: status, diff, log, show)
 - **TodoWrite**: Review task tracking
 
+Write only `.aod/results/code-reviewer*.md`; propose file changes as revision blocks. Do not run tests; to have a command run, add a `## REPRO REQUEST` section (`cmd:` and `expect:` per command) to your results file and the main session runs it for you.
+
 ### Prohibited Git Operations
 
 No modifications: `git add/commit/push/merge/rebase/reset`
 
-### Skills to Invoke
-
-| Skill | When to Use |
-|-------|-------------|
-| root-cause-analyzer | Complex issues requiring >30min investigation |
-
 ---
 
-## Return Format (STRICT)
+## Return Format
 
-When invoked as a **subagent** (via the Agent tool), you MUST:
-
-1. Write your full review to `.aod/results/code-reviewer.md` (overwrite, do not append)
-2. Return to the caller ONLY the following format:
-
-```
-STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-ITEMS: [N findings/concerns]
-DETAILS: .aod/results/code-reviewer.md
-```
-
-Maximum return: 15 lines / ~200 tokens. Do NOT include review rationale, specific concerns,
-recommendations, code snippets, or file contents in the return.
-
-This restriction applies ONLY when invoked as a subagent. When invoked directly
-by the user, provide full output.
-
-**FR-011 Exemption**: When invoked for code review of specific files (diagnostic purpose),
-the return format restriction is relaxed — code snippets and diagnostic content are permitted.
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
 
 ---
 

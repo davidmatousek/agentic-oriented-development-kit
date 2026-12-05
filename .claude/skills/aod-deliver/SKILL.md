@@ -1,6 +1,7 @@
 ---
-name: ~aod-deliver
+name: aod-deliver
 description: "Structured delivery retrospective for the AOD Lifecycle's Deliver stage. Validates Definition of Done, captures delivery metrics (estimated vs. actual duration), logs surprises, feeds new ideas back into discovery via GitHub Issues, and creates Institutional Knowledge entries. Use this skill when you need to close a feature, run a delivery retrospective, capture lessons learned, or complete the AOD lifecycle."
+user-invocable: false
 ---
 
 # AOD Deliver Skill
@@ -22,7 +23,7 @@ Close a completed feature with a structured retrospective that captures delivery
 
 ## Reference-Loading Contract
 
-Several sections of this skill are stored in on-demand reference files under `.claude/skills/~aod-deliver/references/`. This mirrors the `~aod-run` pattern.
+Several sections of this skill are stored in on-demand reference files under `.claude/skills/aod-deliver/references/`. This mirrors the `aod-run` pattern.
 
 **Trigger idiom** (used at every reference load site below):
 
@@ -623,10 +624,9 @@ Launch the tester agent to generate and execute BDD/Gherkin E2E scenarios from t
        3. Execute scenarios by invoking the declared E2E runner command
        4. Write test results to .aod/test-results/
 
-       Subagent Return Policy:
-       - Return ONLY: status (pass/fail/error), item count ({passed}/{total}), and results file path (.aod/results/tester.md)
+       Return Contract (.claude/agents/_AGENT_BEST_PRACTICES.md § Return Contract):
        - Write detailed findings (failing scenario names, error details, execution logs) to .aod/results/tester.md BEFORE returning
-       - Max return: 15 lines / ~200 tokens
+       - Return at most 15 lines: STATUS: pass | fail | error, a summary with the item count ({passed}/{total}), then DETAILS: .aod/results/tester.md
      timeout: 300000  # 5 minutes
    ```
 3. **Handle timeout**: If the agent does not return within 5 minutes:
@@ -945,7 +945,7 @@ Process terminates at exit 10. Step 10 (Collect Test Evidence), Step 11 (Generat
 **Integration notes** (for later waves):
 - T032 (Wave 4 / US-5): heal-PR creation populates `HEAL_PR_URL` and `HEAL_PR_NUMBER` before Step 9e fires — until then, the fallback stdout form is emitted.
 - T047 (Wave 5 / US-8): auto-fix loop determines final `RECOVERY_STATUS` before halt record is written — until then, `"not_attempted"` is correct.
-- T022-T023 (Wave 4 / US-3): `~aod-orchestrate` and `~aod-run` skills read the halt record and branch.
+- T022-T023 (Wave 4 / US-3): `aod-orchestrate` and `aod-run` skills read the halt record and branch.
 
 ---
 

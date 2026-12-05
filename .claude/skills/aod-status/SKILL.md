@@ -1,6 +1,7 @@
 ---
-name: ~aod-status
+name: aod-status
 description: "On-demand backlog snapshot and lifecycle stage summary. Regenerates BACKLOG.md from GitHub Issues and displays item counts per stage. Use this skill when you need to check backlog status, view stage counts, regenerate BACKLOG.md, or get a lifecycle overview."
+user-invocable: false
 ---
 
 # AOD Status Skill

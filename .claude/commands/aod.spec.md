@@ -266,7 +266,7 @@ Fix any FIX items before proceeding to Step 4.
 
 ## Step 4: PM Sign-off
 
-Launch **one subagent** for PM review:
+Run `mkdir -p .aod/results`, then launch **one subagent** for PM review (the reviewer writes only under `.aod/results/`):
 
 | Agent | subagent_type | Focus | Key Criteria |
 |-------|---------------|-------|--------------|
@@ -283,11 +283,15 @@ Evaluate:
 - Success criteria clarity
 
 Provide sign-off:
+Write your full review to .aod/results/product-manager-{feature_number}-spec.md, then return:
 STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
-NOTES: [Your detailed feedback]
+<summary, up to 13 lines, suitable for the sign-off notes field>
+DETAILS: .aod/results/product-manager-{feature_number}-spec.md
 ```
 
-**Parse response**: Extract STATUS and NOTES from agent output.
+**Parse response**: `STATUS` comes from the `STATUS:` line. `pm_notes` is the summary lines joined with spaces, quotes escaped; read the `DETAILS` file when more is needed.
+
+**REPRO REQUEST**: not honored here. If the results file contains `## REPRO REQUEST`, run nothing and reply "REPRO REQUEST not honored in /aod.spec" when continuing the reviewer.
 
 ## Step 5: Handle Review Results
 

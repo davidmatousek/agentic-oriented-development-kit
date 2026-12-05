@@ -2,6 +2,12 @@
 name: web-researcher
 model: sonnet
 effort: medium
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Technical research, library evaluation, and best practices investigation. Use for comparing technologies, researching APIs, and finding documentation."
 version: 2.0.0
 changelog:
@@ -260,3 +266,7 @@ Avoid:
 - Single-source conclusions
 - Biased recommendations without trade-offs
 - Missing implementation considerations
+
+---
+
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).

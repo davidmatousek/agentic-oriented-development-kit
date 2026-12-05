@@ -5,15 +5,13 @@
 
 ## Overview
 
-All deployments must be verified by the devops agent before execution to prevent data loss or service disruption.
+Deployments run through the devops agent. `.claude/hooks/deploy-guard.sh` is an opt-in tripwire: it blocks matching commands outside the devops agent once you add patterns to `.claude/hooks/deploy-patterns.local` (none are active by default). Walkthrough: `docs/guides/NATIVE_ENFORCEMENT.md`.
 
 ---
 
 ## DevOps Agent Policy
 
-**ALL deployments MUST go through the devops agent.**
-
-**Never deploy without verification** - Mismatched targets can cause data loss or service disruption.
+Deploy only through the devops agent, and only after the verification below (hook pointer: Overview).
 
 ### Why This Matters:
 - Prevents deploying to wrong environment (e.g., production instead of staging)
@@ -26,7 +24,7 @@ All deployments must be verified by the devops agent before execution to prevent
 ## Verification Requirements
 
 Before deploying:
-1. **Invoke devops agent** (never run deploy commands directly)
+1. **Invoke devops agent** (the hook in Overview is a tripwire, not a guarantee)
 2. **DevOps reads**: `docs/architecture/04_deployment_environments/{env}.md`
 3. **DevOps reads**: `docs/devops/{01_Local|02_Staging|03_Production}/README.md`
 4. **DevOps outputs** verification summary

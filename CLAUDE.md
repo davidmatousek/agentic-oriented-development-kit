@@ -82,17 +82,11 @@
 - `tasks.md`: PM + Architect + Team-Lead sign-off
 
 ## Deployment Policy
-All deployments must go through the devops agent. Never deploy without verification.
+All deployments must go through the devops agent. Never deploy without verification. `.claude/hooks/deploy-guard.sh` is an opt-in tripwire: once you add patterns to `.claude/hooks/deploy-patterns.local`, it blocks matching commands outside the devops agent. No pattern is active by default. Details: `.claude/rules/deployment.md`.
 
 ## Subagent Return Policy
-When invoked as a subagent (via Agent tool), return ONLY:
-1. **Status** (APPROVED / CHANGES_REQUESTED / BLOCKED / pass / fail)
-2. **Item count** (if applicable)
-3. **File path** to `.aod/results/{agent-name}.md` with full details
-- Write detailed findings to results file BEFORE returning
-- Max return: 15 lines / ~200 tokens
-- NEVER return code snippets, file contents, or multi-paragraph explanations
-- Policy applies to subagent→main returns only, not user-facing output
+Subagents return at most 15 lines ending in `DETAILS: <results file>`; full detail goes to
+`.aod/results/`. Canonical text: `.claude/agents/_AGENT_BEST_PRACTICES.md` § Return Contract.
 
 ## Key Principles
 - **Vision First**: `/aod.define` (includes vision) → `/aod.plan` (spec → plan → tasks)

@@ -2,6 +2,12 @@
 name: frontend-developer
 model: sonnet
 effort: high
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
+          timeout: 10
 description: "Frontend implementation, UI components, responsive design, and API integration. Use for building user interfaces and implementing design specifications."
 version: 2.0.0
 changelog:
@@ -47,6 +53,8 @@ Translate comprehensive technical specifications and design systems into product
 **Primary Objective**: Deliver pixel-perfect, accessible frontend implementations that match design specifications exactly.
 
 **Before generating code**: climb the laziness ladder in `.claude/rules/code-economy.md` — spec-anchored YAGNI; reuse / stdlib / native / installed-dependency before net-new. The safety carve-outs there are inviolable.
+
+**First step (before your first write)**: Read `.claude/rules/design-quality.md`, `.claude/rules/design-context-loader.md` and `.claude/rules/code-economy.md`. These rules load on their own only when you open a matching file, so read them up front. Any other writer you spawn that touches a UI file (`*.html`, `*.css`, `*.scss`, `*.jsx`, `*.tsx`, `*.vue`, `*.svelte`, `*.astro` and the other UI globs) must do the same.
 
 ---
 
@@ -245,3 +253,7 @@ Avoid:
 - Skipping accessibility implementation
 - Ignoring error and loading states
 - Creating untested components
+
+---
+
+**Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
