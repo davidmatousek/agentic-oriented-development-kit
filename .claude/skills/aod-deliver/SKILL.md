@@ -249,6 +249,34 @@ Calculate the difference between the branch start date and today's date. Express
 
 Store both `estimated_duration` and `actual_duration`.
 
+### Delivery Cost (Feature 215)
+
+Run the script once, after the estimate, and keep its stdout (the 5 rows of `contracts/cost-block.md`; it exits 0 under `--at-deliver` once the arguments validate; a usage error exits 2 and a signal exits 1):
+
+```bash
+COST_ROWS=$(bash .aod/scripts/bash/delivery-cost.sh --branch "$(git branch --show-current)" --at-deliver 2>/dev/null)
+```
+
+If the script is missing, exits non-zero or prints nothing (a usage error hides behind `2>/dev/null`), set ALL FIVE placeholders and carry on; deliver never fails on cost: `cost_tokens`, `cost_usd`, `review_rounds` and `cost_coverage` = `not captured: delivery-cost.sh unavailable`, `settings_in_force` = `settings not captured: delivery-cost.sh unavailable`. Never leave a `{...}` placeholder in delivery.md and never fill one with a value you worked out yourself. Otherwise split the rows into `cost_tokens`, `cost_usd`, `review_rounds`, `settings_in_force` and `cost_coverage`. The script marks the rounds `[derived]`; deliver rewrites that suffix below.
+
+**Transcripts found** (the Tokens row does not start with `not captured`): ONE AskUserQuestion shows the Tokens and Cost rows and the Review rounds row together.
+
+```
+Question: "Delivery cost and review rounds (derived from this machine's transcripts). Correct?"
+Header: "Cost"
+Options:
+  - "Confirm": "Write the cost and the rounds as shown"
+  - "Correct rounds": "Enter the rounds yourself"
+```
+
+Allow "Other" for a corrected rounds line. Suffix the rounds `[confirmed]`.
+
+**No transcripts** (the Tokens row starts with `not captured`): ask the AC-1.7 prompt first: AskUserQuestion "<lead>. Enter the token and USD figures (for example from `/cost`, the Console or OpenTelemetry), or skip." The lead names the real cause: "No transcripts found for this branch" for the script's own `no transcripts` text, "Transcript scan incomplete" when the Tokens row says `transcript scan incomplete`, and "Cost script unavailable" in the five-row fallback. Entered figures go in `cost_tokens` and `cost_usd`, labelled `owner-entered (<source>)` (the token figure as the owner gave it; never add up a split yourself); "skip" keeps the `not captured: <reason>` text. Then ask the same rounds confirmation as above (rounds only), except in the five-row fallback: there the rounds row stays `not captured: delivery-cost.sh unavailable` with no `[confirmed]` or `[derived, unconfirmed]` suffix, and a rounds line the owner types is suffixed `[confirmed]`. That is 2 prompts in all (SC-004).
+
+**`--autonomous`**: no prompt. Write the rows as the script printed them, rounds suffixed `[derived, unconfirmed]` (no suffix in the five-row fallback), and the Tokens and Cost rows `not captured: <reason>` when no transcripts were found. Display: `"Auto-selected: cost block written unconfirmed (autonomous mode)"`.
+
+Store the block once. Steps 7 and 11c reuse the stored values and never re-run the script or recompute figures, including the token total, which the script prints exactly (FR-030, FR-031). `cost_*`, `review_rounds`, `settings_in_force` and `cost_coverage` carry counts, dates and model names only, never a session id or `cwd` (FR-032).
+
 ---
 
 ## Step 3: Capture Surprise Log
@@ -404,10 +432,14 @@ If a GitHub Issue exists for this feature (search by feature name or branch):
    | Delivery Date | {YYYY-MM-DD} |
    | Estimated Duration | {estimated_duration} |
    | Actual Duration | {actual_duration} |
+   | Tokens (total) | {token_total} |
+   | Cost (API list-price equivalent) | {cost_usd} |
    | Surprise Log | {surprise_log} |
    | Lessons Learned | {lesson_category}: {one_line_summary} |
    | New Ideas | {count of next_ideas or "None"} |
    ```
+
+   `{token_total}` is copied from the stored `cost_tokens`, never added up from the per-class figures (they are rounded and mixed K/M). If `cost_tokens` starts with `total <figure> ·`, use `<figure>` (e.g. `415.0M`). If it starts with `not captured`, use the whole `not captured: <reason>` text. If the owner entered the figure (AC-1.7), use it as entered, labelled `owner-entered (<source>)`. Contract: `specs/215-delivery-cost-row/contracts/cost-block.md`.
 3. Note: The issue was already transitioned to `stage:deliver` in Step 1.
 
 ---
@@ -1069,7 +1101,7 @@ Using the template structure from `.aod/templates/delivery-template.md`, populat
    - **From `.aod/plan.md`**: Extract any test commands, run commands, or manual testing instructions mentioned in the plan.
    - **From `.aod/tasks.md`**: Extract verification steps from task descriptions and checkpoint criteria.
    - **Format**: Number each step. Include specific CLI commands, file paths, or UI actions. Avoid vague instructions like "verify it works" — instead specify *what* to check and *how* (e.g., "Run `/aod.deliver 091` and confirm `specs/091-*/delivery.md` exists").
-4. **Delivery Metrics**: Table with estimated_duration, actual_duration, and variance (computed as over/under/on-target)
+4. **Delivery Metrics**: Table with estimated_duration, actual_duration, and variance (computed as over/under/on-target), then the 5 stored cost rows from Step 2: `{cost_tokens}`, `{cost_usd}`, `{review_rounds}`, `{settings_in_force}`, `{cost_coverage}`. Do not re-run the script.
 5. **Surprise Log**: From `surprise_log` captured in Step 3
 6. **Lessons Learned**: Table with `lesson_category`, `lesson_text`, and KB entry reference from Step 6
 7. **Feedback Loop**: Count of `next_ideas` and list of each idea with GitHub Issue number
@@ -1172,6 +1204,7 @@ When handling an edge case:
 - [ ] Definition of Done validated (all tasks complete or user override)
 - [ ] Estimated duration captured from user
 - [ ] Actual duration computed from branch creation date
+- [ ] Delivery cost block captured once (confirmed, or derived and unconfirmed under `--autonomous`)
 - [ ] Surprise log captured (minimum 1 sentence)
 - [ ] Next ideas prompted (optional; each creates GitHub Issue with `stage:discover`)
 - [ ] Lessons learned captured with category and full description

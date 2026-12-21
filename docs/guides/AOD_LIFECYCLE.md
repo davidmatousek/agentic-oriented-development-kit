@@ -126,8 +126,40 @@ Before entering the lifecycle, new projects should run `/aod.foundation` to esta
 | | |
 |---|---|
 | **Primary Command** | `/aod.deliver` |
-| **Key Output** | Closed feature, retrospective, KB entry, new ideas (feedback loop) |
+| **Key Output** | Closed feature, retrospective, KB entry, cost row in `delivery.md`, new ideas (feedback loop) |
 | **Governance Gate** | DoD check (all tiers) |
+
+#### Delivery cost row
+
+`/aod.deliver` adds five rows to the Delivery Metrics table in `delivery.md`. The issue comment gets two of them, total tokens and cost.
+
+| Row | What it shows |
+|-----|---------------|
+| Tokens | Input, cache-write, cache-read and output tokens, and the share per model |
+| Cost (API list-price equivalent) | What those tokens cost at public list prices, per model, with the price table's date. It is not your bill: a subscription plan is billed differently |
+| Review rounds | CHANGES_REQUESTED rounds per artifact (PRD, spec, plan, tasks), read from the sign-off notes, plus architect checkpoint verdicts. In an interactive deliver you confirm the counts; an autonomous run marks them `[derived, unconfirmed]` |
+| Settings | The model and effort each agent has in `aod.models.yaml`, plus the effort the transcripts actually show |
+| Cost coverage | How many sessions, which dates, the cut-off, and anything missing or excluded |
+
+Figures come from Claude Code's session transcripts on this machine, from Define through the moment deliver captures its metrics. A row that can't be worked out reads `not captured`, and deliver carries on.
+
+**Run it by hand** (needs `jq`; prints the rows and writes nothing):
+
+```bash
+bash .aod/scripts/bash/delivery-cost.sh --branch NNN-slug [--until <ISO>]
+```
+
+`--until` takes a date (end of that day, UTC) or `YYYY-MM-DDTHH:MM:SSZ`. Without it, the cut-off is the deliver close commit (`docs: close Feature NNN - update all documentation`). The script looks for that commit on the feature branch, its remote copy, any local ref, and finally in the merged PR's commits through `gh`. If it finds none, the cut-off is now and the coverage row says `(cut-off unknown; may include Document)`: Document-stage work may be in the figure.
+
+The in-deliver figure stops earlier than the close commit, because deliver captures it before the retrospective and the rest of its tail. A hand run on a delivered feature includes that tail.
+
+**What it reads and writes.** The script reads token usage, model, effort, branch, session, working directory and timestamp fields from the transcripts of every project on this machine, and keeps only the lines for the feature's branch and this repo. It tests only yes or no whether a Write, Edit or MultiEdit call targets the feature's PRD file, to find the Define session. It never reads or prints message content or file paths. The script itself writes nothing: `/aod.deliver` writes the rows into `delivery.md` and the issue comment, and nowhere else.
+
+**Known limits**
+
+- A PRD written only through Bash (for example `cat > file`) is not detected as Define, so that session is left out of the figure.
+- Define sessions are matched on the `main` branch only. In a repository whose default branch has another name, no Define session is found, so Define is left out of the figure and the scan's date floor comes from the PRD's `created:` date.
+- Claude Code records the git branch per checkout. Two sessions sharing one checkout are both counted against whichever branch is checked out. Run parallel work in separate worktrees.
 
 ### 6. Document (Quality Phase)
 
@@ -150,6 +182,20 @@ Before entering the lifecycle, new projects should run `/aod.foundation` to esta
 | KB Review | Reviews institutional knowledge entries captured during Build/Deliver |
 
 **Note**: Stage 6 is NOT part of the `/aod.run` orchestrator. It runs separately after Deliver because it requires sustained human interaction and judgment.
+
+---
+
+## Comparing Features
+
+Use the cost row to judge a change such as a different model or effort setting.
+
+- **Compare features of similar size.** A small fix and a multi-wave feature cost different amounts whatever the settings.
+- **Compare cost per completed feature**, not tokens per session. A cheaper setting that needs more review rounds or rework can cost more in total.
+- **Read the review rounds alongside the cost.** Fewer tokens with more CHANGES_REQUESTED rounds is not a saving.
+- **Change one setting at a time.** See [Try a cheaper or stronger setting](MODEL_EFFORT_CONFIG.md#try-a-cheaper-or-stronger-setting-effort-sweep).
+- **Use the same cut-off for every figure you compare.** The in-deliver figure in `delivery.md` stops before the end of deliver. For a comparison, re-run each feature by hand with no `--until`, so every figure ends at its deliver close commit and none includes Document.
+
+**Keep the transcripts long enough.** Claude Code deletes transcripts after 30 days by default (`cleanupPeriodDays` in `~/.claude/settings.json`). If a loop runs longer than that, or you compare features later, raise it, for example to `365`. Don't set it to `0`: it has been reported to stop transcripts from being written at all. AOD never sets this value. Once a transcript is deleted, its figures can't be recomputed.
 
 ---
 
@@ -435,6 +481,6 @@ Feature delivered and documented with full traceability from original idea to sh
 
 ---
 
-**Last Updated**: 2026-04-20
+**Last Updated**: 2026-12-21
 **Maintained By**: Product Manager (lifecycle governance)
 **Source**: Feature 010 -- AOD Lifecycle Formalization (consolidated with former AOD_LIFECYCLE_GUIDE.md on 2026-04-20)

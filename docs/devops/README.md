@@ -358,4 +358,18 @@ The **Prompt Audit** feature (PR #242, branch `210-prompt-audit`) rewrote the pr
 
 ---
 
+## Feature 215 Additions (2026-12-21)
+
+The **Delivery Cost Row** feature (PR #262, branch `215-delivery-cost-row`) adds a cost block (tokens, USD, review rounds, settings and coverage) to `/aod.deliver`. It is a **read-only local script with no deployment surface**:
+
+- **New files**: `.aod/scripts/bash/delivery-cost.sh` reads the Claude Code session transcripts under `~/.claude/projects` on the machine that runs deliver and prints counts only (never message content or paths). `.aod/model-prices.json` is the price table (`owned`, so `/aod.update` refreshes it). `.aod/scripts/bash/tracker-mark-done.sh` edits a planning-doc row's Status cell for `/aod.document`.
+- **CI changes (`manifest-coverage.yml`)**: the `enforcement-tests-bash32` job runs two more suites (`tests/unit/delivery-cost.test.sh`, `tests/unit/tracker-mark-done.test.sh`) and links `/bin/bash` to the container's bash 3.2 first. No new job or package. Details: `docs/devops/CI_CD_GUIDE.md` -> "Feature 215 Delivery Cost Row CI".
+- **Prerequisite**: `jq` on `PATH` (already required since Feature 209). Without it the cost row reads `not captured: jq not found` and deliver continues. See `docs/devops/01_Local/README.md`.
+- **Transcript retention**: Claude Code deletes transcripts after 30 days by default (`cleanupPeriodDays` in `~/.claude/settings.json`), and figures cannot be recomputed afterwards. Set a large value such as `365`; never `0`. AOD does not set it.
+- **No new secrets, services, Docker or deployment-environment changes.** `02_Staging` and `03_Production` READMEs were intentionally left unchanged.
+
+**Adopter action**: keep `jq` installed and raise `cleanupPeriodDays` if your loops run longer than 30 days. Nothing else changes at the DevOps layer. Guide: `docs/guides/AOD_LIFECYCLE.md`. Spec and evidence: `specs/215-delivery-cost-row/`.
+
+---
+
 **Maintained By**: DevOps Agent

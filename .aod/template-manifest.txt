@@ -132,6 +132,9 @@ owned|.aod/config.json.example.md
 # Feature 225 — retired-paths list (upstream deletions propagated to adopters by update.sh)
 owned|.aod/retired-paths.txt
 
+# Feature 215 — model price table (read by delivery-cost.sh; refreshed upstream)
+owned|.aod/model-prices.json
+
 # Template-owned top-level scripts
 owned|scripts/check.sh
 owned|scripts/check-extract-coverage.sh
