@@ -22,16 +22,16 @@ interactively and commits only what the human approves.
 
 `--autonomous` is for runs driven by the `aod.run` orchestrator; an interactive run pauses at each gate and reviews every change itself.
 
-**Flow (split mode)**: Validate context → Branch → Code simplification → Docs-lint → CHANGELOG → API sync → KB review → PR squash-merge → Report
+**Flow (split mode)**: Validate context → Branch → Code simplification → Docs-lint → CHANGELOG → API sync → KB review → Mark loop row done (Step 5a) → PR squash-merge → Report
 
 <!-- pr_per_cycle:single -->
-**Flow (single mode)**: Validate context → Resolve and enter the feature branch → Code simplification → Docs-lint → CHANGELOG → API sync → KB review → Post-refactor verification (Step 5b) → Closeout: prepare, merge once through `pr-closeout.sh`, upstream sync → Report
+**Flow (single mode)**: Validate context → Resolve and enter the feature branch → Code simplification → Docs-lint → CHANGELOG → API sync → KB review → Mark loop row done (Step 5a) → Post-refactor verification (Step 5b) → Closeout: prepare, merge once through `pr-closeout.sh`, upstream sync → Report
 <!-- /pr_per_cycle:single -->
 
 Run Steps 0–7 in order without pausing for further instructions between them. After completing each step (including user interaction), proceed to the next step until the Step 7 Report is displayed.
 
 <!-- pr_per_cycle:single -->
-**IMPORTANT (single mode)**: Execute ALL steps 0–7 sequentially, including Step 5b (between Step 5 and Step 6), under the same no-stop rule. In single mode Step 0b is not executed.
+**IMPORTANT (single mode)**: Execute ALL steps 0–7 sequentially, including Step 5a (after Step 5) and Step 5b (between Step 5a and Step 6), under the same no-stop rule. In single mode Step 0b is not executed.
 <!-- /pr_per_cycle:single -->
 
 ## Step 0: Validate Context
@@ -304,10 +304,32 @@ Compare code endpoints against OpenAPI spec and flag mismatches.
 Review knowledge base entries captured during build and deliver.
 
 1. Check `docs/INSTITUTIONAL_KNOWLEDGE.md` for recent entries related to Feature {NNN}
-2. If no entries found: display "No KB entries to review", proceed to Step 6
-3. If `autonomous == true`: auto-accept KB entries as-is — commit any KB updates with `docs({NNN}): review KB entries` → proceed to Step 6
+2. If no entries found: display "No KB entries to review", proceed to Step 5a
+3. If `autonomous == true`: auto-accept KB entries as-is — commit any KB updates with `docs({NNN}): review KB entries` → proceed to Step 5a
 4. If `autonomous == false`: Present each entry for validation: confirm accuracy, improve wording if needed
-5. Commit any KB updates with `docs({NNN}): review KB entries`
+5. Commit any KB updates with `docs({NNN}): review KB entries`, then proceed to Step 5a
+
+## Step 5a: Mark the Loop Row Done
+
+Runs in both PR modes, after Step 5. It marks the feature's row Done in the planning tracker (`docs/planning/*.md`). An adopter repo without a matching tracker row produces no output; skip the step silently.
+
+1. Take the feature PR number, today's date (`YYYY-MM-DD`) and the follow-up issues (`#NNN` tokens from delivery.md "Feedback Loop"; none is fine). Run the dry run:
+
+   ```bash
+   bash .aod/scripts/bash/tracker-mark-done.sh --issue "$((10#$NNN))" --pr <PR> --date <today> [--followups "#a #b"] [--docs-pr <Q>]
+   ```
+
+   Add `--docs-pr` only in split mode and only when the docs PR is already open; never create one for this step.
+2. No output (exit 0): say nothing and continue. Output with only `skip: ...` lines and no `sum` line (for example `skip: already done`) means nothing to apply: continue without items 3 to 5 and never run `--apply`. `skip: ...` lines are printed in both modes and never block. A non-zero exit other than 4 is a warning: show it and continue.
+3. If the output has at least one `sum <file> <cksum>` line, it is a unified diff plus one `sum` line per changed file. Interactive: show the diff and ask "Mark the loop row done?" (A) Apply, (B) Skip. Autonomous: apply.
+4. Apply with every sum from the dry run, one `--expect-sum` each, and the same other arguments:
+
+   ```bash
+   bash .aod/scripts/bash/tracker-mark-done.sh <same arguments> --apply --expect-sum <sum> [--expect-sum <sum>]...
+   ```
+
+   Exit 4 means a file changed since the dry run: nothing was written. Re-run from item 1 once. Exit 1 means a copy or move failed and earlier files in the list may already be written: warn, run `git diff docs/planning`, and skip item 5 (or re-run from item 1 once); never commit a half-applied edit.
+5. Commit the changed tracker on the current branch (the feature branch in single mode, the document branch in split mode) with `docs({NNN}): mark loop done in <tracker basename>`.
 
 <!-- pr_per_cycle:single -->
 ## Step 5b (single mode): Post-Refactor Verification

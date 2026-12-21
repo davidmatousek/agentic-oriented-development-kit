@@ -25,6 +25,11 @@
 | Estimated Duration | {estimated_duration} |
 | Actual Duration | {actual_duration} |
 | Variance | {over/under/on-target with explanation} |
+| Tokens | {cost_tokens} |
+| Cost (API list-price equivalent) | {cost_usd} |
+| Review rounds | {review_rounds} |
+| Settings | {settings_in_force} |
+| Cost coverage | {cost_coverage} |
 
 ---
 

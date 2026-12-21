@@ -115,7 +115,7 @@ Either answer is one call. Nothing changes until you choose.
 
 1. `/aod.models set <agent> effort <value>`.
 2. Run one feature end to end.
-3. Compare its cost with the previous feature. Use session usage (`/cost`) for now; a delivery cost row is planned in #215.
+3. Compare its cost with the previous feature, using the cost row in each feature's `delivery.md`. [Comparing Features](AOD_LIFECYCLE.md#comparing-features) says how to compare fairly and how to rerun the figure by hand.
 4. Keep the setting, or put it back with one more `/aod.models set` call.
 
 ---
@@ -263,3 +263,12 @@ In the template repo, `aod.models.yaml` **is** the template's defaults.
 3. `bats tests/unit/model_tiers.bats` fails if the settings file, the reference and the agents disagree, and names the agent. `scripts/extract.sh` (including `--dry-run`) runs the same check before it publishes anything.
 
 A maintainer sweep therefore changes the shipped defaults, and adopters see `new default:` offers on their next update.
+
+### Keeping `.aod/model-prices.json` current
+
+The delivery cost row prices tokens from `.aod/model-prices.json`: USD per million tokens, per model id, with an `as_of` date and a `source` URL.
+
+- Change the prices, `as_of` and `source` in **one commit**, so the date always matches the numbers.
+- Keys are full model ids (`claude-opus-5-5`). Add an entry for every model the aliases in `aod.models.yaml` resolve to. A model with no entry shows `n/a` in the cost row, and the total is marked incomplete.
+- An entry may carry an optional `long_context` tier: `"long_context": { "threshold_tokens": N, <the same five rates> }`. A request whose input, cache-read and cache-write tokens together exceed `threshold_tokens` is priced at those rates. A model without the field is priced flat.
+- The file is `owned`: `/aod.update` overwrites local edits to it. Adopters get new prices through updates, so edit it only in the template repo.

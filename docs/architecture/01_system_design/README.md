@@ -1293,3 +1293,68 @@ flowchart LR
 - **Always-loaded layer** (CLAUDE.md + the 6 unscoped rules): 21,178 B -> 16,193 B (-23.5%). The unconditional session-start read is gone; Triad guide and constitution reads are conditional in `.claude/rules/context-loading.md`.
 
 See [plan.md](../../../specs/210-prompt-audit/plan.md), [metrics.md](../../../specs/210-prompt-audit/metrics.md) and [contracts/code-reviewer-verdict.md](../../../specs/210-prompt-audit/contracts/code-reviewer-verdict.md).
+
+### Feature 215: delivery-cost-row
+
+#### Components
+
+| Component | Path | Role |
+|---|---|---|
+| Cost script | `.aod/scripts/bash/delivery-cost.sh` | CLI. Prefilter with family closure, parallel line_view map, one jq reduce, pricing, rounds drafting, settings, then prints the block ([contracts/delivery-cost-cli.md](../../../specs/215-delivery-cost-row/contracts/delivery-cost-cli.md), [contracts/cost-block.md](../../../specs/215-delivery-cost-row/contracts/cost-block.md)). |
+| Price table | `.aod/model-prices.json` | Rates per model id plus `as_of`, `source`, `zero_cost` ([contracts/model-prices.md](../../../specs/215-delivery-cost-row/contracts/model-prices.md)). |
+| Tracker script | `.aod/scripts/bash/tracker-mark-done.sh` | US-5 Status-cell edit. It prints a unified diff in dry-run and applies with `--apply` ([contracts/tracker-mark-done-cli.md](../../../specs/215-delivery-cost-row/contracts/tracker-mark-done-cli.md)). |
+| Template | `.aod/templates/delivery-template.md` | Delivery Metrics gains 5 rows: Tokens, Cost, Review rounds, Settings, Cost coverage. |
+| Deliver skill | `.claude/skills/aod-deliver/SKILL.md` | Step 2: run the script and add the D-8 prompt. Step 7: 2 rows. Step 11c item 4: 5 rows. Also edits the 1-line Step 6 summary in `.claude/commands/aod.deliver.md`. |
+| Document command | `.claude/commands/aod.document.md` | New `## Step 5a: Mark the Loop Row Done` between Step 5 and the single-mode block marker that opens Step 5b. Step 5's "proceed to Step 6" pointers become "proceed to Step 5a". Both Flow lines and the single-mode IMPORTANT line name Step 5a (C-1). |
+| Tests | `tests/unit/delivery-cost.test.sh`, `tests/unit/tracker-mark-done.test.sh`; small committed fixtures under `tests/unit/fixtures/delivery-cost/` (round notes) and `tests/unit/fixtures/tracker-mark-done/` (planning doc); transcript fixtures generated at run time | Unit tests, a canary test and round fixtures. |
+
+#### Data Flow
+
+```mermaid
+flowchart LR
+  A[deliver skill Step 2] -->|--branch B --at-deliver| S[delivery-cost.sh]
+  H[owner, by hand] -->|--branch B [--until T]| S
+  S --> PF1[prefilter: branch string, date floor, xargs -P]
+  S --> PF2[prefilter: PRD file name, date floor]
+  PF1 & PF2 --> FAM[close over session families by path]
+  FAM --> MAP[parallel map: assistant lines -> jq line_view records, stderr suppressed]
+  MAP --> J[one jq reduce: cwd guard, cut-off, Define match, dedupe by id with field-wise max]
+  J --> PR[price: model-prices.json]
+  S --> R[rounds: PRD and specs/NNN-*/ frontmatter *_signoff notes]
+  S --> M[settings: models-sync.sh --show --root]
+  PR & R & M --> OUT[5-row markdown block on stdout]
+  OUT --> P[D-8 prompt: confirm or correct]
+  P --> C7[Step 7 issue comment: Tokens + Cost rows]
+  P --> C11[Step 11c delivery.md: 5 rows]
+```
+
+#### Delivered State
+
+**Delivered**: 2026-12-21 (PR #262, single-PR mode; 42/42 tasks). Plan signed 2026-12-21 (PM + Architect APPROVED_WITH_CONCERNS); architect final review APPROVED (round 2). The Components and Data Flow above are the plan-time design, and the architecture landed as planned. No new dependencies.
+
+- **As planned.** Every plan mechanic held at the final review: P-1 to P-9, mechanics 1 to 10, spike-gate revisions RB-1 to RB-15 and checkpoint concerns C-1 to C-8. The cut list went unused: effort seen (P-6), the AC-2.3 checkpoint verdicts and the US-5 tracker step all shipped. Checkpoint verdicts are read from the contents of local `.aod/results/*` checkpoint files, never from their names; when none is readable, the row says `checkpoints: not captured`.
+- **Pricing.** Haiku 5.5 is tiered at 100K prompt tokens (T004), so a table entry may carry an optional `long_context` block, which is priced rather than flagged. The USD figure is marked incomplete (`≥`, each cause named once) for unpriced model ids, non-standard speed, web search, non-message iterations and a failed scan batch. The table itself is validated (`as_of` exactly `YYYY-MM-DD`, numeric rates). A bad table gives `not captured: price table invalid`, and the token figures still print.
+- **Sanitized values** (final review, security F-1 to F-3). A model id reaches the block only as `<synthetic>` or as a whole-string match of `[A-Za-z0-9][A-Za-z0-9._:-]{0,63}` with an optional `@YYYYMMDD`, so a crafted id cannot add a line. Effort values come from a closed list, artifact labels and settings names are cut to `[A-Za-z0-9._-]`, and `gh` PR numbers must be numeric.
+- **Deliver integration.** Skill Step 2 runs the script once with `--at-deliver` and asks one confirm-or-correct question. The prompt count is 1 with transcripts, 2 without, and none under `--autonomous`, where rounds are marked `[derived, unconfirmed]` (SC-004). Step 7 posts the Tokens and Cost rows on the issue, and Step 11c writes all five rows into `delivery.md`. If the script is missing, fails or prints nothing, every row reads `not captured: delivery-cost.sh unavailable` (Settings: `settings not captured: delivery-cost.sh unavailable`), and deliver carries on.
+- **Golden re-pin (D-3).** The five `delivery-doc-render` snapshots were regenerated. The new baseline in `specs/215-delivery-cost-row/baseline/delivery-render-golden/` differs from #182's only in the five new rows (W-1), and the pins in `pr-cycle-contracts.test.sh` and `deliver-references.bats` point at it.
+- **Tracker step.** `/aod.document` Step 5a runs `tracker-mark-done.sh` as a dry run and shows the diff. It then applies the edit with `--apply --expect-sum`, after confirmation or directly under `--autonomous`, and commits `docs(NNN): mark loop done in <tracker>`. The write goes through `mktemp` in the target directory and then `mv`; symlinked trackers are skipped. Step 5b and Step 6 are unchanged (FR-036).
+- **CI and shipping.** Both suites run in the `enforcement-tests-bash32` job of `manifest-coverage.yml`. That job now symlinks `/bin/bash`, because the suites call it by path and the Alpine image keeps bash in `/usr/local/bin`. The manifest gains `owned|.aod/model-prices.json`, and `extract.sh` Step 2b copies the file. The scripts and tests were already covered by existing globs.
+- **Measured.**
+  - SC-002: the script and an independent hand `jq` count agree to 0.000% on every token class, for #210, #209 and #208.
+  - SC-008: 9.0 s end to end at deliver. Hand runs on a heavily loaded machine took 13 to 18 s, almost all of it in the two prefilter scans.
+  - Worktree writers are counted, because subagent lines carry the parent session's `gitBranch`: 0 unattributed subagent lines on #208, #209, #210 and #215.
+  - SC-006: the cost baselines for #208 to #210 are in `docs/planning/aod-v4-refresh.md`.
+  - Tests: `delivery-cost.test.sh` 471/0 and `tracker-mark-done.test.sh` 87/0, on macOS `/bin/bash` 3.2 and in `bash:3.2`; `delivery-doc-render` 30/30; `deliver-references.bats` 8/8; `pr-cycle-contracts` 197/1, and that one failure is also present on `main`.
+
+**Known limits (documented in [AOD_LIFECYCLE.md](../../guides/AOD_LIFECYCLE.md), not fixed)**:
+- A PRD written only through Bash is not detected as Define.
+- Define sessions are matched on `main` only.
+- `gitBranch` is recorded per checkout, so two sessions that share one checkout both count against whichever branch is checked out. Use worktrees for parallel work.
+- Transcripts expire after `cleanupPeriodDays`; after that, a figure cannot be recomputed.
+- The in-deliver figure stops at deliver's metrics capture, so a later hand run at the close commit gives a larger total.
+
+Deferred follow-up (C-3): for SC-008 headroom, narrow the prefilter `find` to the project dirs encoded from the guard roots, with a full-root fallback.
+
+**Adopter impact**: the script, price table, delivery template, deliver skill and document command are all `owned`. After the `/aod.update` that carries #215, every `delivery.md` gains the five-row cost block. Without `jq` or local transcripts, the rows read `not captured` and deliver carries on. Step 5a does nothing unless `docs/planning/` holds a table with `Issue` and `Status` columns and a `#N` row. `/aod.update` overwrites local edits to `.aod/model-prices.json`. Guides: [AOD_LIFECYCLE.md § Comparing Features](../../guides/AOD_LIFECYCLE.md#comparing-features), [MODEL_EFFORT_CONFIG.md](../../guides/MODEL_EFFORT_CONFIG.md).
+
+See [plan.md](../../../specs/215-delivery-cost-row/plan.md) + [spec.md](../../../specs/215-delivery-cost-row/spec.md) + [data-model.md](../../../specs/215-delivery-cost-row/data-model.md) + [contracts/](../../../specs/215-delivery-cost-row/contracts/). No new ADR: research.md and plan.md (P-1 to P-9, D-2) already record the choice of local transcripts as the data source and the field-wise-max dedupe. The script is read-only and isolated, so a later change of source needs no migration. No new pattern: content-blind reading of Claude Code's local files has two instances (this script and `enforcement-check.sh`), below the Rule of Three.

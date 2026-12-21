@@ -27,7 +27,7 @@ This section documents three reference CI workflows that the upstream template u
 
 | Workflow | Feature | Protects |
 |----------|---------|----------|
-| `.github/workflows/manifest-coverage.yml` | F129 (downstream template update); F225 added two steps; F209 added a step and a job | File-ownership invariant for `.aod/template-manifest.txt`; `.aod/retired-paths.txt` validity; the F225 `update.sh` bats suites; the F209 no-merge-heal invariant and enforcement test suites |
+| `.github/workflows/manifest-coverage.yml` | F129 (downstream template update); F225 added two steps; F209 added a step and a job; F215 added two suites to the F209 job | File-ownership invariant for `.aod/template-manifest.txt`; `.aod/retired-paths.txt` validity; the F225 `update.sh` bats suites; the F209 no-merge-heal invariant and enforcement test suites; the F215 delivery-cost and tracker-mark-done suites |
 | `.github/workflows/extract-coverage.yml` | F128 (directory-based extraction manifest) | Classification-snapshot invariant for `scripts/extract-classification.txt` |
 | `.github/workflows/stack-contract.yml` | F130 (Stack Pack Test Contract) | Test contract invariant for every `stacks/*/STACK.md` (excluding content-pack allowlist) |
 
@@ -471,6 +471,22 @@ Maintainer walkthrough: `docs/guides/PLSK_MAINTAINER_GUIDE.md` (retiring a path)
 - **Publish path (extract.sh)**: any new tracked file under this feature needs `make extract-classify` (extract-coverage CI).
 
 Adopter walkthrough: `docs/guides/NATIVE_ENFORCEMENT.md`. Design record: `docs/architecture/02_ADRs/ADR-017-native-enforcement.md`. PRD: `docs/product/02_PRD/209-native-enforcement-2026-12-04.md`. Spec and test evidence: `specs/209-native-enforcement/`.
+
+---
+
+### Feature 215 Delivery Cost Row CI (2026-12-21)
+
+**Added in Feature 215** (PR #262, delivery cost row). No new job: `.github/workflows/manifest-coverage.yml` changed inside the existing `enforcement-tests-bash32` job. Upstream template only: the workflow does not ship to adopters.
+
+- **Two suites added to the loop**: `tests/unit/delivery-cost.test.sh` and `tests/unit/tracker-mark-done.test.sh`. The job now runs 13 suites (the 11 listed under "Feature 209 Enforcement CI" plus these two). The "missing suite fails the job" rule applies to both.
+- **New step in the container**: `[ -x /bin/bash ] || ln -s "$(command -v bash)" /bin/bash`. The two suites call `/bin/bash` by path, and the Alpine `bash:3.2` image keeps bash 3.2 only in `/usr/local/bin`. The symlink runs before the bash 3.2 version check, so the check still guards the shell the suites use.
+- **No new packages**: the existing `apk add jq git tar grep coreutils` covers both suites. `delivery-cost.sh` needs `jq`, and its tests stub `gh` on `PATH`, so CI needs no GitHub CLI.
+- **Busybox rules**: the `find`, `xargs`, `awk` and jq versions in the image decide how the script is written (no `find -newermt`, no `xargs` long options, no `awk \b`, jq 1.7.1 to 1.8.2). The T002 spike results are in `specs/215-delivery-cost-row/spike-ci.md`. Test transcripts are generated at run time under `mktemp -d`, so CI does not read any real `~/.claude/projects` data.
+- **Secrets and environment variables**: none added. `permissions: contents: read` is unchanged.
+- **Manifest**: `.aod/model-prices.json` (the price table) is `owned` in `.aod/template-manifest.txt`; `delivery-cost.sh` and `tracker-mark-done.sh` fall under the existing `.aod/scripts/` rule. Any new tracked file still needs `make extract-classify` (extract-coverage CI).
+- **Local invocation**: `bash tests/unit/delivery-cost.test.sh` and `bash tests/unit/tracker-mark-done.test.sh` under macOS `/bin/bash` (3.2.57), with `jq` installed. For the Linux baseline, run the same `docker run` command as the workflow (needs Docker).
+
+Guide: `docs/guides/AOD_LIFECYCLE.md` (delivery cost row) and `docs/guides/MODEL_EFFORT_CONFIG.md` ("Keeping `.aod/model-prices.json` current"). Spec and evidence: `specs/215-delivery-cost-row/`.
 
 ---
 

@@ -179,7 +179,7 @@ Run the `aod-deliver` skill's retrospective and validation flow (Steps 2-14 from
 
 **Pass flags to skill**: The `require_tests` and `autonomous` flags parsed in Step 0 must be available to the skill's Step 9d (Gate Decision) for gate mode evaluation.
 
-1. **Delivery Metrics**: Capture estimated vs. actual duration (actual computed from branch creation date)
+1. **Delivery Metrics**: Capture estimated vs. actual duration (actual computed from branch creation date), plus the cost row (tokens, API list-price USD, review rounds) from `delivery-cost.sh --at-deliver`, marked `[confirmed]` (interactive, after the one cost prompt) or `[derived, unconfirmed]` (`autonomous == true`, no prompt)
 2. **Surprise Log**: Prompt for "what surprised us" (1 sentence minimum, required)
    - **If `autonomous == true`**: Auto-provide `"Automated delivery — no surprises logged"`. Display: `"Auto-selected: default surprise log (autonomous mode)"`
 3. **Feedback Loop**: Prompt for new ideas — for each idea, construct a `BODY` variable with the structured template below, then create a GitHub Issue via `bash .aod/scripts/bash/create-issue.sh --title "{idea_description}" --body "$BODY" --stage discover --type retro` (handles both issue creation and project board sync)
