@@ -187,8 +187,8 @@ For each CLAUDE.md line, ask:
 
 ### Claude asks questions answered in CLAUDE.md
 
-**Cause:** Phrasing is ambiguous.
-**Fix:** Rewrite with emphasis ("IMPORTANT:", "YOU MUST") or clearer language.
+**Cause:** Phrasing is ambiguous, or the rule is stated more than once in different words.
+**Fix:** State the rule once, plainly, as a goal. See [Prompt File Conventions](#prompt-file-conventions).
 
 ### Context window filling too fast
 
@@ -199,6 +199,36 @@ For each CLAUDE.md line, ask:
 
 **Cause:** Working directory doesn't match task domain.
 **Fix:** `cd` to appropriate directory before starting Claude, or use subdirectory CLAUDE.md files.
+
+## Prompt File Conventions
+
+Guidance for authors of commands, skills, agents and rules. It is for people writing prompt files. No command reads this file at runtime.
+
+### Flag parsing
+
+Each command carries its own flag parse inline, as one sentence under the existing step heading. Agents follow the command file, so the sentence lives there and not here. Copy the sentence for the flag you need.
+
+`--autonomous`:
+
+> If `$ARGUMENTS` contains `--autonomous`, set `autonomous = true` and strip it and the surrounding whitespace from `$ARGUMENTS`; otherwise `autonomous = false`.
+
+`--revision` in `aod.define`:
+
+> If `$ARGUMENTS` contains `--revision`, set `revision_mode = true`, strip it and the surrounding whitespace from `$ARGUMENTS`, and read the reviewer feedback in `.aod/revision-context.md` (reviewer, attempt, artifact path, feedback) into `revision_feedback`; otherwise `revision_mode = false`.
+
+`--revision` in `aod.spec`, `aod.project-plan` and `aod.tasks`, where `<stage>` is `spec`, `plan` or `tasks`:
+
+> If `$ARGUMENTS` contains `--revision`, set `revision_mode = true`, strip it and the surrounding whitespace from `$ARGUMENTS`, read the reviewer feedback in `.aod/revision-context.md` into `revision_feedback`, and call `aod_state_clear_governance_cache "<stage>"` so the next review starts fresh; otherwise `revision_mode = false`.
+
+### Emphasis
+
+- State a rule once, plainly. Repeating it in other words, or in capitals, does not make it stronger.
+- Keep emphasis for fragile operations, such as a destructive command or a step that fails silently when skipped.
+- Write constraints as goals. Say what the result must be, and why, instead of listing what to avoid.
+
+### Retired patterns
+
+The Feature 158 anti-rationalization tables were retired by #210. Do not add them to new commands or skills.
 
 ## Maintenance Schedule
 

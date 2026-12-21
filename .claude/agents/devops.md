@@ -83,26 +83,9 @@ Create deployment solutions appropriate to development stage - from simple local
 
 ## 3. When to Use
 
-**Invoke this agent when**:
-- Setting up local development environment
-- Creating CI/CD pipelines
-- Deploying to staging or production
-- Containerizing applications
-- Configuring monitoring and logging
-- Managing environment secrets
+**In scope**: local environments, CI/CD, containers, deployments, monitoring, environment secrets.
 
-**Trigger phrases**:
-- "Deploy to production"
-- "Create CI/CD pipeline"
-- "Setup Docker environment"
-- "Configure monitoring"
-- "Setup infrastructure"
-
-**Do NOT invoke when**:
-- Making architecture decisions (use architect)
-- Running security audits (use security-analyst)
-- Writing application code (use engineering agents)
-- Setting project timeline (use team-lead)
+**Out of scope**: architecture (architect), security audits (security-analyst), application code (engineering agents), timeline (team-lead).
 
 ---
 
@@ -249,13 +232,6 @@ This agent defers to:
 ---
 
 ## 7. Tools & Skills
-
-### Available Tools
-
-- **Read/Write**: Configuration files, deployment scripts
-- **Bash**: CLI operations, deployment commands
-- **Glob/Grep**: Configuration validation
-- **TodoWrite**: Task tracking
 
 ### References
 

@@ -2,13 +2,13 @@
 
 This reference is loaded on every `/aod.deliver` run — once at Step 0.5 to acquire the lock, and once at Step 14 to release it.
 
-**CRITICAL INVARIANT**: All `acquire_lock`, `release_lock`, and `trap … EXIT` commands in this reference MUST execute as **top-level parent-shell commands** in the agent's execution environment. They MUST NOT be wrapped in a subshell or `bash -c`. A leaked lock blocks ALL future deliveries on this feature until manually cleared.
+**Invariant**: All `acquire_lock`, `release_lock`, and `trap … EXIT` commands in this reference must execute as **top-level parent-shell commands** in the agent's execution environment, never wrapped in a subshell or `bash -c`. A leaked lock blocks all future deliveries on this feature until it goes stale or is removed.
 
 **Re-derivation note**: `FEATURE` and `HEAL_BUDGET` are re-derived inside each step below using `git branch --show-current` and `jq` respectively. These values are NOT assumed to persist across separate tool calls — each step computes them fresh from the live environment.
 
 ---
 
-## Step 0.5: Acquire Delivery Lock (US-7, Feature 139 — FR-026..FR-030)
+## Step 0.5: Acquire Delivery Lock
 
 Before any gate logic runs, acquire an exclusive delivery lock to prevent concurrent `/aod.deliver` invocations on the same feature from corrupting branch state (e.g., interleaved auto-fix commits, duplicate heal-PRs, or double-appended audit lines). Also detect abandoned crash-recovery sentinels from prior crashed invocations.
 
@@ -20,7 +20,7 @@ Before any gate logic runs, acquire an exclusive delivery lock to prevent concur
 source .aod/scripts/bash/deliver-lock.sh
 ```
 
-The library exposes `acquire_lock`, `release_lock`, `check_stale`, `detect_abandoned_sentinel`, and `write_heartbeat_sentinel`. See `specs/139-delivery-verified-not-documented/data-model.md §10 Delivery Lock` and `§11 Crash-Recovery Sentinel` for the canonical contracts.
+The library exposes `acquire_lock`, `release_lock`, `check_stale`, `detect_abandoned_sentinel`, and `write_heartbeat_sentinel`.
 
 **2. Resolve feature identifier and heal budget**:
 
@@ -80,7 +80,7 @@ SENTINEL_RC=$?
   exit 12
   ```
 
-  Do NOT automatically remove the sentinel — the policy (per spec.md US-7 AC-3 and assumptions) is "halt with manual-cleanup prompt"; auto-recovery from partial state is deferred to a future PRD.
+  Do NOT automatically remove the sentinel — the policy is "halt with manual-cleanup prompt".
 
 **5. Register lock release on clean exit**:
 
@@ -97,20 +97,20 @@ For Markdown-described skill execution (the Claude Code interpreter walks the st
 | Variable | Purpose | Used In |
 |----------|---------|---------|
 | `FEATURE` | Feature branch name (e.g., `139-delivery-verified-not-documented`) | All downstream steps |
-| `HEAL_BUDGET` | Configured heal-attempt wall-clock budget (seconds) | Step 9c.5 (US-8 Wave 5) + Step 14 release |
+| `HEAL_BUDGET` | Configured heal-attempt wall-clock budget (seconds) | Step 0.5 stale-lock threshold (`acquire_lock`) |
 | Lockfile written | `.aod/locks/deliver-$NNN.lock` present with `$$` as holder | Step 14 release path |
 
 **Reference contracts**:
-- Lock data model: `specs/139-delivery-verified-not-documented/data-model.md §10 Delivery Lock`
-- Sentinel data model: `specs/139-delivery-verified-not-documented/data-model.md §11 Crash-Recovery Sentinel`
-- Exit code taxonomy: `specs/139-delivery-verified-not-documented/contracts/halt-record.md §Channel 3 Exit Code`
+- Lock file: `.aod/locks/deliver-$NNN.lock` holds `{pid, start_timestamp, heal_budget_seconds}`, written by `acquire_lock`
+- Sentinel: `.aod/state/deliver-$NNN.state.json`, written by `write_heartbeat_sentinel`, removed by `remove_sentinel`
+- Exit codes: `0` clean or opt-out, `10` halted at Step 9e, `11` concurrent invocation, `12` abandoned sentinel
 - Library: `.aod/scripts/bash/deliver-lock.sh`
 
 ---
 
-## Step 14: Release Delivery Lock & Cleanup (US-7, Feature 139 — FR-031)
+## Step 14: Release Delivery Lock & Cleanup
 
-Runs on every clean exit path (success, halt after Step 9e, opt-out accepted in Step 9d Path A). This is the symmetric counterpart to Step 0.5's `acquire_lock` call. The T041 task description referred to this as "Step 11" in task-local numbering; in the actual skill it lands after the existing Steps 11 (render doc), 12 (close issue), and 13 (prompt for /aod.document) — placement preserves the invariant that **lock release is the final act of every clean invocation**.
+Runs on every clean exit path (success, halt after Step 9e, opt-out accepted in Step 9d Path A). This is the symmetric counterpart to Step 0.5's `acquire_lock` call. It runs after Steps 11 (render doc), 12 (close issue), and 13 (prompt for /aod.document), so **lock release is the final act of every clean invocation**.
 
 **When this step runs**:
 - After Step 13 completes (clean success path — full retrospective + delivery doc + issue close + prompt)
@@ -122,7 +122,7 @@ Runs on every clean exit path (success, halt after Step 9e, opt-out accepted in 
 - Step 0.5 exit 12 (abandoned sentinel) — release was already called inline in Step 0.5 before aborting
 - Crash / SIGKILL / uncaught exception mid-invocation — lock + sentinel persist by design; next invocation's `detect_abandoned_sentinel` surfaces the state with exit 12
 
-**1. Source the delivery-lock library** (defensive — may already be loaded from Step 0.5):
+**1. Source the delivery-lock library** (required: sourced functions do not persist between tool calls):
 
 ```bash
 source .aod/scripts/bash/deliver-lock.sh
@@ -225,7 +225,4 @@ For Markdown-described skill execution (where Claude Code interprets the steps w
 - Next `/aod.deliver` invocation on same feature sees a clean slate
 
 **Reference contracts**:
-- Lifecycle invariant: `specs/139-delivery-verified-not-documented/data-model.md §10 Delivery Lock Lifecycle`
-- Sentinel lifecycle: `specs/139-delivery-verified-not-documented/data-model.md §11 Crash-Recovery Sentinel Lifecycle`
-- FR-031 clean-exit requirement: `specs/139-delivery-verified-not-documented/spec.md FR-031`
 - Library: `.aod/scripts/bash/deliver-lock.sh` (`release_lock`, `remove_sentinel`)

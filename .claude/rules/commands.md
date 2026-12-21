@@ -1,7 +1,6 @@
 # Commands
 
 <!-- Rule file for {{PROJECT_NAME}} -->
-<!-- This file is referenced from CLAUDE.md using @-syntax -->
 
 ## Overview
 
@@ -10,8 +9,6 @@
 ---
 
 ## Triad Commands
-
-Use Triad commands for governance, quality gates, and multi-agent collaboration.
 
 ### SDLC Workflow Commands
 
@@ -55,16 +52,6 @@ Use Triad commands for governance, quality gates, and multi-agent collaboration.
 /continue                # Generate session handoff file for seamless work resumption
 ```
 
-**When to Use**:
-- Production features requiring quality gates
-- Multi-stakeholder projects needing sign-offs
-- Complex features with architecture review requirements
-- When you need documented governance trail
-- Clarifying requirements or verifying consistency at any phase
-- Kickstarting a new project with a structured seed feature backlog
-- Post-delivery code quality review (code simplification, CHANGELOG, docstrings, API docs)
-- Running the full lifecycle end-to-end or orchestrating batch feature execution
-
 ### Stack Pack Commands
 
 ```bash
@@ -74,23 +61,13 @@ Use Triad commands for governance, quality gates, and multi-agent collaboration.
 /aod.stack scaffold          # Scaffold project from active pack's template files
 ```
 
-**When to Use**:
-- Setting up a new project with a specific technology stack
-- Switching between technology stacks during development
-- Scaffolding the canonical project structure after activation
-- Checking which packs are available and which is active
-
 ### Maintenance Commands
 
 ```bash
 /aod.update              # Apply upstream template updates to this adopter project
 ```
 
-**When to Use `/aod.update`**:
-- After a new upstream template release is published
-- Periodic pulls (monthly) to stay current with template improvements
-- Equivalent `make update` form is also available
-- See `docs/guides/DOWNSTREAM_UPDATE.md` for the full adopter walkthrough
+Run it after an upstream template release; `make update` is equivalent. Walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md`.
 
 ---
 
@@ -103,9 +80,3 @@ Use PDL commands for lightweight product discovery before the Triad workflow. PD
 /aod.discover --seed <idea>     # Fast-track pre-vetted ideas (auto ICE, skip prompts/PM)
 /aod.score #NNN                 # Re-score an existing idea (NNN = GitHub Issue number)
 ```
-
-**When to Use**:
-- Capturing feature ideas during brainstorming or development
-- Evaluating ideas with ICE scoring before committing to PRD creation
-- Fast-tracking seed stories from a consumer guide (`--seed` flag)
-- Maintaining a prioritized product backlog of validated user stories

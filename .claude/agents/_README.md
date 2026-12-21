@@ -9,27 +9,27 @@ Quick reference for all agents in {{PROJECT_NAME}}.
 
 ## Agent Roster
 
-| Agent | Role | Lines | Primary Use Cases |
-|-------|------|-------|-------------------|
-| [architect](./architect.md) | System Architect | 269 | Technical design, architecture decisions, technology selection |
-| [code-reviewer](./code-reviewer.md) | Code Quality Analyst | 269 | Pull request reviews, code quality assessment, best practices |
-| [debugger](./debugger.md) | Root Cause Analyst | 239 | Bug investigation, 5 Whys analysis, error diagnosis |
-| [devops](./devops.md) | Infrastructure Engineer | 291 | Deployment, CI/CD, environment management |
-| [frontend-developer](./frontend-developer.md) | Frontend Engineer | 243 | UI implementation, component development, client-side code |
-| [orchestrator](./orchestrator.md) | Workflow Executor | 255 | Multi-agent coordination, parallel wave execution, progress monitoring |
-| [product-manager](./product-manager.md) | Product Owner | 259 | PRD creation, requirements, scope decisions, product vision |
-| [security-analyst](./security-analyst.md) | Security Specialist | 277 | Security reviews, vulnerability assessment, compliance |
-| [senior-backend-engineer](./senior-backend-engineer.md) | Backend Engineer | 278 | API development, server-side logic, database operations |
-| [team-lead](./team-lead.md) | Engineering Lead | 210 | Governance, sign-offs, feasibility, capacity, agent assignments |
-| [tester](./tester.md) | QA Engineer | 187 | Test strategy, test cases, BDD scenarios, quality validation |
-| [ux-ui-designer](./ux-ui-designer.md) | UX/UI Designer | 245 | UI/UX design, user experience, interface design, wireframes |
-| [web-researcher](./web-researcher.md) | Research Specialist | 265 | Web research, documentation lookup, technology investigation |
+| Agent | Role | Primary Use Cases |
+|-------|------|-------------------|
+| [architect](./architect.md) | System Architect | Technical design, architecture decisions, technology selection |
+| [code-reviewer](./code-reviewer.md) | Code Quality Analyst | Pull request reviews, code quality assessment, best practices |
+| [debugger](./debugger.md) | Root Cause Analyst | Bug investigation, 5 Whys analysis, error diagnosis |
+| [devops](./devops.md) | Infrastructure Engineer | Deployment, CI/CD, environment management |
+| [frontend-developer](./frontend-developer.md) | Frontend Engineer | UI implementation, component development, client-side code |
+| [orchestrator](./orchestrator.md) | Workflow Executor | Multi-agent coordination, parallel wave execution, progress monitoring |
+| [product-manager](./product-manager.md) | Product Owner | PRD creation, requirements, scope decisions, product vision |
+| [security-analyst](./security-analyst.md) | Security Specialist | Security reviews, vulnerability assessment, compliance |
+| [senior-backend-engineer](./senior-backend-engineer.md) | Backend Engineer | API development, server-side logic, database operations |
+| [team-lead](./team-lead.md) | Engineering Lead | Governance, sign-offs, feasibility, capacity, agent assignments |
+| [tester](./tester.md) | QA Engineer | Test strategy, test cases, BDD scenarios, quality validation |
+| [ux-ui-designer](./ux-ui-designer.md) | UX/UI Designer | UI/UX design, user experience, interface design, wireframes |
+| [web-researcher](./web-researcher.md) | Research Specialist | Web research, documentation lookup, technology investigation |
 
-**Total Agents**: 13 | **Total Lines**: 3,287 | **Average**: 253 lines/agent
+**Total Agents**: 13
 
 ---
 
-## Model Tiering (FR-004)
+## Model Tiering
 
 Each agent's frontmatter sets a `model:` alias and an `effort:` level. Both come from
 `aod.models.yaml` at the repo root, one line per agent:

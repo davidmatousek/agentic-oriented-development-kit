@@ -75,7 +75,7 @@ Found a matching KB entry. How would you like to proceed?
 
 Wait for developer response before continuing.
 
-- **On (a)**: Treat the KB entry's fix as the proposed fix plan and route directly to the Phase 2 confirmation gate. Do NOT skip the confirmation gate — SC-004 applies. The developer must confirm before any file edits.
+- **On (a)**: Treat the KB entry's fix as the proposed fix plan and route directly to the Phase 2 confirmation gate. The confirmation gate still applies: the developer confirms before any file edit.
 - **On (b)**: Proceed to Phase 1.
 
 **If no match is found:** Proceed immediately to Phase 1. Do not display a "no results found" message.
@@ -127,7 +127,7 @@ State explicitly: "If we fix [root cause], does the primary failure go away?" An
 **If multiple plausible root causes emerge:**
 - Present a ranked list (most likely first) with a one-sentence rationale for each ranking.
 - Ask the developer to confirm which root cause to pursue.
-- Do NOT proceed with multiple causes simultaneously — pick one and scope the fix to it.
+- Do not proceed with multiple causes simultaneously — pick one and scope the fix to it.
 
 ### Debugger Escalation (Optional)
 
@@ -164,7 +164,7 @@ Based on the root cause confirmed in Phase 1, generate a fix plan containing:
 
 **If confidence is Low:**
 - Before presenting the confirmation gate, ask 1–2 targeted clarifying questions grounded in the specific uncertainty (e.g., "Does this function have callers that depend on the current behavior?" or "Is there test coverage for the path this fix will change?")
-- Do NOT present the confirmation gate until confidence reaches at least Medium
+- Do not present the confirmation gate until confidence reaches at least Medium
 - Re-evaluate confidence after receiving the developer's answers; update the plan accordingly
 
 ### Confirmation Gate (SC-004 — Non-Deferrable)
@@ -186,7 +186,7 @@ Confirm fix plan? (yes / no)
 - Continue to Phase 3
 
 **On no:**
-- Do NOT proceed to Phase 3
+- Do not proceed to Phase 3
 - Present 1–3 alternative approaches based on different fix strategies or root cause angles:
   - **Alternative 1**: [different fix strategy — e.g., guard at the call site instead of inside the function]
   - **Alternative 2**: [different root cause angle — e.g., fix the data source that produces invalid input rather than the consumer]
@@ -203,12 +203,12 @@ Confirm fix plan? (yes / no)
 
 `[Phase 3 — Implement]`
 
-Apply edits EXACTLY as described in the confirmed fix plan from Phase 2.
+Apply the edits as described in the confirmed fix plan from Phase 2.
 
 **Implementation rules:**
-- Only modify files explicitly listed in the confirmed plan — do NOT touch any other files
+- Only modify files explicitly listed in the confirmed plan; leave every other file alone
 - Track each file as it is edited (maintain a running list of edited files)
-- If any edit deviates from what was described in the confirmed plan: PAUSE, explain the deviation, and ask for re-confirmation before continuing
+- If any edit deviates from what was described in the confirmed plan: pause, explain the deviation, and ask for re-confirmation before continuing
 - After all edits are applied: display the implementation trace — "Edited: [file1], [file2], ..."
 
 **Partial failure handling (FR-011):**
@@ -235,7 +235,6 @@ Display this non-blocking advisory to the developer (do NOT wait for a response 
 >
 > This is optional. Phase 4 will begin momentarily.
 
-Proceed to Phase 4 immediately regardless of whether the developer responds.
 
 ## Phase 4: Verify Fix
 
@@ -260,7 +259,7 @@ Show test output (abbreviated to last 20 lines if longer). Announce:
 `Tests passed. Proceeding to Phase 5 — Document.`
 
 **FAIL**
-Regression detected. Show which specific test(s) failed (test name, file, and failure message). Do NOT mark implementation complete.
+Regression detected. Show which specific test(s) failed (test name, file, and failure message). Do not mark implementation complete.
 Ask the developer:
 ```
 Tests are failing. Would you like to:
@@ -273,7 +272,6 @@ Do not proceed to Phase 5 until the developer makes a choice. On (a), return to 
 No test command available or discoverable. Note this outcome in the completion summary and in the KB entry. Announce:
 `No test suite detected. Verification skipped. Proceeding to Phase 5 — Document.`
 
-`[Phase 5 — Document]` will begin next.
 
 ## Phase 5: Document — KB Entry Generation
 
@@ -310,7 +308,7 @@ Write using read-full-append-write-back:
 2. Append the new entry at the end of the file content
 3. Write the ENTIRE file back using the Write tool
 
-**CRITICAL NOTE**: The Write tool overwrites the file completely. Never just append — always read the full file first to avoid data loss.
+The Write tool replaces the whole file, so read the full file first and write it back with the new entry at the end.
 
 Confirm: `KB entry written to docs/INSTITUTIONAL_KNOWLEDGE.md`
 
@@ -335,7 +333,7 @@ This is not an error state. Continue to Completion Summary.
 
 If the write operation fails for any reason:
 - Report the error clearly
-- Do NOT block completion
+- Do not block completion
 - Store the draft in the current session by displaying it in full:
 
 ```
@@ -348,7 +346,7 @@ After Phase 5 completes (any outcome — written, edited and written, skipped, o
 
 ## Completion Summary
 
-Always output this block at the very end of skill execution, after all phases are complete (including Phase 5):
+Output this block at the end of the run, after all phases are complete (including Phase 5):
 
 ```
 /aod.bugfix Complete

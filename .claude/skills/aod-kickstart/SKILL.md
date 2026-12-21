@@ -17,7 +17,7 @@ Transform a project idea into a sequenced consumer guide with 6-10 seed features
 
 1. **Idea Intake** -- Capture the project idea, target user, and key capabilities through structured prompts
 2. **Stack Selection** -- Detect an active stack pack or guide the developer to select/describe a stack
-3. **Guide Generation** -- Produce a consumer guide at `docs/guides/CONSUMER_GUIDE_{PROJECT_NAME}.md` with setup phases, a feature summary table, and per-feature seed blocks ordered for incremental value delivery
+3. **Guide Generation** -- Produce a consumer guide at `docs/guides/CONSUMER_GUIDE_{file_name}.md` with setup phases, a feature summary table, and per-feature seed blocks ordered for incremental value delivery
 
 Each seed feature block is structured for direct copy-paste into `/aod.discover`.
 
@@ -35,7 +35,6 @@ ERROR: docs/guides/ directory not found.
 Run `make init` to set up project structure.
 ```
 
-Do not proceed to Stage 1 until `docs/guides/` is confirmed to exist.
 
 ---
 
@@ -53,7 +52,7 @@ Question: "Describe your project idea (what are you building and why?)"
 
 Store the response as `{idea_description}`.
 
-**Vagueness validation (FR-014)**: Count the words in the response. If fewer than 20 words, ask for elaboration:
+**Vagueness validation**: Count the words in the response. If fewer than 20 words, ask for elaboration:
 
 ```
 Question: "Your idea description is brief. Add more detail about what the project does, the problem it solves, or key workflows (aim for 2-3 sentences)."
@@ -87,7 +86,7 @@ Question: "List 3-5 key capabilities this project needs (one per line)"
 
 Store the response as `{capabilities}`.
 
-**Scope check (FR-015)**: Count the listed capabilities.
+**Scope check**: Count the listed capabilities.
 
 - If more than 5 capabilities, display:
 
@@ -271,7 +270,7 @@ Using the Guide Template (below), generate the full consumer guide. The content 
 
 **Custom stack generation**: When `{selected_pack}` is empty (custom stack), use `{custom_stack_description}` for all stack-dependent content. Seed features must be technology-appropriate — e.g., a Django + HTMX project should reference Django views, HTMX partials, and Django ORM patterns, not generic REST boilerplate. Infer architecture patterns from the described technologies.
 
-### Step 3.4: Conflict Detection (FR-012)
+### Step 3.4: Conflict Detection
 
 Before writing, check for an existing guide at the target path.
 
@@ -328,7 +327,7 @@ Derive `{project_slug}` from `{project_name}` (lowercase, kebab-case). Use `{git
 
 ## Ordering Principles
 
-Order seed features according to these tiers (FR-009). Every generated guide must follow this sequence.
+Order seed features according to these tiers. Every generated guide must follow this sequence.
 
 | Tier | Position | Examples |
 |------|----------|----------|
@@ -362,10 +361,9 @@ Order seed features according to these tiers (FR-009). Every generated guide mus
 
 ## Constraints
 
-- **Read-only enforcement (FR-016)**: This skill MUST NOT modify any files outside of `docs/guides/`. The following directories are read-only: `.aod/`, `.claude/`, `stacks/`. Only the Write tool targeting `docs/guides/CONSUMER_GUIDE_*.md` is permitted
-- **No pack state modification (FR-017)**: This skill MUST NOT activate, deactivate, or modify stack pack state. Stack activation is handled separately via `/aod.stack use`. Never write to `.aod/stack-active.json`
-- **Feature count (FR-010)**: Generate exactly 6-10 seed features. Fewer than 6 does not demonstrate enough scope; more than 10 overwhelms a POC
-- **Guide line budget (SC-007)**: Generated guides must be 200-600 lines. Enough detail to be actionable, not so much that it overwhelms
-- **Discover compatibility (FR-013, SC-004)**: Each seed feature block (from `#### F-NNN:` to `---`) must be directly copy-pasteable into `/aod.discover` as the idea description. The block must contain goal, stories with acceptance criteria, interface contracts, and DoD in the exact format shown in `KICKSTART_TEMPLATE.md`
-- **Skill file budget (SC-008)**: This SKILL.md file must remain under 500 lines
-- **No GitHub Issues (NFR-5)**: This skill is idempotent — it only produces a guide document. It does not create GitHub Issues, modify backlog state, or trigger any side effects beyond writing the guide file
+- **Read-only enforcement**: Write only `docs/guides/CONSUMER_GUIDE_*.md` with the Write tool; `.aod/`, `.claude/` and `stacks/` stay untouched
+- **No pack state modification**: Leave stack pack state, `.aod/stack-active.json` included, alone: activation belongs to `/aod.stack use`
+- **Feature count**: Generate exactly 6-10 seed features. Fewer than 6 does not demonstrate enough scope; more than 10 overwhelms a POC
+- **Guide line budget**: Generated guides must be 200-600 lines. Enough detail to be actionable, not so much that it overwhelms
+- **Discover compatibility**: Each seed feature block (from `#### F-NNN:` to `---`) must be directly copy-pasteable into `/aod.discover` as the idea description. The block must contain goal, stories with acceptance criteria, interface contracts, and DoD in the exact format shown in `KICKSTART_TEMPLATE.md`
+- **No side effects beyond the guide file**: no GitHub Issues, no backlog changes

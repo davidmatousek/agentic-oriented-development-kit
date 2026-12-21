@@ -5,7 +5,7 @@ This reference contains the complete governance flow for the AOD lifecycle orche
 
 ## Governance Gate Detection
 
-After each stage skill returns, detect the governance gate result by reading the produced artifact's YAML frontmatter. The orchestrator does NOT re-implement governance — it reads the results that stage skills already produced.
+After each stage skill returns, detect the governance gate result by reading the produced artifact's YAML frontmatter. The orchestrator does not re-implement governance — it reads the results that stage skills already produced.
 
 **Detection algorithm**:
 

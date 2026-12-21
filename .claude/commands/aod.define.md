@@ -12,19 +12,11 @@ Consider user input before proceeding (if not empty).
 
 ## Step 0: Parse --autonomous
 
-1. If `$ARGUMENTS` contains `--autonomous`:
-   - Set `autonomous = true`
-   - Strip `--autonomous` from `$ARGUMENTS` (trim extra whitespace)
-2. Default: `autonomous = false`
+If `$ARGUMENTS` contains `--autonomous`, set `autonomous = true` and strip it and the surrounding whitespace from `$ARGUMENTS`; otherwise `autonomous = false`.
 
 ## Step 0y: Parse --revision
 
-1. If `$ARGUMENTS` contains `--revision`:
-   - Set `revision_mode = true`
-   - Strip `--revision` from `$ARGUMENTS` (trim extra whitespace)
-   - Read `.aod/revision-context.md` for reviewer feedback (contains reviewer name, attempt number, artifact path, and full feedback text)
-   - Store feedback as `revision_feedback`
-2. Default: `revision_mode = false`
+If `$ARGUMENTS` contains `--revision`, set `revision_mode = true`, strip it and the surrounding whitespace from `$ARGUMENTS`, and read the reviewer feedback in `.aod/revision-context.md` (reviewer, attempt, artifact path, feedback) into `revision_feedback`; otherwise `revision_mode = false`.
 
 ## Overview
 
@@ -38,7 +30,7 @@ Reviewers write only under `.aod/results/`; the main session writes every other 
 
 - **Prompt tail (D-6)**: each review prompt ends with the return block shown in Step 3 (results file `.aod/results/{agent}-{NNN}-define[-{stage}].md`, `STATUS:`, up to 13 summary lines, `DETAILS:`).
 - **Parsing**: `STATUS` comes from the `STATUS:` line. Sign-off `notes:` are the summary lines joined with spaces, quotes escaped. Read the `DETAILS` file when more is needed.
-- **Revision blocks**: content a reviewer would write (baseline, feasibility body, PRD update) comes back in `.aod/results/{agent}-{NNN}-define[-{stage}].revision.md` (format: `contracts/revision-and-repro.md` §A), never as a direct file write. The main session applies it:
+- **Revision blocks**: content a reviewer would write (baseline, feasibility body, PRD update) comes back in `.aod/results/{agent}-{NNN}-define[-{stage}].revision.md` (one `aod:target` block per file, full replacement content; header format in `apply-revision.sh`), never as a direct file write. The main session applies it:
   1. `bash .aod/scripts/bash/apply-revision.sh --dry-run <allow flags> <revision-file>`, then display the diffs.
   2. Interactive runs: confirm with the user if any warning appeared. `autonomous == true`: proceed.
   3. `bash .aod/scripts/bash/apply-revision.sh --yes <allow flags> <revision-file>`. Any non-zero exit: STOP and report; do not continue with partial artifacts.
@@ -354,24 +346,3 @@ Next: /aod.plan PRD: {prd_number} - {topic}
 - [ ] `architect-baseline.md` written to `specs/{feature-id}/` with §1 schema (Infrastructure/deployment only)
 - [ ] INDEX.md updated with new row
 - [ ] Completion summary displayed
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "I'll run `/aod.define` first and link a GitHub Issue later" | Step 1 (line 130) blocks PRD creation without a backing Issue. Auto-create runs `bash .aod/scripts/bash/create-issue.sh`; the PRD number IS the Issue number per Step 5. |
-| "I'll pass `--autonomous` so the Triad reviews skip themselves" | `--autonomous` (Step 0) auto-selects defaults at vision/duplicate/workflow gates only. Triad reviews still run; Step 4 HALTS on BLOCKED in autonomous mode. Not a Triad bypass. |
-| "Architect BLOCKED on technical grounds — I'll override since I think it's fine" | Step 4 binds Architect to technical and Team-Lead to timeline (line 198). Override requires justification ≥20 chars and marks BLOCKED_OVERRIDDEN. Address the concern instead. |
-| "I'll edit the Step 8 `Next:` line to point at `/aod.spec`" | Step 8 (line 249) binds `Next:` to `/aod.plan PRD: {prd_number}`. The orchestrator routes to the correct sub-step. Substituting strips PRD-aware routing. |
-
-## Red Flags
-
-- Agent invokes `/aod.define` and proceeds past Step 1 with no backing GitHub Issue resolved.
-- Agent overrides a BLOCKED Architect or Team-Lead verdict while `autonomous == true` instead of halting per Step 4 line 199.
-- Agent's Step 8 completion summary shows `Next: /aod.spec`, `Next: /aod.project-plan`, or any non-`/aod.plan` command.
-- Agent runs Architect and Team-Lead reviews for a Feature-type PRD sequentially instead of parallel per Step 3 ("Feature workflow", line 168).
-- Agent writes a PRD whose `prd.number` differs from the linked GitHub Issue number (Step 5 binds them).
-- Agent skips the Step 0 vision check without confirming `docs/product/01_Product_Vision/product-vision.md` exists.
-- Agent completes a define without writing `feasibility-check.md` to `specs/{feature-id}/` (required for ALL defines, Feature or Infrastructure).
-- Agent writes `architect-baseline.md` for a Feature-type define without explicit user opt-in (constitution.md:533 scopes it to deployment PRDs only).
-- Agent writes either artifact without the §1 YAML frontmatter schema (`artifact`, `feature_id`, `owner`, `date`, `prd_number`, `status`, `estimate` for feasibility-check).

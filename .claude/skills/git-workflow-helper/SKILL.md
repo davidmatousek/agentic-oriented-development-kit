@@ -7,7 +7,7 @@ description: Automates git workflow tasks including status checks, branch creati
 
 ## Purpose
 
-Automates common git workflow tasks while enforcing best practices and commit standards. Implements FR-008 from the feature specification. Follows constitutional requirement for feature branching and proper git workflow.
+Automates common git workflow tasks while enforcing best practices and commit standards. Follows the project's branch and commit rules in `.claude/rules/git-workflow.md`.
 
 ## How It Works
 
@@ -360,8 +360,6 @@ COMMIT_MSG="${TYPE}(${SCOPE}): ${DESCRIPTION}"
 
 ## Constitutional Compliance
 
-- **Git Workflow**: Enforces feature branching and proper workflow (Principle V)
+- **Git Workflow**: Enforces feature branching and proper workflow (Principle IX)
 - **Commit Standards**: Conventional commits for clarity
 - **Never Skip Hooks**: Respects pre-commit hooks and validation
-- **No Force Push**: Prevents destructive operations on shared branches
-- **Safety First**: Warns before potentially dangerous git operations

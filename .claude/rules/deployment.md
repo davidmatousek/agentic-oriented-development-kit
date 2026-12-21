@@ -1,7 +1,6 @@
 # Deployment
 
 <!-- Rule file for {{PROJECT_NAME}} -->
-<!-- This file is referenced from CLAUDE.md using @-syntax -->
 
 ## Overview
 
@@ -11,20 +10,14 @@ Deployments run through the devops agent. `.claude/hooks/deploy-guard.sh` is an 
 
 ## DevOps Agent Policy
 
-Deploy only through the devops agent, and only after the verification below (hook pointer: Overview).
-
-### Why This Matters:
-- Prevents deploying to wrong environment (e.g., production instead of staging)
-- Ensures environment-specific configurations are correct
-- Validates infrastructure state before deployment
-- Documents deployment verification in agent logs
+Deploy only through the devops agent, and only after the verification below.
 
 ---
 
 ## Verification Requirements
 
 Before deploying:
-1. **Invoke devops agent** (the hook in Overview is a tripwire, not a guarantee)
+1. **Invoke devops agent**
 2. **DevOps reads**: `docs/architecture/04_deployment_environments/{env}.md`
 3. **DevOps reads**: `docs/devops/{01_Local|02_Staging|03_Production}/README.md`
 4. **DevOps outputs** verification summary

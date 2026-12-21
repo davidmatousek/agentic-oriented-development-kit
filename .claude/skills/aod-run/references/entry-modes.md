@@ -99,7 +99,7 @@ When mode is `issue`, the orchestrator reads an existing GitHub Issue to determi
    - `stage:done` → lifecycle already complete (display summary and exit)
    - No `stage:*` label found → default to `define` (see note below)
 
-   **IMPORTANT**: When entering via Issue Entry (`/aod.run #NNN`), the Discover stage is **always complete by definition**. The output of Discover IS the GitHub Issue itself. If the issue exists, discover already happened. Therefore:
+   When entering via Issue Entry (`/aod.run #NNN`), the Discover stage is **always complete by definition**. The output of Discover IS the GitHub Issue itself. If the issue exists, discover already happened. Therefore:
    - The minimum starting stage for Issue Entry is `define`
    - `stage:discover` label on an existing issue means "discover just completed" → start from `define`
    - No label on an existing issue → assume discover completed → start from `define`
@@ -502,7 +502,7 @@ When resuming with a GitHub Issue number in state, verify that the issue's `stag
 
 ## Status Entry
 
-When mode is `status`, the orchestrator displays the current orchestration state in read-only mode, then exits. It MUST NOT modify the state file or any artifacts.
+When mode is `status`, the orchestrator displays the current orchestration state in read-only mode, then exits. It must not modify the state file or any artifacts.
 
 **Algorithm**:
 

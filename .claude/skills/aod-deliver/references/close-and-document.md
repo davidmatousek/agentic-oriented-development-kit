@@ -12,7 +12,7 @@ After all retrospective steps are complete, metrics posted, and KB entries creat
 2. **Close the GitHub Issue**: Run `gh issue close "$issue_number" --comment "Feature delivered. Retrospective complete. See: specs/{NNN}-*/delivery.md"` where `{NNN}-*` is resolved from the `delivery_doc_path` variable set in Step 11d. This cross-references the delivery document from the GitHub Issue.
 3. If `gh` is unavailable, skip silently (graceful degradation).
 
-This step MUST be the very last GitHub operation, after all metrics, KB entries, and BACKLOG.md regeneration from Step 8 are complete. BACKLOG.md regeneration is owned exclusively by Step 8 — do NOT re-run it here.
+Run this as the last GitHub operation, after the metrics comment, the KB entry and Step 8 BACKLOG.md regeneration. Step 8 alone regenerates BACKLOG.md, so do not run it again here.
 
 <!-- pr_per_cycle:single -->
 #### Issue handling at Step 12 (single mode)

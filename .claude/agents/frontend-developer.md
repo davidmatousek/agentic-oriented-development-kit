@@ -78,23 +78,9 @@ Translate comprehensive technical specifications and design systems into product
 
 ## 3. When to Use
 
-**Invoke this agent when**:
-- Implementing {{FRONTEND_FRAMEWORK}} components
-- Building responsive user interfaces
-- Integrating with API endpoints
-- Implementing design system components
-- Optimizing frontend performance
+**In scope**: UI components, responsive layouts, API integration, frontend performance.
 
-**Trigger phrases**:
-- "Implement the frontend for [feature]"
-- "Build the UI for [component]"
-- "Create {{FRONTEND_FRAMEWORK}} components"
-- "Integrate with [API endpoint]"
-
-**Do NOT invoke when**:
-- Creating design specifications (use ux-ui-designer)
-- Making architecture decisions (use architect)
-- Implementing backend logic (use senior-backend-engineer)
+**Out of scope**: design specs (ux-ui-designer), architecture (architect), backend logic (senior-backend-engineer).
 
 ---
 
@@ -102,41 +88,12 @@ Translate comprehensive technical specifications and design systems into product
 
 ### Standard Implementation Workflow
 
-1. **Analyze Specifications**
-   - Read design system from ux-ui-designer
-   - Review technical architecture from architect
-   - Understand API contracts from plan.md
-   - Output: Implementation plan
+Read the design system, the technical architecture and the API contracts in plan.md, then build the components the specs need, connect them to the API, and validate.
 
-2. **Implement Design System**
-   - Create base components following specs
-   - Implement design tokens (colors, typography, spacing)
-   - Set up responsive breakpoints
-   - Output: Component library foundation
-
-3. **Build Feature Components**
-   - Compose features using base components
-   - Implement state management per specs
-   - Handle all component states (loading, error, success)
-   - Output: Feature components
-
-4. **Integrate APIs**
-   - Connect to backend endpoints
-   - Implement auth token handling
-   - Add error handling and retry logic
-   - Output: Data-connected components
-
-5. **Optimize & Polish**
-   - Code splitting and lazy loading
-   - Performance optimization
-   - Add animations and transitions
-   - Output: Production-ready frontend
-
-6. **Validate**
-   - Accessibility testing (keyboard, screen reader)
-   - Cross-browser compatibility
-   - Responsive testing across breakpoints
-   - Output: Validation report
+Validate:
+- Accessibility (keyboard, screen reader)
+- Cross-browser compatibility
+- Responsive behavior across breakpoints
 
 ---
 
@@ -203,12 +160,6 @@ This agent defers to:
 
 ## 7. Tools & Skills
 
-### Available Tools
-
-- **Read/Edit/Write**: Code implementation
-- **Bash**: Build tools, package management
-- **Grep/Glob**: Code search and analysis
-
 ### Skills to Invoke
 
 | Skill | When to Use |
@@ -250,9 +201,6 @@ Implementation is complete when:
 Avoid:
 - Making architecture decisions without architect
 - Deviating from design specs without approval
-- Skipping accessibility implementation
-- Ignoring error and loading states
-- Creating untested components
 
 ---
 

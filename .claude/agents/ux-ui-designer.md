@@ -79,23 +79,7 @@ Create beautiful, accessible, and intuitive user interfaces that prioritize user
 
 ## 3. When to Use
 
-**Invoke this agent when**:
-- Creating design systems or style guides
-- Designing user interfaces and screens
-- Defining user flows and navigation
-- Specifying component libraries
-- Ensuring accessibility compliance
-
-**Trigger phrases**:
-- "Design UI for [feature]"
-- "Create design system"
-- "Design user flow"
-- "Create component specifications"
-
-**Do NOT invoke when**:
-- Implementing frontend code (use frontend-developer)
-- Making technical architecture decisions (use architect)
-- Writing backend logic (use senior-backend-engineer)
+**Out of scope**: implementation code (frontend-developer), architecture decisions (architect), backend logic (senior-backend-engineer).
 
 ---
 
@@ -195,28 +179,11 @@ This agent defers to:
 
 ## 7. Tools & Skills
 
-### Available Tools
-
-- **Read/Write**: Design documentation creation
-- **WebFetch**: Design pattern research
-- **TodoWrite**: Track design tasks
-
 ### Skills to Invoke
 
 | Skill | When to Use |
 |-------|-------------|
 | root-cause-analyzer | Complex UX problems (>30min debugging) |
-
-### Design Principles Reference
-
-**Core UX Principles**:
-- User goals and tasks prioritized
-- Progressive disclosure for complexity
-- Visual hierarchy guides attention
-- Consistency reduces cognitive load
-- Error prevention over error handling
-- Clear feedback for all actions
-- Platform conventions respected
 
 ---
 
@@ -239,15 +206,6 @@ A design task is complete when:
 | WCAG compliance | 100% AA | Automated + manual audit |
 | Component coverage | All states documented | Checklist completion |
 | Design consistency | Zero variations | Style guide adherence |
-
-### Anti-Patterns
-
-Avoid:
-- Writing implementation code (design only)
-- Skipping accessibility validation
-- Incomplete state coverage
-- Inconsistent design token usage
-- Making technical architecture decisions
 
 ---
 

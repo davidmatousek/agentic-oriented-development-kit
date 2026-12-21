@@ -11,7 +11,7 @@ Systematically identifies root causes of complex problems using the 5 Whys metho
 
 ## Knowledge Base Integration
 
-**IMPORTANT**: Before starting root cause analysis, check the Knowledge Base for existing patterns.
+Before starting, check the Knowledge Base for an existing pattern.
 
 ### Pre-Analysis KB Check
 
@@ -402,7 +402,6 @@ Add to project onboarding checklist - verify OAuth refresh implemented.
 
 ## Constitutional Compliance
 
-- **Observability & Root Cause**: Implements Principle VI mandatory root cause analysis
-- **Institutional Knowledge**: Builds organizational learning (SC-010: 90%+ capture rate)
-- **Problem Prevention**: Documents patterns to prevent recurrence (SC-014: 50%+ duplicate prevention)
-- **Systematic Approach**: 5 Whys methodology ensures thorough analysis
+- **Observability & Root Cause**: Implements Principle VIII mandatory root cause analysis
+- **Institutional Knowledge**: Builds organizational learning
+- **Problem Prevention**: Documents patterns to prevent recurrence

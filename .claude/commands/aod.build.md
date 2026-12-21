@@ -35,11 +35,7 @@ Parse optional flags from `$ARGUMENTS`. Flags can appear anywhere in the argumen
 
 **Step 0c: Parse --autonomous**
 
-1. If `$ARGUMENTS` contains `--autonomous`:
-   - Set `autonomous = true`
-   - Strip `--autonomous` from `$ARGUMENTS` (trim extra whitespace)
-2. If `$ARGUMENTS` does NOT contain `--autonomous`:
-   - Set `autonomous = false`
+If `$ARGUMENTS` contains `--autonomous`, set `autonomous = true` and strip it and the surrounding whitespace from `$ARGUMENTS`; otherwise `autonomous = false`.
 
 **Step 0d: Parse --no-design-check**
 
@@ -111,6 +107,8 @@ Executes feature implementation with Architect checkpoint reviews at priority bo
 
 **Key Feature**: Architect reviews at P0->P1->P2 boundaries for governed quality gates.
 
+`--autonomous` is for runs driven by the `aod.run` orchestrator; an interactive run reviews each checkpoint, security-scan and design-quality finding itself.
+
 ## Step 1: Validate Prerequisites
 
 1. Get branch: `git branch --show-current` --> must match `NNN-*` pattern
@@ -157,7 +155,7 @@ If `specs/{NNN}-*/checklists/` exists:
 5. **If any checklist is incomplete**:
    - Display the table with incomplete item counts
    - **If `autonomous == true`**: Auto-select `"Proceed"`. Display: `"Auto-selected: Proceed past incomplete checklists (autonomous mode)"`. Continue to step 2b.
-   - **STOP** and ask: "Some checklists are incomplete. Do you want to proceed with implementation anyway? (yes/no)"
+   - stop and ask: "Some checklists are incomplete. Do you want to proceed with implementation anyway? (yes/no)"
    - Wait for user response before continuing
    - If user says "no" or "wait" or "stop", halt execution
    - If user says "yes" or "proceed" or "continue", proceed to step 2b
@@ -166,10 +164,10 @@ If `specs/{NNN}-*/checklists/` exists:
 
 ### 2b: Load Implementation Context
 
-1. **REQUIRED**: Read `tasks.md` for the complete task list and execution plan
-2. **REQUIRED**: Read `plan.md` for tech stack, architecture, and file structure
-3. **REQUIRED**: Read `spec.md` for requirements context
-4. **REQUIRED**: Parse `agent-assignments.md` for task->agent mapping and wave definitions
+1. Required: Read `tasks.md` for the complete task list and execution plan
+2. Required: Read `plan.md` for tech stack, architecture, and file structure
+3. Required: Read `spec.md` for requirements context
+4. Required: Parse `agent-assignments.md` for task->agent mapping and wave definitions
 5. **IF EXISTS**: Read `data-model.md` for entities and relationships
 6. **IF EXISTS**: Read `contracts/` for API specifications and test requirements
 7. **IF EXISTS**: Read `research.md` for technical decisions and constraints
@@ -224,10 +222,10 @@ For each wave:
    - `ro`: read-only, whatever its agent (`[RO]`). It runs in the checkout and is never isolated.
    - `reroute`: a reviewer (product-manager, architect, team-lead, code-reviewer) assigned authoring work. Dispatch it to senior-backend-engineer instead and print `Rerouted {id}: {reviewer} reviews only; authoring dispatched to senior-backend-engineer`. It then counts as a `writer`.
    - `writer`: everything else.
-3. **Launch parallel**: Send **SINGLE message with multiple Agent calls** for true parallelism
+3. **Launch parallel**: Send **single message with multiple Agent calls** for true parallelism
    - Use [Agent Registry](.claude/agents/) for task->agent mapping
    - Agent assignments from `agent-assignments.md` take precedence
-   - **Stack pack persona injection**: If `.aod/stack-active.json` indicates an active pack, and the dispatched agent is Specialized (frontend-developer, senior-backend-engineer, security-analyst, tester, code-reviewer, devops) or Hybrid (ux-ui-designer, debugger), append to the agent's task prompt: "Before executing, read `stacks/{pack}/agents/{agent-name}.md` as supplementary stack-specific context for conventions, anti-patterns, and guardrails." Core agents (product-manager, architect, team-lead, orchestrator, web-researcher) MUST NOT receive persona injection.
+   - **Stack pack persona injection**: If `.aod/stack-active.json` indicates an active pack, and the dispatched agent is Specialized (frontend-developer, senior-backend-engineer, security-analyst, tester, code-reviewer, devops) or Hybrid (ux-ui-designer, debugger), append to the agent's task prompt: "Before executing, read `stacks/{pack}/agents/{agent-name}.md` as supplementary stack-specific context for conventions, anti-patterns, and guardrails." Core agents (product-manager, architect, team-lead, orchestrator, web-researcher) do not receive persona injection.
    - **Every implementer prompt** (isolated or not) names its results path: "Do NOT edit tasks.md or agent-assignments.md; the main session records progress. Write your full details to `.aod/results/{agent}-{task_id}.md`, then return at most 15 lines: `STATUS: pass|fail`, a short summary, and `DETAILS: .aod/results/{agent}-{task_id}.md`."
    - **Isolation**: if the message holds **two or more writers** and `[ -x .aod/scripts/bash/worktree-merge.sh ]`, every writer in it gets `isolation: "worktree"`. A single writer, `ro` tasks, sequential tasks, the 4.6 tester, and fix or regression spawns run in the checkout.
      - **Pre-wave commit**: if `git status --porcelain` is non-empty, run `git add -A` then `git commit -m "chore(NNN): pre-wave {N} base"`. Then record `BASE_SHA=$(git rev-parse HEAD)`.
@@ -303,7 +301,7 @@ For each wave:
      - Calculate `delta_from_previous` by loading the previous wave's `coverage.json` (if it exists). Set to `0` if this is the first wave with coverage.
      - Calculate `new_code_coverage_pct` as the coverage percentage of files changed in this wave only (when the runner supports per-file reporting)
      - Display: `"Coverage: {total_coverage_pct}% ({delta:+n.n}% from previous wave)"`
-   - If no coverage tooling is detected: skip silently. Do NOT fail or warn — coverage is opportunistic.
+   - If no coverage tooling is detected: skip silently. Do not fail or warn — coverage is opportunistic.
 
    **5d. Classify failures**:
    - Load previous wave's `results.json` from `specs/{NNN}-*/test-results/wave-{NN-1}/` (if it exists)
@@ -338,7 +336,7 @@ For each wave:
      - This is a test runner environment error, not a code regression
      - **If `autonomous == true`**: Auto-select "Skip and continue". Display: `"Auto-selected: Skip runner error (autonomous mode)"`. Log decision as `"error"` in `results.json`, continue.
      - Otherwise prompt: `"Test runner error (not a test failure). (A) Skip and continue, (B) Retry, (C) Halt build"`
-     - Do NOT classify runner errors as regressions
+     - Do not classify runner errors as regressions
    - Display summary: `"{pass} passed, {fail} failed, {skip} skipped — {regression_count} regression(s), {new_count} new, {preexisting_count} pre-existing"`
 
    **5f. Persist test artifacts**:
@@ -368,7 +366,7 @@ For each wave:
    - The `tests` array is populated only when structured output is available (Jest JSON, pytest JUnit XML). Omit the field when only aggregate counts are available.
    - The `regressions`, `new_failures`, and `pre_existing` arrays contain test names when structured output is available; empty arrays when only aggregate counts are available.
    - Write `failures.log` to the wave directory only when `totals.fail > 0`. This file contains the raw stdout/stderr captured in sub-step 5c.
-   - If the skip check (5a) caused test execution to be skipped, do NOT write any artifacts for this wave.
+   - If the skip check (5a) caused test execution to be skipped, do not write any artifacts for this wave.
 
    **Post-wave test generation** (sub-step 4.6):
 
@@ -385,7 +383,7 @@ For each wave:
      - The wave's changed files: full diff if fewer than 10 files changed, file paths + function signatures if 10 or more files changed
      - Feature spec path: `specs/{NNN}-*/spec.md`
      - Active stack pack persona (if `.aod/stack-active.json` exists): append "Before executing, read `stacks/{pack}/agents/tester.md` as supplementary stack-specific context"
-   - Scope: unit and integration tests ONLY — do NOT generate E2E tests
+   - Scope: unit and integration tests only; no E2E tests
    - Per ADR-010: the tester agent writes details to `.aod/results/tester-wave-{NN}.md` and returns only status + count + path (`STATUS:`, a short summary, `DETAILS: .aod/results/tester-wave-{NN}.md`). Do NOT edit tasks.md.
 
    **6c. Execute generated tests**:
@@ -398,7 +396,7 @@ For each wave:
        "fail": {n}
      }
      ```
-   - If generated tests fail: log as informational (do NOT re-trigger the regression gate — these are new tests, not regressions)
+   - If generated tests fail: log as informational (do not re-trigger the regression gate — these are new tests, not regressions)
 
 6. **Wave close and checkpoint review**:
 
@@ -449,13 +447,13 @@ During wave execution, agents must follow these rules:
 - For parallel tasks [P], continue with successful tasks, report failed ones
 - Provide clear error messages with context for debugging
 - Suggest next steps if implementation cannot proceed
-- **IMPORTANT**: For completed tasks, the main session (never a subagent) marks the task as `[X]` in tasks.md, in sub-step 4.7
+- For completed tasks, the main session (never a subagent) marks the task as `[X]` in tasks.md, in sub-step 4.7
 
 ## Step 5: Final Validation (Last Wave Only)
 
 Re-read Steps 5–9 of this file before starting final validation.
 
-This step runs ONLY after the LAST wave completes (i.e., all tasks in all waves are marked `[X]`).
+This step runs only after the last wave completes (i.e., all tasks in all waves are marked `[X]`).
 
 After all waves complete:
 
@@ -470,6 +468,8 @@ After all waves complete:
 | Architect | architect | Overall architecture, security, production readiness |
 | Code Review | code-reviewer | Code quality (if code files changed) |
 | Security | security-analyst | Security posture (if auth/secrets changed) |
+
+The code-reviewer sets STATUS by its §5 verdict rule.
 
 6. Parse every `STATUS:` line, and honor REPRO REQUESTs from the architect and code-reviewer per the Review spawn rules
 
@@ -500,7 +500,7 @@ After all waves complete:
 
 ## Step 6: Design Quality Gate (Last Wave Only)
 
-This step runs ONLY after Step 5 (Final Validation) completes. It validates UI output against codified design standards.
+This step runs only after Step 5 (Final Validation) completes. It validates UI output against codified design standards.
 
 ### 6a: Check Skip Conditions
 
@@ -537,7 +537,7 @@ Run these 4 grep-based checks on files changed on the feature branch:
 
 ## Step 7: Security Scan (Last Wave Only)
 
-This step runs ONLY after Step 6 (Design Quality Gate) completes. It analyzes all code files and dependency manifests changed on the feature branch for OWASP Top 10 vulnerabilities and known CVE patterns.
+This step runs only after Step 6 (Design Quality Gate) completes. It analyzes all code files and dependency manifests changed on the feature branch for OWASP Top 10 vulnerabilities and known CVE patterns.
 
 ### 7a: Check Skip Conditions
 
@@ -575,7 +575,7 @@ The skill handles all analysis steps internally (file detection, SAST, SCA, seve
 
 ## Step 8: Economy Gate (Last Wave Only)
 
-This step runs ONLY after Step 7 (Security Scan) completes. It evaluates the code generated on the feature branch for **over-build** — reaching for net-new code where reuse, the standard library, a native feature, or an already-installed dependency would do — against the laziness ladder in `.claude/rules/code-economy.md`. It is structurally parallel to Step 6 (Design Quality Gate) and Step 7 (Security Scan): diff-scoped, judgment-based, advisory, and skippable.
+This step runs only after Step 7 (Security Scan) completes. It evaluates the code generated on the feature branch for **over-build** — reaching for net-new code where reuse, the standard library, a native feature, or an already-installed dependency would do — against the laziness ladder in `.claude/rules/code-economy.md`. It is structurally parallel to Step 6 (Design Quality Gate) and Step 7 (Security Scan): diff-scoped, judgment-based, advisory, and skippable.
 
 ### 8a: Check Skip Conditions
 
@@ -584,7 +584,7 @@ This step runs ONLY after Step 7 (Security Scan) completes. It evaluates the cod
    - Record: economy_status = "Skipped (--no-economy)"
    - Proceed to Step 9
 
-2. Compute the changed-file set via `git diff --name-only main...HEAD` (diff-scoped — **NEVER** repo-wide). Select **code files** from it by excluding this pinned, deterministic set (so the trigger is reproducible, not heuristic):
+2. Compute the changed-file set via `git diff --name-only main...HEAD` (diff-scoped — never repo-wide). Select **code files** from it by excluding this pinned, deterministic set (so the trigger is reproducible, not heuristic):
    - **Docs**: `*.md`, `*.mdx`, `*.txt`, `*.rst`
    - **AOD workspace + specs**: anything under `.aod/` or `specs/`
    - **Config**: `*.json`, `*.yaml`, `*.yml`, `*.toml`, `*.ini`, `*.cfg`, `*.conf`, and dotfiles (`.*rc`, `.env*`, `.gitignore`, `.editorconfig`)
@@ -595,7 +595,7 @@ This step runs ONLY after Step 7 (Security Scan) completes. It evaluates the cod
 
 ### 8b: Judgment-Based Verdict
 
-For the selected code files, obtain an **over-build verdict by judgment** — NOT by grep and NOT a hard metric. Mirror Step 7's sub-agent delegation model, but use a focused `code-reviewer` dispatch (or inline judgment for a trivially small diff); do **not** author a new skill.
+For the selected code files, obtain an **over-build verdict by judgment** — not by grep and not a hard metric. Mirror Step 7's sub-agent delegation model, but use a focused `code-reviewer` dispatch (or inline judgment for a trivially small diff); do **not** author a new skill.
 
 - Dispatch a `code-reviewer` sub-agent scoped to the changed code files, following **Review spawn rules** (Step 5; stage `economy`, results `.aod/results/code-reviewer-{NNN}-economy.md`). Its prompt begins "Read `.claude/rules/code-economy.md`", then instructs it to apply its **over-engineering** and **carve-out-survival** checks (its Code Quality Review step, which references `.claude/rules/code-economy.md`) and return an advisory verdict: which files reach for net-new code where a lower ladder rung (reuse / stdlib / native / installed dependency) would do, and whether any safety carve-out (validation, error handling, security, accessibility) was shortened by a simplification.
 - The reviewer writes only its results file. The **main session** writes `specs/{NNN}-*/economy-check.md` from the returned summary and the `DETAILS:` file.
@@ -803,26 +803,3 @@ When `orchestrated == false` (standalone): no change — keep current display fo
 - [ ] REPRO REQUESTs honored only at the checkpoint and final review; nothing run under `--autonomous`
 
 Note: This command requires a complete task breakdown in tasks.md with Triad sign-offs. If tasks are incomplete or missing, run `/aod.tasks` first to generate the task list with governance approval. After build and delivery, run `/aod.document` for code quality review (simplification, docstrings, CHANGELOG, API docs).
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "Architect checkpoint is overkill for this small change" | Small changes accumulate. The checkpoint catches drift, not the change. |
-| "Test failure is flaky, I'll just re-run" | F139 was built to prevent this. Use `--no-tests` (build) or `--no-tests=<reason>` (deliver) only with audit log if you really need to skip. |
-| "I'll skip Step 7 security scan — small change, no auth/secrets touched" | Step 7a records `Skipped (--no-security)` in `security-scan.md` only when the flag is explicit. Skipping silently leaves no audit trail. Pass `--no-security` (Step 0a) if intentional. |
-| "tasks.md is mostly approved — I'll start `/aod.build` and let the last sign-off catch up" | Step 1 sub-step 3 verifies all three Triad sign-offs are APPROVED before any wave runs. Missing sign-offs error and exit before Wave 1 dispatches. |
-
-## Red Flags
-
-- Agent skips a per-wave Architect checkpoint at the P0 / P1 / P2 boundary (Step 4 sub-step 6) without recording an APPROVED status.
-- Agent uses `--no-tests` (line 55) without `summary.json` reflecting `waves_tested: 0` (line 613) — silent skip, no audit trail.
-- Agent invokes `/aod.build` while `tasks.md` has any of the three Triad sign-offs missing or set to CHANGES_REQUESTED.
-- Agent re-runs `/aod.build` from Wave 1 instead of resuming from the last unmarked task per Step 1 sub-step 6 ("RESUMING: Waves 1-N complete").
-- Agent uses `--autonomous` interactively (not via `aod.run` orchestrator) and rubber-stamps every checkpoint, security-scan, and design-quality finding without review.
-- Agent's Step 9 completion summary omits the Test Execution, Design Quality Gate, Security Scan, or Economy Gate sections.
-- Agent isolates a single writer, a `[RO]` task, the 4.6 tester or a fix spawn, or spawns an isolated writer without the preamble's `git reset --hard {BASE_SHA}` first.
-- Agent continues past a non-zero `worktree-merge.sh` exit (other than the exit 3 sequential fallback), or resolves a merge conflict itself.
-- Agent lets a subagent edit tasks.md, or marks `[X]` before the merge-back and the wave's tests.
-- Agent assigns a fix or regression spawn to a reviewer, or runs a REPRO command without displaying and vetting it (or at all under `--autonomous`).
-- Agent writes `economy-check.md` from inside the reviewer, or reads a verdict from anywhere but the `STATUS:` line.

@@ -142,28 +142,6 @@ Commit both when ready.
 | 3 | `aod.models.yaml` was refused (a symbolic link, unreadable, or an invalid line) or couldn't be written |
 | 4 | An agent file or folder was refused (a symbolic link, unreadable or not writable, no frontmatter) or couldn't be written |
 
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "It's a one-word change; I'll just edit `aod.models.yaml` directly" | Hard Rule 1. The tool validates the value, keeps every other byte, and updates the agent in the same call. A direct edit leaves the agent stale and can break the line format. |
-| "I'll fix `effort:` in the agent file, since that's what Claude Code reads" | The next sync or `/aod.update` reverts it to `aod.models.yaml`'s value. Change the setting with `--set`, and the agent file follows. |
-| "The request says 'cheaper', so I'll pick `haiku`" | Step 5: a value the person didn't name isn't mappable. Show the allowed values and the current value, and let them choose. |
-| "Another line is broken; `--skip-invalid` will get my change through" | Step 4: `--skip-invalid` with `--set` is only for repairing this agent's own broken line. On anyone else's line it would hide the problem the person needs to fix. |
-| "The run failed, so nothing changed" | Step 6: if a `✓ aod.models.yaml` line printed, the settings line did change. Say what changed and what didn't. |
-| "The two files disagree; I'll sync so they match" | Step 2: a `differs` mismatch needs the person's choice. Syncing without asking throws away a deliberate agent-file edit. |
-| "Moving the architect to `sonnet` is a mistake; I'll refuse" | Hard Rule 5. No tier is blocked. Mention the guidance once, then make the change. |
-
-## Red Flags
-
-- An Edit, Write, `sed` or heredoc that touches `aod.models.yaml` or an agent file's frontmatter during `/aod.models`.
-- More than one `--set` for a single-change request, or a `--set` with no request or yes behind it.
-- `sync <agent>` or `--set` run for a `differs` agent before the person answered the two-way question.
-- `--skip-invalid` used when the only invalid line isn't the target agent's own line.
-- A report that says "nothing was changed" after the output showed a `✓` line.
-- "Commit both when ready." printed after `Nothing to change.` or a run with no `✓` line.
-- A warning or refusal about a tier choice.
-
 ## References
 
 - Guide: `docs/guides/MODEL_EFFORT_CONFIG.md`

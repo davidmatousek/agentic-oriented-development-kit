@@ -30,11 +30,7 @@ Scans completed PRDs in `docs/product/02_PRD/`, aggregates feature data, and sca
 
 ## Step 2: Determine Quarter
 
-1. Parse current date to determine the quarter:
-   - Jan-Mar → Q1
-   - Apr-Jun → Q2
-   - Jul-Sep → Q3
-   - Oct-Dec → Q4
+1. Determine the current calendar quarter from today's date.
 2. Format as `YYYY-QN` (e.g., `2026-Q1`)
 3. If `$ARGUMENTS` contains a quarter override (e.g., `2026-Q2`), use that instead
 4. Check if `docs/product/03_Product_Roadmap/{quarter}.md` already exists

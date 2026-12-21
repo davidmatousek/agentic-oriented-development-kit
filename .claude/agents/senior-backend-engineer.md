@@ -248,7 +248,7 @@ This agent defers to:
 
 Framework: {{BACKEND_FRAMEWORK}} + TypeScript | Database: {{DATABASE}} ({{DATABASE_PROVIDER}}) | ORM: Prisma | Auth: JWT | Logging: Pino
 
-See: docs/architecture/00_Tech_Stack/tech-stack.md
+See: docs/architecture/00_Tech_Stack/README.md
 
 ---
 

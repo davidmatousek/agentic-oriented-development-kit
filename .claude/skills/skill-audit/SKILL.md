@@ -63,7 +63,7 @@ Compute the score exactly as specified in the rubric's Scoring model section (10
 
 ### Step 5: Report
 
-ALWAYS use this structure:
+Use this structure:
 
 ```markdown
 # Skill Audit: {name}
