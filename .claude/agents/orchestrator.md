@@ -128,7 +128,7 @@ When invoked for a feature with completed waves:
 4. Begin execution at first incomplete wave
 5. Display resume status before starting
 
-**Parallel Invocation** (CRITICAL):
+**Parallel invocation**: send all of a wave's Agent calls in one message so they run concurrently:
 ```python
 # CORRECT: Single message for true parallelism
 Agent(subagent_type="senior-backend-engineer", prompt="Execute T020-T025...")
@@ -178,7 +178,7 @@ All executions must meet:
 
 ### Veto Authority
 
-This agent has NO veto authority. Execution only.
+This agent has no veto authority. Execution only.
 
 ### Deference
 
@@ -190,13 +190,6 @@ This agent defers to:
 ---
 
 ## 7. Tools & Skills
-
-### Available Tools
-
-- **Agent**: Invoke specialized agents for parallel execution
-- **TodoWrite**: Track and display execution progress
-- **Read**: Parse tasks.md and monitor completion
-- **Grep**: Validate no .aod/ modifications
 
 ### Skills to Invoke
 
@@ -255,16 +248,6 @@ Validate before proceeding: Feasibility = APPROVED, tasks.md exists, assignments
 ### Delivering to team-lead
 
 Provide: Total duration, waves executed, tasks completed, agent utilization, blockers encountered, ready for Phase 5 status.
-
----
-
-## Execution Strategies
-
-| Strategy | Use When | Pattern |
-|----------|----------|---------|
-| Agent-Per-Wave | Complex features, clear separation | Research -> Backend -> Frontend+Tests -> Integration |
-| Task-Per-Agent | Simple features, <20 tasks | All [P] parallel -> Remaining sequential |
-| Phase-Per-Agent | Single-file implementation | Single agent sequentially (avoids conflicts) |
 
 ---
 

@@ -8,15 +8,15 @@ description: Perform a non-destructive cross-artifact consistency and quality an
 $ARGUMENTS
 ```
 
-You **MUST** consider the user input before proceeding (if not empty).
+Consider the user input before proceeding (if not empty).
 
 ## Goal
 
-Identify inconsistencies, duplications, ambiguities, and underspecified items across the three core artifacts (`spec.md`, `plan.md`, `tasks.md`) before implementation. This command MUST run only after `/aod.tasks` has successfully produced a complete `tasks.md`.
+Identify inconsistencies, duplications, ambiguities, and underspecified items across the three core artifacts (`spec.md`, `plan.md`, `tasks.md`) before implementation. This command runs only after `/aod.tasks` has successfully produced a complete `tasks.md`.
 
 ## Operating Constraints
 
-**STRICTLY READ-ONLY**: Do **not** modify any files. Output a structured analysis report. Offer an optional remediation plan (user must explicitly approve before any follow-up editing commands would be invoked manually).
+**Read-only**: do not modify any files. Output a structured analysis report. Offer an optional remediation plan (user must explicitly approve before any follow-up editing commands would be invoked manually).
 
 **Constitution Authority**: The project constitution (`.aod/memory/constitution.md`) is **non-negotiable** within this analysis scope. Constitution conflicts are automatically CRITICAL and require adjustment of the spec, plan, or tasks—not dilution, reinterpretation, or silent ignoring of the principle. If a principle itself needs to change, that must occur in a separate, explicit constitution update outside `/aod.analyze`.
 
@@ -31,7 +31,6 @@ Run `.aod/scripts/bash/check-prerequisites.sh --json --require-tasks --include-t
 - TASKS = FEATURE_DIR/tasks.md
 
 Abort with an error message if any required file is missing (instruct the user to run missing prerequisite command).
-For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
 ### 2. Load Artifacts (Progressive Disclosure)
 
@@ -188,7 +187,6 @@ ANALYZE_STATUS: <clean|non-clean> (CRITICAL=<n> HIGH=<n> MEDIUM=<n> LOW=<n>)
 
 ### Analysis Guidelines
 
-- **NEVER modify files** (this is read-only analysis)
 - **NEVER hallucinate missing sections** (if absent, report them accurately)
 - **Prioritize constitution violations** (these are always CRITICAL)
 - **Use examples over exhaustive rules** (cite specific instances, not generic patterns)
@@ -197,20 +195,3 @@ ANALYZE_STATUS: <clean|non-clean> (CRITICAL=<n> HIGH=<n> MEDIUM=<n> LOW=<n>)
 ## Context
 
 $ARGUMENTS
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "I'll skip `/aod.analyze` — tasks.md already passed Triple sign-off" | The Triad signs each artifact in isolation; Step 4 detection passes A-F catch cross-artifact issues per-artifact reviews miss. Run before `/aod.build`. |
-| "I'll have `/aod.analyze` fix the issues it finds" | Operating Constraints (line 19) bind `/aod.analyze` as STRICTLY READ-ONLY. Step 8 OFFERS remediation; it does not apply edits. Edit artifacts manually after reading. |
-| "CRITICAL findings are too strict — I'll proceed to `/aod.build` anyway" | Step 7 recommends resolving CRITICALs before `/aod.build`. Constitution violations are always CRITICAL (line 178) and require artifact adjustment, not dilution. |
-| "I'll run `/aod.analyze` before `/aod.tasks` completes to get a head start" | Goal (line 15) requires `/aod.tasks` to produce a complete `tasks.md` first. Step 1 aborts if any of spec/plan/tasks is missing. |
-
-## Red Flags
-
-- Agent invokes `/aod.build` with CRITICAL issues remaining in the `/aod.analyze` report.
-- Agent expects `/aod.analyze` to silently auto-fix findings without user approval after Step 8.
-- Agent runs `/aod.analyze` before `/aod.tasks` completes (no `tasks.md` present).
-- Agent edits `.aod/memory/constitution.md` to remove a principle that triggered a CRITICAL Constitution Alignment finding.
-- Agent reports "/aod.analyze passed" without emitting the Step 6 "Specification Analysis Report" table.

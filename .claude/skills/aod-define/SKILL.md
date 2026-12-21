@@ -651,7 +651,7 @@ If a GitHub Issue was selected as the source (Step 1, Backlog Source Check), rea
 - **Issue interface contract** → PRD Functional Requirements / Integration Requirements
 - **Issue Definition of Done** → PRD Success Criteria / Scope boundaries
 
-**Do NOT generate these sections from scratch when the GitHub Issue already provides them.** Build on what exists — refine, expand, and structure into PRD format, but never drop or summarize away detail that the user provided.
+Do not generate these sections from scratch when the GitHub Issue already provides them. Build on what exists — refine, expand, and structure into PRD format, but never drop or summarize away detail that the user provided.
 
 ### Step 2: Draft PRD Sections
 
@@ -862,32 +862,6 @@ Product Manager validates tasks.md ensures:
 - Given-When-Then format for every user story
 
 ---
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "Strategic Alignment is fluff — I'll skip vision and OKR links" | Step 1 (line 595) requires reading product-vision.md and OKRs; the PRD structure (line 73) reserves a section for both. |
-| "I drafted from scratch — the GitHub Issue body is just a summary" | Step 1b (line 626) treats Issue stories, ACs, and DoD as primary input; do NOT regenerate or summarize away detail. |
-| "Sign-offs can land asynchronously after hand-off to /aod.spec" | Step 4 (line 712) requires sign-offs before approval; Step 5 (line 721) gates handoff on approved status. |
-| "Open Questions belong in spec.md — I'll leave the PRD section empty" | PRD Structure (line 480) reserves the Open Questions section; Quality Checklist (line 677) requires capturing them. |
-| "Architect baseline review is for infrastructure PRDs only — I'll skip" | Step 1 (line 607) mandates reading architecture/README and deployment-environments docs before drafting the PRD. |
-| "feasibility-check.md is only needed for Infrastructure PRDs" | Step 4b requires feasibility-check.md for ALL defines (Feature and Infrastructure). Only architect-baseline.md is conditionally emitted (Infrastructure/deployment or explicit opt-in). |
-| "I'll emit architect-baseline.md for every define to be thorough" | constitution.md:533 scopes architect-baseline to "deployment PRDs." Emitting it silently for Feature defines is mandate expansion — the emission gate is hard. |
-| "The estimate block in feasibility-check.md is optional" | Step 4b requires the estimate block on every feasibility-check (floor/planning/ceiling); T027 reads `estimate.planning_days` to derive the PRD timeline. Omitting it breaks the timeline-derivation dependency. |
-
-## Red Flags
-
-- Agent invokes Triad review without loading `.aod/memory/constitution.md` per Step 4 (line 707).
-- Agent's PRD lacks the Approval Status table (line 555) populated for all three Triad roles.
-- Agent skips Step 1 git log search (line 610) for recent feature completions and reinvents existing work.
-- Agent declares the PRD READY while Quality Checklist Alignment items (line 679) remain unchecked.
-- Agent omits source.idea_id from frontmatter despite a backlog Issue selection per Step 1 (line 619).
-- Agent maps PRD → Spec sections without consulting the table at line 734, dropping required sections.
-- Agent completes a define (Feature or Infrastructure) without writing `feasibility-check.md` to `specs/{feature-id}/` per Step 4b.
-- Agent writes `architect-baseline.md` for a Feature define without explicit user opt-in (constitution.md:533 gate).
-- Agent writes a governance artifact without the §1 YAML frontmatter (`artifact`, `feature_id`, `owner`, `date`, `prd_number`, `status`; plus `estimate` block on feasibility-check).
-- Agent writes governance artifacts where `feature_id != prd_number` (must match — both are the zero-padded GitHub Issue number).
 
 ---
 

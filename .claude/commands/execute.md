@@ -8,7 +8,7 @@ description: Execute ad-hoc tasks with automatic agent assignment and parallel o
 $ARGUMENTS
 ```
 
-You **MUST** consider the user input before proceeding (if not empty).
+Consider the user input before proceeding (if not empty).
 
 ## Overview
 
@@ -22,7 +22,7 @@ Execute ad-hoc tasks with automatic agent assignment and parallel orchestration.
 
 ## Agent Assignment
 
-See **[Agent Registry](.claude/agents/)** for task-to-agent mapping.
+Agent definitions are in `.claude/agents/`. Map tasks to agents with this table.
 
 | Pattern | Agent |
 |---------|-------|
@@ -42,10 +42,10 @@ See **[Agent Registry](.claude/agents/)** for task-to-agent mapping.
 ## Workflow
 
 ### Step 1: Parse Tasks
-Split user input by "and", ",", "then", ";" into discrete tasks. Classify each by keywords from the Agent Registry.
+Break the request into discrete tasks. A task depends on another when it needs that task's output or the user orders them ("then", "after"). Classify each by keywords from the Agent Assignment table.
 
 ### Step 2: Assign Agents
-Map each task to primary agent using the Agent Registry table.
+Map each task to primary agent using the Agent Assignment table.
 
 ### Step 3: Compute Waves
 - **Wave 1**: Tasks with no dependencies (can run in parallel)

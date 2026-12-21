@@ -287,6 +287,8 @@ The **Downstream Update Bootstrap + Placeholder Migration** feature (PR #153, fe
 
 ## Feature 158 Additions (2026-05-01)
 
+> **Note**: the tables were removed by #210. The text below is the F158 delivery record.
+
 The **Anti-Rationalization Tables for AOD Command/Skill Files** feature (PR #159, feature branch `158-anti-rationalization-tables` squash-merged on 2026-05-01, merge commit `75004cd`) added `## Common Rationalizations` and `## Red Flags` sections to 18 AOD command/skill files under `.claude/commands/` and `.claude/skills/`. The pattern is adapted from [addyosmani/agent-skills `docs/skill-anatomy.md`](https://github.com/addyosmani/agent-skills/blob/main/docs/skill-anatomy.md). This is a **markdown-only governance content** feature with **zero infrastructure surface area**:
 
 - **No CI workflow changes**: `.github/workflows/manifest-coverage.yml` (F129) and `.github/workflows/extract-coverage.yml` (F128) continue to apply unchanged. The 18 modified files were already covered by existing manifest rules — no `.aod/template-manifest.txt` edits required. `scripts/extract-classification.txt` was regenerated on the feature branch (`chore(158): regenerate extract-classification snapshot`) to acknowledge the additive content; `bash scripts/check-extract-coverage.sh` returns rc=0 against merged main.
@@ -339,6 +341,20 @@ The **Native Enforcement** feature (PR #240, branch `209-native-enforcement`) mo
 - **No staging, production or deployment-environment changes.** `02_Staging` and `03_Production` READMEs were intentionally left unchanged: the deployment verification steps there already point at `.claude/rules/deployment.md`.
 
 **Adopter action**: install `jq`, check the Claude Code version, and run `bash .aod/scripts/bash/enforcement-check.sh`. Guide: `docs/guides/NATIVE_ENFORCEMENT.md`. Design record: `docs/architecture/02_ADRs/ADR-017-native-enforcement.md`. PRD: `docs/product/02_PRD/209-native-enforcement-2026-12-04.md`. Spec: `specs/209-native-enforcement/`.
+
+---
+
+## Feature 210 Additions (2026-12-21)
+
+The **Prompt Audit** feature (PR #242, branch `210-prompt-audit`) rewrote the prose that Claude Code loads at run time: 14 agent files, 20 command files, 8 rule files, 24 skill files and `CLAUDE.md` (67 files, about 400 lines added and 1,380 removed). It is a **markdown-only content change** with **zero infrastructure surface area**:
+
+- **No CI workflow, script, Makefile or hook changes**: no file under `.github/`, `.aod/scripts/`, `.claude/hooks/` or `Makefile` changed, and no `.sh` file under `.claude/` changed. `manifest-coverage.yml`, `extract-coverage.yml` and `stack-contract.yml` apply unchanged.
+- **Classification snapshot only**: `scripts/extract-classification.txt` gained rows for the new feature files (`make extract-classify`), which is the only change `extract-coverage.yml` needs to see. Evidence: `check-extract-coverage.sh` exit 0 at every wave close (`specs/210-prompt-audit/metrics.md`, SC-011).
+- **Feature check scripts do not ship**: the count and proxy checks live under `specs/210-prompt-audit/checks/`. `specs/**` is `user` in `.aod/template-manifest.txt` and extract-excluded, so adopters never receive them and no CI job runs them.
+- **No env vars, secrets, services, Docker or deployment-environment changes.** `01_Local`, `02_Staging` and `03_Production` READMEs were intentionally left unchanged.
+- **Stale record**: the F158 section above describes the `## Common Rationalizations` and `## Red Flags` tables that this feature removed. It stays as the F158 delivery record.
+
+**Adopter action**: none at the DevOps layer. `make update` delivers the rewritten prompt files through the standard manifest-driven sync, and no exit code or CI invocation changes. PRD: `docs/product/02_PRD/210-prompt-audit-2026-12-05.md`. Spec and evidence: `specs/210-prompt-audit/`.
 
 ---
 

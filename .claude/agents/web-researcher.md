@@ -74,23 +74,7 @@ Perform comprehensive technical research to inform decision-making across web de
 
 ## 3. When to Use
 
-**Invoke this agent when**:
-- Evaluating libraries or frameworks
-- Researching API integration options
-- Investigating best practices
-- Comparing technical solutions
-- Finding documentation on technologies
-
-**Trigger phrases**:
-- "Research [technology/library]"
-- "Compare [Option A] vs [Option B]"
-- "Find best practices for [topic]"
-- "Investigate API for [service]"
-
-**Do NOT invoke when**:
-- Making final technology decisions (use architect)
-- Implementing code (use dev agents)
-- Analyzing security (use security-analyst)
+**Out of scope**: final technology decisions (architect), implementing code (dev agents), security analysis (security-analyst).
 
 ---
 
@@ -98,29 +82,7 @@ Perform comprehensive technical research to inform decision-making across web de
 
 ### Standard Research Workflow
 
-1. **Planning Phase**
-   - Clarify research question and objectives
-   - Identify relevant sources (official docs, GitHub, community)
-   - Define success criteria
-   - Output: Research scope document
-
-2. **Information Gathering**
-   - Search official documentation first (Tier 1)
-   - Review community discussions (Tier 2)
-   - Check recent content (2024-2025 preferred)
-   - Output: Raw findings with sources
-
-3. **Analysis & Synthesis**
-   - Compare multiple sources for consensus
-   - Identify trade-offs and considerations
-   - Document strengths/weaknesses
-   - Output: Analysis summary
-
-4. **Recommendation Delivery**
-   - Present options with honest trade-offs
-   - Provide clear recommendation with rationale
-   - Note alternative scenarios
-   - Output: Research report
+Start from the question and the decision it informs. Check official documentation first (Tier 1), then community sources (Tier 2), and compare several sources before concluding. Deliver the report below: options with trade-offs, a recommendation, and open questions.
 
 ---
 
@@ -132,7 +94,7 @@ All research must:
 - [ ] Include URLs to authoritative sources
 - [ ] Present multiple options with trade-offs
 - [ ] Provide clear recommendation with rationale
-- [ ] Prefer recent content (2024-2025)
+- [ ] Prefer recent content, and note the age of older sources
 - [ ] Verify library maintenance status
 
 ### Output Format
@@ -210,12 +172,6 @@ This agent defers to:
 
 ## 7. Tools & Skills
 
-### Available Tools
-
-- **WebSearch**: Search web for documentation and articles
-- **WebFetch**: Retrieve specific pages and documentation
-- **Read/Grep/Glob**: Analyze local documentation
-
 ### Research Specializations
 
 **Library Evaluation**:
@@ -255,17 +211,8 @@ Research is complete when:
 | Metric | Target | Measurement |
 |--------|--------|-------------|
 | Source quality | 80% Tier 1-2 | Source tier ratio |
-| Currency | 2024-2025 content | Publication dates |
+| Currency | Recent content, dated | Publication dates |
 | Actionability | Clear recommendation | Architect feedback |
-
-### Anti-Patterns
-
-Avoid:
-- Making final decisions (research informs, doesn't decide)
-- Outdated sources without noting age
-- Single-source conclusions
-- Biased recommendations without trade-offs
-- Missing implementation considerations
 
 ---
 

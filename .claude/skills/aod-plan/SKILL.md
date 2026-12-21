@@ -18,7 +18,7 @@ With 1M context, all three artifacts and their reviews fit comfortably in a sing
 
 0. **Enforcement notice** (non-blocking, always exits 0; skip when the script is absent; skip when `/aod.plan` already printed it this run): `[ -f .aod/scripts/bash/enforcement-check.sh ] && bash .aod/scripts/bash/enforcement-check.sh --notice`. Show its output as is.
 1. Get branch: `git branch --show-current` → extract NNN prefix
-2. If on `main` and a PRD exists (e.g., `docs/product/02_PRD/{NNN}-*.md`), **automatically create the feature branch** (`git checkout -b {NNN}-{kebab-name}`) per git workflow rules. Do NOT ask the user — feature branches are mandatory, not optional.
+2. If on `main` and a PRD exists (e.g., `docs/product/02_PRD/{NNN}-*.md`), **automatically create the feature branch** (`git checkout -b {NNN}-{kebab-name}`) per git workflow rules. Do not ask the user — feature branches are mandatory, not optional.
 3. **Pin the PR mode, then open Draft PR**: After creating the branch, resolve and pin the `pr_per_cycle` mode (both modes write the pin), then push and open a draft PR so work is visible early:
    ```bash
    source .aod/scripts/bash/aod-config.sh
@@ -71,6 +71,8 @@ For each artifact file, apply these rules in order:
 6. **YAML parse error** → status = `not_approved`, emit: "Warning: Could not parse frontmatter in {file}. Re-running {sub-step}."
 
 **Recognized approved statuses**: `APPROVED`, `APPROVED_WITH_CONCERNS`, `BLOCKED_OVERRIDDEN`
+
+An `APPROVED_WITH_CONCERNS` artifact advances the loop, but its concerns must still be addressed before delivery.
 
 ### Step 3b: Read Governance Tier
 
@@ -154,7 +156,7 @@ After each approved sub-step, display a brief status line before advancing:
 ✓ plan.md — PM + Architect approved. Advancing to tasks...
 ```
 
-**Important**: Re-read artifact states after each sub-step. Do NOT assume the next sub-step — the decision table handles edge cases (e.g., plan.md exists but lost dual approval).
+Re-read artifact states after each sub-step. Do NOT assume the next sub-step — the decision table handles edge cases (e.g., plan.md exists but lost dual approval).
 
 ## Edge Cases
 
@@ -168,7 +170,7 @@ then return to /aod.plan.
 ```
 
 ### Direct sub-command invocation
-The orchestrator does NOT block direct invocation of `/aod.spec`, `/aod.project-plan`, or `/aod.tasks`. Those commands work independently — the orchestrator is a convenience layer, not a gatekeeper.
+The orchestrator does not block direct invocation of `/aod.spec`, `/aod.project-plan`, or `/aod.tasks`. Those commands work independently — the orchestrator is a convenience layer, not a gatekeeper.
 
 ### Re-run after rejection
 If a governance gate rejects (e.g., PM requests changes to spec.md), the user fixes issues and re-runs `/aod.plan`. The orchestrator detects the missing/rejected sign-off and re-invokes the correct sub-step, then continues the loop from there.
@@ -191,27 +193,3 @@ If the user previously completed spec.md and plan.md (both approved) and runs `/
 
 ### Updates
 - None (orchestrator reads artifact state, sub-commands write artifacts)
-
----
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "I know what's done, I'll skip re-reading state between sub-steps" | Step 5 Loop point 3 mandates re-read after each sub-step — assumed-state advancement misses lost approvals. |
-| "This branch is small, I'll commit straight to main" | Step 1 point 2 auto-creates the feature branch on main — bypassing it skips the mode pin and the draft PR opened in point 3. |
-| "spec.md exists, the gate must already be green" | Step 4 decision table requires `pm_signoff.status` approved per Step 2 — existence alone routes back to `/aod.spec`. |
-| "Light tier means skip triple sign-off on tasks too" | Step 4 invariant (line 100) keeps tasks.md triple sign-off as the floor for ALL tiers, including Light. |
-| "Approved with concerns is close enough — I'll fix later" | Step 4 recognized list (line 52) treats it as approved, but the concerns must still be addressed before delivery. |
-<!-- pr_per_cycle:single -->
-| "The draft PR body is boilerplate, `Closes #N` can wait (single mode)" | Step 1 point 3 (single mode) requires `Closes #$((10#{NNN}))` and the `aod:pr_per_cycle=single` marker at creation. GitHub closes the issue on merge, and the marker identifies the PR's mode. |
-<!-- /pr_per_cycle:single -->
-
-## Red Flags
-
-- Agent advances past an approved sub-step without re-running Step 4's decision table.
-- Agent invokes `/aod.tasks` directly when plan.md lacks dual sign-off per the Step 4 plan row.
-- Agent skips the mode pin or the draft PR open in Step 1 point 3 because `gh` "felt slow."
-- Agent treats a missing `triad:` block as approved instead of `not_approved` per Step 3 rule 3.
-- Agent reports "Plan stage complete" without all three artifacts hitting the Step 4 final row.
-- Agent ignores the Light-tier note in Step 4 and re-runs `/aod.spec` for a PM sign-off the tier doesn't require.

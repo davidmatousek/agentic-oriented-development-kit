@@ -29,7 +29,7 @@ paths:
 
 # Code Economy Standards
 
-These rules apply to ALL agents that generate or modify code, regardless of stack.
+These rules apply to every agent that generates or modifies code, in any stack.
 Climb the ladder below **before** writing net-new code. The safety carve-outs in Section 1 are hard constraints — do not deviate without explicit user override.
 
 > Adapted from the "laziness ladder" in [ponytail](https://github.com/DietrichGebert/ponytail) (MIT License, © Dietrich Gebert). AOD takes the concept and wording, not the code, and re-anchors rung 1 to `spec.md` for Triad-governed scope.
@@ -48,8 +48,6 @@ The ladder optimizes for *less code*, never *less safety*. These are stated **fi
 | **Security** | Authentication, authorization, secret handling, and least-privilege / deny-by-default are non-negotiable (OWASP). |
 | **Accessibility** | UI changes meet WCAG AA. Accessibility is a requirement, not an enhancement. |
 | **One runnable check** | Non-trivial logic ships with at least one runnable check (test, assertion, or executable example). |
-
-These are inviolable. The ladder begins only after they are satisfied.
 
 ---
 
@@ -71,7 +69,7 @@ Before writing net-new code for any task, climb these rungs **in order** and sto
 
 ## 3. Intentional-Simplification Marker
 
-When you deliberately stop at a low rung — shipping less than the fullest solution because the spec does not (yet) require more — you MAY record the choice with a single-line comment so the next reader knows it was intentional, not an oversight:
+When you deliberately stop at a low rung — shipping less than the fullest solution because the spec does not (yet) require more — you may record the choice with a single-line comment so the next reader knows it was intentional, not an oversight:
 
 ```
 <host-language comment leader> AOD-SIMPLIFICATION: <ceiling> — upgrade: <path>

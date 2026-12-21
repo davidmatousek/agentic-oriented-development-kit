@@ -18,11 +18,7 @@ Scaffolds a quarterly OKR (Objectives and Key Results) document in `docs/product
 
 ## Step 1: Determine Quarter
 
-1. Parse current date to determine the quarter:
-   - Jan-Mar → Q1
-   - Apr-Jun → Q2
-   - Jul-Sep → Q3
-   - Oct-Dec → Q4
+1. Determine the current calendar quarter from today's date.
 2. Format as `YYYY-QN` (e.g., `2026-Q1`)
 3. If `$ARGUMENTS` contains a quarter override (e.g., `2026-Q2`), use that instead
 4. Check if `docs/product/06_OKRs/{quarter}.md` already exists

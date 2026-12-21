@@ -275,7 +275,7 @@ After displaying the state summary (Step 1d), before starting questions, offer:
   - **"Start"** — Begin Question 1
   - **"Skip to Design"** — Skip Part 1 entirely, proceed to Part 2 without modifying `product-vision.md`
 
-When `vision_only = true`: do NOT offer skip — proceed directly to questions.
+When `vision_only = true`: go straight to the questions without the skip offer.
 
 ### Vision Re-Run Handling
 
@@ -403,7 +403,7 @@ Generate `brands/{project_name}/anti-patterns.md` from archetype constraints:
    - **Layout Constraints**: From layout philosophy
    - **Color Constraints**: From palette approach and accessibility notes
 
-3. Each constraint MUST be specific and actionable:
+3. Make each constraint specific enough to check:
    - Good: "Avoid border-radius larger than 6px on rectangular elements" (precision)
    - Good: "Never use sharp corners on any element" (warmth)
    - Bad: "Keep it clean" (not actionable)
@@ -494,7 +494,7 @@ After generating all three files:
    {full content}
    ```
 
-2. Apply show-before-write pattern for ALL files together:
+2. Apply show-before-write pattern for all three files together:
    - **"Write all files"** — Write all three to `brands/{project_name}/`
    - **"Edit a section"** — Ask which file and section to change, apply edit, re-display
    - **"Cancel"** — Skip writing brand files entirely

@@ -12,20 +12,11 @@ Consider user input before proceeding (if not empty).
 
 ## Step 0: Parse --autonomous
 
-1. If `$ARGUMENTS` contains `--autonomous`:
-   - Set `autonomous = true`
-   - Strip `--autonomous` from `$ARGUMENTS` (trim extra whitespace)
-2. Default: `autonomous = false`
+If `$ARGUMENTS` contains `--autonomous`, set `autonomous = true` and strip it and the surrounding whitespace from `$ARGUMENTS`; otherwise `autonomous = false`.
 
 ## Step 0y: Parse --revision
 
-1. If `$ARGUMENTS` contains `--revision`:
-   - Set `revision_mode = true`
-   - Strip `--revision` from `$ARGUMENTS` (trim extra whitespace)
-   - Read `.aod/revision-context.md` for reviewer feedback (contains reviewer name, attempt number, artifact path, and full feedback text)
-   - Store feedback as `revision_feedback`
-   - **Clear governance cache explicitly**: Call `aod_state_clear_governance_cache "plan"` so the upcoming dual review is treated as fresh regardless of mtime-staleness backstop. (Belt-and-suspenders: do NOT rely on the mtime backstop alone.)
-2. Default: `revision_mode = false`
+If `$ARGUMENTS` contains `--revision`, set `revision_mode = true`, strip it and the surrounding whitespace from `$ARGUMENTS`, read the reviewer feedback in `.aod/revision-context.md` into `revision_feedback`, and call `aod_state_clear_governance_cache "plan"` so the next review starts fresh; otherwise `revision_mode = false`.
 
 ## Overview
 
@@ -186,7 +177,7 @@ If a reviewer's `DETAILS` file contains a `## REPRO REQUEST` section (up to 10 c
 
 **Any CHANGES_REQUESTED**:
 1. Display feedback from reviewers who requested changes
-2. Route the revision to the **authoring role** of `plan.md` — the **architect** (the plan's author) proposes revision blocks, and the main session applies them. The architect cannot edit the plan; it writes `.aod/results/architect-{NNN}-plan.revision.md` (one block per target, full replacement content) and returns in the D-6 shape. Do NOT hard-code a non-authoring agent; the author role is derived from the artifact (plan.md → architect).
+2. Route the revision to the **authoring role** of `plan.md` — the **architect** (the plan's author) proposes revision blocks, and the main session applies them. The architect cannot edit the plan; it writes `.aod/results/architect-{NNN}-plan.revision.md` (one block per target, full replacement content) and returns in the D-6 shape. Do not hard-code a non-authoring agent; the author role is derived from the artifact (plan.md → architect).
    - Allowed targets: `plan.md`, `research.md`, `data-model.md`, `quickstart.md` and `contracts/**` under `specs/{NNN}-*/`. **`spec.md` is excluded** (the PM reviews it); a block that targets it is refused.
    - Dry run: `.aod/scripts/bash/apply-revision.sh --dry-run --allow "specs/{NNN}-*/plan.md" --allow "specs/{NNN}-*/research.md" --allow "specs/{NNN}-*/data-model.md" --allow "specs/{NNN}-*/quickstart.md" --allow "specs/{NNN}-*/contracts/**" <revision-file>`, then display the diffs.
    - Interactive: confirm with the user if the dry run printed any warning (shrink or elision); otherwise proceed. `autonomous == true`: proceed.
@@ -291,23 +282,3 @@ Next: /aod.plan
 - [ ] Blockers handled (resolved, overridden, or aborted)
 - [ ] Frontmatter injected with PM + Architect sign-offs
 - [ ] Completion summary displayed
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "I'll run `/aod.project-plan` before the spec's PM sign-off lands — save a step" | Step 1 ("Validate Prerequisites") parses spec frontmatter and requires `triad.pm_signoff.status` ∈ {APPROVED, APPROVED_WITH_CONCERNS, BLOCKED_OVERRIDDEN}. Without PM sign-off, Step 1 errors and exits. |
-| "Architect BLOCKED the plan — I'll re-run with `--autonomous` to push past it" | Step 4 with `autonomous == true` HALTS (line 155) — does NOT auto-override. Override requires interactive justification ≥20 chars. Run interactively or address the veto. |
-| "I'll regenerate the plan from scratch after CHANGES_REQUESTED instead of using `--revision`" | Step 0y `--revision` reads `.aod/revision-context.md` and applies targeted edits to flagged sections only. Regenerating discards reviewer feedback and reruns Phase 0. |
-| "I'll edit the `Next:` line in Step 8 to point at `/aod.tasks`" | Step 8 (line 228) binds `Next:` to `/aod.plan`. The router re-evaluates artifact states and routes to the correct sub-step. Substituting breaks resume-from-rejection. |
-
-## Red Flags
-
-- Agent invokes `/aod.project-plan` while `spec.md` has no `triad.pm_signoff` frontmatter or status is null.
-- Agent overrides a BLOCKED architect verdict while `autonomous == true` instead of halting per Step 4.
-- Agent's Step 8 completion summary shows `Next: /aod.tasks` (or any other command) instead of `Next: /aod.plan`.
-- Agent dispatches Phase 1 design (data-model.md, contracts/) while `research.md` still contains unresolved `NEEDS CLARIFICATION` markers.
-- Agent runs PM and Architect reviews sequentially (two separate messages with one Agent call each) instead of one message with two parallel Agent calls per Step 3.
-- Agent lets the architect or PM write `plan.md` (or any project file) directly instead of returning a revision block for the main session to apply, or applies a block that targets `spec.md`.
-- Agent runs a REPRO REQUEST command without displaying and vetting it first, or runs one under `--autonomous`.
-- Agent regenerates `plan.md` from scratch after a CHANGES_REQUESTED stop without invoking `/aod.project-plan --revision`.

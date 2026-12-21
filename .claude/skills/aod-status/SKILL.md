@@ -10,7 +10,7 @@ user-invocable: false
 
 Utility skill for the AOD Lifecycle. Provides an on-demand snapshot of the project backlog by regenerating BACKLOG.md from GitHub Issues and displaying a summary of items per lifecycle stage.
 
-No governance gates — this is a read-only utility command.
+No governance gates. It writes only BACKLOG.md and project-board columns.
 
 ## How It Works
 

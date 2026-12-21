@@ -12,11 +12,7 @@ Consider user input before proceeding (if not empty).
 
 ## Step 0a: Parse --autonomous
 
-1. If `$ARGUMENTS` contains `--autonomous`:
-   - Set `autonomous = true`
-   - Strip `--autonomous` from `$ARGUMENTS` (trim extra whitespace)
-2. If `$ARGUMENTS` does NOT contain `--autonomous`:
-   - Set `autonomous = false`
+If `$ARGUMENTS` contains `--autonomous`, set `autonomous = true` and strip it and the surrounding whitespace from `$ARGUMENTS`; otherwise `autonomous = false`.
 
 ## Overview
 
@@ -24,13 +20,15 @@ Post-delivery quality review for the completed feature. This is Stage 6 of the A
 lifecycle — the one stage designed for human judgment. Each step presents findings
 interactively and commits only what the human approves.
 
+`--autonomous` is for runs driven by the `aod.run` orchestrator; an interactive run pauses at each gate and reviews every change itself.
+
 **Flow (split mode)**: Validate context → Branch → Code simplification → Docs-lint → CHANGELOG → API sync → KB review → PR squash-merge → Report
 
 <!-- pr_per_cycle:single -->
 **Flow (single mode)**: Validate context → Resolve and enter the feature branch → Code simplification → Docs-lint → CHANGELOG → API sync → KB review → Post-refactor verification (Step 5b) → Closeout: prepare, merge once through `pr-closeout.sh`, upstream sync → Report
 <!-- /pr_per_cycle:single -->
 
-**IMPORTANT**: Execute ALL steps 0–7 sequentially. Do not stop or wait for further instructions between steps. After completing each step (including user interaction), immediately proceed to the next step until the Step 7 Report is displayed.
+Run Steps 0–7 in order without pausing for further instructions between them. After completing each step (including user interaction), proceed to the next step until the Step 7 Report is displayed.
 
 <!-- pr_per_cycle:single -->
 **IMPORTANT (single mode)**: Execute ALL steps 0–7 sequentially, including Step 5b (between Step 5 and Step 6), under the same no-stop rule. In single mode Step 0b is not executed.
@@ -434,36 +432,4 @@ Re-verification: {see below}
 - `not re-verified (no test command available)`
 - `not needed (no refactor commits)`
 - `unknown` (the Step 0 `MERGED` path, where Step 5b did not run in this session)
-<!-- /pr_per_cycle:single -->
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "Feature is delivered — I'll skip `/aod.document` and let the user run it later" | Without it, the Step 3 CHANGELOG, Step 4 OpenAPI sync, and Step 5 KB review drift from merged code. Run immediately after `/aod.deliver`. |
-| "I'll pause between Step 1 (simplify) and Step 2 (docs-lint) to let the user verify" | Important note requires steps 0-7 to execute sequentially without stops. The AskUserQuestion at each step IS the gate; pausing stalls the flow. |
-| "I'll run `/aod.document --autonomous` to skip the AskUserQuestion prompts" | `--autonomous` (Step 0a) auto-accepts decisions at Steps 1c, 2b, 3b, 4b, 5, and 6. Reserved for `aod.run` orchestrator runs; pause at each gate interactively. |
-| (split mode) "I'll run `/aod.document` directly on the feature branch instead of `{NNN}-document-stage`" | Step 0b creates `{NNN}-document-stage` from main. Feature-branch use mixes build and post-delivery commits and breaks the Step 6 squash-merge. |
-
-<!-- pr_per_cycle:single -->
-| Rationalization (single mode) | Reality |
-|---|---|
-| "Single mode: I'll create a `{NNN}-document-stage` branch anyway" | Single mode works on the feature branch and the one PR. Step 0 (single mode) checks it out; a second branch means a second PR. |
-| "Step 5b can be skipped; I only changed docstrings" | Step 6 `prepare` independently refuses to continue unless every code-touching commit is verified. Run Step 5b on every entry. |
-<!-- /pr_per_cycle:single -->
-
-## Red Flags
-
-- (split mode) Agent invokes `/aod.document` on a feature branch whose build commits are not yet merged to main.
-- Agent stops mid-flow between Steps 0-7 waiting for instructions despite the IMPORTANT "Do not stop" rule.
-- Agent runs `--autonomous` outside an `aod.run` orchestrator context and rubber-stamps every Step 1-5 change.
-- (split mode) Agent skips Step 0b branch creation and commits directly on the feature branch.
-- Agent reports "DOCUMENT STAGE COMPLETE" without producing the Step 7 per-stage Results breakdown.
-
-<!-- pr_per_cycle:single -->
-- (single mode) Agent merges outside `pr-closeout.sh`, or runs a merge command by hand.
-- (single mode) Agent creates a `{NNN}-document-stage` branch or a second PR.
-- (single mode) Agent checks out the feature branch before the `--untracked-files=no` clean-tree check.
-- (single mode) Agent skips Step 5b on re-entry, or offers the merge after a `tests_failed` halt.
-- (single mode) Agent sets the stage label with the PR number instead of the issue number.
 <!-- /pr_per_cycle:single -->

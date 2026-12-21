@@ -6,7 +6,7 @@ description: View lifecycle stage summary and regenerate BACKLOG.md from GitHub 
 
 On-demand backlog snapshot and lifecycle stage summary. Regenerates BACKLOG.md from GitHub Issues and displays item counts per lifecycle stage.
 
-**No governance gates** — this is a read-only utility command.
+**No governance gates.** This utility reconciles the project board, regenerates BACKLOG.md and reports counts; it changes no feature artifacts.
 
 ## Execute
 

@@ -12,20 +12,11 @@ Consider user input before proceeding (if not empty).
 
 ## Step 0: Parse --autonomous
 
-1. If `$ARGUMENTS` contains `--autonomous`:
-   - Set `autonomous = true`
-   - Strip `--autonomous` from `$ARGUMENTS` (trim extra whitespace)
-2. Default: `autonomous = false`
+If `$ARGUMENTS` contains `--autonomous`, set `autonomous = true` and strip it and the surrounding whitespace from `$ARGUMENTS`; otherwise `autonomous = false`.
 
 ## Step 0y: Parse --revision
 
-1. If `$ARGUMENTS` contains `--revision`:
-   - Set `revision_mode = true`
-   - Strip `--revision` from `$ARGUMENTS` (trim extra whitespace)
-   - Read `.aod/revision-context.md` for reviewer feedback (contains reviewer name, attempt number, artifact path, and full feedback text)
-   - Store feedback as `revision_feedback`
-   - **Clear governance cache explicitly**: Call `aod_state_clear_governance_cache "tasks"` so the upcoming triple review is treated as fresh regardless of mtime-staleness backstop. (Belt-and-suspenders: do NOT rely on the mtime backstop alone.)
-2. Default: `revision_mode = false`
+If `$ARGUMENTS` contains `--revision`, set `revision_mode = true`, strip it and the surrounding whitespace from `$ARGUMENTS`, read the reviewer feedback in `.aod/revision-context.md` into `revision_feedback`, and call `aod_state_clear_governance_cache "tasks"` so the next review starts fresh; otherwise `revision_mode = false`.
 
 ## Overview
 
@@ -102,7 +93,7 @@ Context for task generation: $ARGUMENTS
 
 ## Task Generation Rules
 
-**CRITICAL**: Tasks MUST be organized by user story to enable independent implementation and testing.
+Tasks MUST be organized by user story to enable independent implementation and testing.
 
 **Tests are OPTIONAL**: Only generate test tasks if explicitly requested in the feature specification or if user requests TDD approach.
 
@@ -171,7 +162,7 @@ Every task MUST strictly follow this format:
 ### Phase Structure
 
 - **Phase 1**: Setup (project initialization)
-- **Phase 2**: Foundational (blocking prerequisites - MUST complete before user stories)
+- **Phase 2**: Foundational (blocking prerequisites - must complete before user stories)
 - **Phase 3+**: User Stories in priority order (P1, P2, P3...)
   - Within each story: Tests (if requested) → Models → Services → Endpoints → Integration
   - Each phase should be a complete, independently testable increment
@@ -244,7 +235,7 @@ If a reviewer's `DETAILS` file contains a `## REPRO REQUEST` section (up to 10 c
 
 **Any CHANGES_REQUESTED**:
 1. Display feedback from reviewers who requested changes
-2. Route the revision to the **authoring role** of `tasks.md` — the **team-lead** (the tasks/assignments author) proposes the changes, and the main session applies them. The team-lead writes a revision file `.aod/results/team-lead-{NNN}-tasks.revision.md` (one block per target, full replacement content) and returns in the D-6 shape. Do NOT hard-code the architect here; the author role is derived from the artifact (tasks.md → team-lead).
+2. Route the revision to the **authoring role** of `tasks.md` — the **team-lead** (the tasks/assignments author) proposes the changes, and the main session applies them. The team-lead writes a revision file `.aod/results/team-lead-{NNN}-tasks.revision.md` (one block per target, full replacement content) and returns in the D-6 shape. Do not hard-code the architect here; the author role is derived from the artifact (tasks.md → team-lead).
    - Dry run: `.aod/scripts/bash/apply-revision.sh --dry-run --allow "specs/{NNN}-*/tasks.md" --allow "specs/{NNN}-*/agent-assignments.md" <revision-file>`, then display the diffs.
    - Interactive: confirm with the user if the dry run printed any warning (shrink or elision); otherwise proceed. `autonomous == true`: proceed.
    - Apply: re-run the same command with `--yes` in place of `--dry-run`. A non-zero exit means nothing (exit 1) or only part (exit 4) was written: stop and report it.
@@ -378,7 +369,7 @@ ANALYZE_STATUS: <clean|non-clean> (CRITICAL=<n> HIGH=<n> MEDIUM=<n> LOW=<n>)
 
 ### On NON-CLEAN: Route to Human (CHANGES_REQUESTED handling)
 
-A non-clean result MUST NOT hard-block, auto-veto, or silently proceed. Route through the CHANGES_REQUESTED handling defined in `.claude/skills/aod-run/references/governance.md` lines 151-227:
+A non-clean result must not hard-block, auto-veto, or silently proceed. Route through the CHANGES_REQUESTED handling defined in `.claude/skills/aod-run/references/governance.md` lines 151-227:
 
 1. **Display rejection information** (governance.md §"Display rejection information"):
 
@@ -446,24 +437,3 @@ Next: /aod.build {feature_number}
 - [ ] agent-assignments.md created by the main session from the team-lead's revision block
 - [ ] `ro-classify.sh --check` exits 0
 - [ ] Completion summary displayed
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "I'll run `/aod.tasks` before the architect signs off the plan" | Step 1 ("Validate Prerequisites") requires `triad.architect_signoff.status` ∈ {APPROVED, APPROVED_WITH_CONCERNS, BLOCKED_OVERRIDDEN} (line 39). Without architect sign-off, Step 1 errors and exits. |
-| "Team-Lead BLOCKED on timeline grounds — I'll override since I think we can hit it" | Step 4 binds Team-Lead to timeline (line 206). In `autonomous == true`, Step 4 HALTS (line 207). Compress scope or timeline. |
-| "I'll let team-lead invent agent names like `file-agent` for clarity" | Step 6 (line 252) requires exact names from the 12-agent Agent Roster. Invented names break `/aod.build`'s `subagent_type` lookup; the wave never runs. |
-| "I'll edit Step 7's `Next:` line to `/aod.deliver` since the user knows what to run" | Step 7 Re-ground rule (line 287) binds `Next:` to `/aod.build {feature_number}`. The build orchestrator depends on this resume contract. |
-
-## Red Flags
-
-- Agent invokes `/aod.tasks` while `plan.md` has only PM sign-off (architect_signoff null or CHANGES_REQUESTED).
-- Agent's `agent-assignments.md` uses agent names not in the Step 6 Agent Roster (e.g., `file-agent`, `doc-agent`, `qa-agent`).
-- Agent's Step 7 completion summary shows `Next: /aod.deliver` or any non-`/aod.build` command.
-- Agent runs the three Triad reviews sequentially (three messages with one Agent call each) instead of one message with three parallel Agent calls per Step 3.
-- Agent overrides a Multiple-BLOCKED cross-domain conflict while `autonomous == true` instead of halting per Step 4 line 215.
-- Agent lets a reviewer (team-lead, architect, product-manager, code-reviewer) write `tasks.md` or `agent-assignments.md` directly, or assigns a reviewer a task without `[RO]`.
-- Agent runs a REPRO REQUEST command without displaying and vetting it first, or runs one under `--autonomous`.
-- Agent skips `ro-classify.sh --check` after Step 6.
-- Agent regenerates `tasks.md` from scratch after CHANGES_REQUESTED instead of running `/aod.tasks --revision` (Step 0y).

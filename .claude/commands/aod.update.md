@@ -128,7 +128,7 @@ Show the section verbatim; each row explains itself. Two of its footer lines mat
 
 ## Step 3: Interpret Exit Codes
 
-The pipeline uses a stable exit-code contract (see `specs/129-downstream-template-update/contracts/cli-contract.md`):
+The pipeline uses a stable exit-code contract:
 
 | Code | Meaning | What to Report |
 |------|---------|----------------|
@@ -181,7 +181,4 @@ Outcome:   <success | already up to date | declined | failed>
 
 ## References
 
-- Full CLI contract: `specs/129-downstream-template-update/contracts/cli-contract.md`
-- Manifest schema: `specs/129-downstream-template-update/contracts/manifest-schema.md`
-- Version pin schema: `specs/129-downstream-template-update/contracts/version-schema.md`
-- Adopter walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md` (Wave 6)
+- Adopter walkthrough: `docs/guides/DOWNSTREAM_UPDATE.md`

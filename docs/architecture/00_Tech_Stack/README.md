@@ -307,9 +307,11 @@ See [downstream-update-architecture.md](../01_system_design/downstream-update-ar
 
 ### Anti-Rationalization Tables — Markdown Content Convention (Feature 158)
 
+> **Note**: the tables were removed by #210. The convention is retired; the text below is the F158 delivery record.
+
 **Purpose**: 18 in-scope AOD command/skill files (11 commands at `.claude/commands/aod.{spec,plan,project-plan,tasks,build,deliver,document,clarify,analyze,define,discover}.md` + 7 skills at `.claude/skills/~aod-{spec,plan,project-plan,build,deliver,define,discover}/SKILL.md`) ship two new H2 sections — `## Common Rationalizations` (2-column markdown table) and `## Red Flags` (markdown bullet list) — that prime the loaded command/skill at invocation time with file-specific shortcut narratives, concrete consequences, and observable-behavior reviewer audit checklists.
 
-**Post-F219 scope** (2026-11-28): Feature 219 deleted the dead `~aod-build` and `~aod-project-plan` skills, so 16 files now carry the sections: the same 11 commands plus 5 skills at `.claude/skills/~aod-{spec,plan,deliver,define,discover}/SKILL.md`. The `/aod.build` and `/aod.project-plan` command files keep theirs. The original 18-file set above is kept as the F158 delivery record.
+**Post-F219 scope** (2026-11-28): Feature 219 deleted the dead `~aod-build` and `~aod-project-plan` skills, so 17 files carried the sections: 12 commands plus 5 skill files (4 `SKILL.md` files and `.claude/skills/aod-deliver/references/edge-cases.md`). The `/aod.build` and `/aod.project-plan` command files keep theirs. The original 18-file set above is kept as the F158 delivery record.
 
 **Content-only delta — no new dependencies, no new scripts, no new exit codes**: F158 is strictly additive markdown. Every verification check uses pre-existing POSIX `grep` + `awk` (already hard kit dependencies for AOD scripts). The 4 forward-CI audits documented in [retro.md](../../../specs/158-anti-rationalization-tables/retro.md) use only POSIX BRE + portable `awk` one-liners (NO `-P`, NO `-z`, NO PCRE) — confirmed working on BSD grep (macOS), GNU grep (Linux/CI), and BusyBox per AD-003 / SC-003.
 
@@ -322,7 +324,7 @@ See [downstream-update-architecture.md](../01_system_design/downstream-update-ar
 
 **Layer split** (AD-005, validated at delivery): command files host invocation-level rationalizations (flags, modes, routing, arguments); skill files host execution-level rationalizations (steps, gates, sign-offs, artifacts). No same-layer pair MAY host the same Rationalization verbatim — the Wave 6 T025 dedupe pass enforces this.
 
-**Adopter sync**: Both `.claude/commands/` and `.claude/skills/` are `owned` opaque overwrites under the F129 manifest. Clean adopter sync via `make update`; F129 conflict-resolution path applies for adopters with non-trivial local edits to any of the 16 files that carry the sections.
+**Adopter sync**: Both `.claude/commands/` and `.claude/skills/` are `owned` opaque overwrites under the F129 manifest. Clean adopter sync via `make update`; F129 conflict-resolution path applies for adopters with non-trivial local edits to any of the 17 files that carried the sections.
 
 **Pattern source**: Adapted from [addyosmani/agent-skills `docs/skill-anatomy.md`](https://github.com/addyosmani/agent-skills/blob/main/docs/skill-anatomy.md) per FR-010 Q-001 (single-line attribution lives in `CLAUDE.md` `## Recent Changes`, not as a hard dependency).
 

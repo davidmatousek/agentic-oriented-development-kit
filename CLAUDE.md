@@ -9,11 +9,7 @@
 - **Local-First**: Always supports local `.aod/` file workflows
 
 ## Git Workflow
-**Always use feature branches**: `git checkout -b NNN-feature-name`
-- **NNN** = GitHub Issue number, zero-padded to 3 digits
-- Never commit to main directly
-- Draft PR opened at plan stage, marked ready at delivery
-- Branch format: `NNN-descriptive-name` (e.g., `021-feature-name` for Issue #21)
+Always use feature branches (`NNN-descriptive-name`); never commit to main directly. Full rules: `.claude/rules/git-workflow.md`.
 
 ## Project Structure
 ```
@@ -28,61 +24,17 @@
 └── CLAUDE.md          → AI agent context
 ```
 
-**Note**: Template provides methodology only. Users bring their own code.
-
 ## Context Discovery
-- **Thinking Lenses**: `docs/core_principles/README.md` (5 Whys, Pre-Mortem, etc.)
-- **Project Standards**: `docs/standards/README.md` (DoD, naming, git)
-- **Product Docs**: `docs/product/README.md`
-- **Architecture**: `docs/architecture/README.md`
-- **Triad Guide**: `docs/AOD_TRIAD.md`
-- **Constitution**: `.aod/memory/constitution.md`
+Load docs by task domain via `.claude/rules/context-loading.md`. Product docs: `docs/product/README.md`.
 
 ## Commands
-**PDL workflow** (optional, before Triad):
-- `/aod.discover` → `/aod.score`
-
-**Post-init** (recommended after `make init`):
-- `/aod.foundation` — Guided workshop: product vision + design identity
-
-**Triad workflow**:
-- `/aod.define` → `/aod.plan` → `/aod.build [--no-security] [--no-design-check] [--no-economy]`
-- (`/aod.plan` chains: spec → project-plan → tasks automatically)
-
-**Post-delivery**:
-- `/aod.deliver` — Close completed feature
-- `/aod.document [--autonomous]` — Quality review: simplify, docstrings, CHANGELOG, API docs (--autonomous for orchestrator-driven runs)
-
-**Downstream Updates** (adopter-side template sync):
-- `/aod.update` — Apply upstream template updates to your project. See `docs/guides/DOWNSTREAM_UPDATE.md`.
-
-**Supporting commands**:
-- `/aod.clarify` — Resolve spec ambiguities
-- `/aod.analyze` — Cross-artifact consistency check
-- `/aod.checklist` — Generate quality checklist
-- `/aod.constitution` — Manage governance principles
-- `/aod.kickstart` — POC kickstart: generate consumer guide with seed features
-- `/aod.blueprint` — Multi-feature story generation from consumer guide
-- `/aod.status` — View backlog and lifecycle stage summary
-- `/aod.roadmap` — Scaffold quarterly roadmap from completed PRDs
-- `/aod.okrs` — Scaffold OKR document with standard template
-- `/aod.models` — See and change each agent's model and effort (`aod.models.yaml`)
-- `/aod.stack` — Manage stack packs (activate, remove, list, scaffold)
+Full command list: `.claude/rules/commands.md`.
 
 ## SDLC Triad Governance
-| Role | Defines | Authority |
-|------|---------|-----------|
-| PM | What & Why | Scope & requirements |
-| Architect | How | Technical decisions |
-| Team-Lead | When & Who | Timeline & resources |
-
-**Sign-off Requirements**:
-- `spec.md`: PM sign-off
-- `plan.md`: PM + Architect sign-off
-- `tasks.md`: PM + Architect + Team-Lead sign-off
+PM defines What & Why, Architect defines How, Team-Lead defines When & Who. Sign-off requirements: `.claude/rules/governance.md`.
 
 ## Deployment Policy
-All deployments must go through the devops agent. Never deploy without verification. `.claude/hooks/deploy-guard.sh` is an opt-in tripwire: once you add patterns to `.claude/hooks/deploy-patterns.local`, it blocks matching commands outside the devops agent. No pattern is active by default. Details: `.claude/rules/deployment.md`.
+All deployments must go through the devops agent. Never deploy without verification. Details: `.claude/rules/deployment.md`.
 
 ## Subagent Return Policy
 Subagents return at most 15 lines ending in `DETAILS: <results file>`; full detail goes to
@@ -90,7 +42,6 @@ Subagents return at most 15 lines ending in `DETAILS: <results file>`; full deta
 
 ## Key Principles
 - **Vision First**: `/aod.define` (includes vision) → `/aod.plan` (spec → plan → tasks)
-- **Triple Sign-off**: PM + Architect + Team-Lead approval on tasks.md
 - **Definition of Done**: 3-step validation before marking complete
 
 ## Context Boundaries
@@ -99,8 +50,6 @@ Subagents return at most 15 lines ending in `DETAILS: <results file>`; full deta
 
 ## Tips
 - Use `make review-spec` or `make review-plan` for manual governance checks
-- Search `docs/core_principles/` for thinking methodologies
-- Review `agent-assignments.md` for workload distribution
 
 ## Recent Changes
 See [CHANGELOG.md](CHANGELOG.md) for the full release history.

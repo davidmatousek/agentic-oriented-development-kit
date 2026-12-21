@@ -8,7 +8,7 @@ description: Identify underspecified areas in the current feature spec by asking
 $ARGUMENTS
 ```
 
-You **MUST** consider the user input before proceeding (if not empty).
+Consider the user input before proceeding (if not empty).
 
 ## Outline
 
@@ -18,12 +18,11 @@ Note: This clarification workflow is expected to run (and be completed) BEFORE i
 
 Execution steps:
 
-1. Run `.aod/scripts/bash/check-prerequisites.sh --json --paths-only` from repo root **once** (combined `--json --paths-only` mode / `-Json -PathsOnly`). Parse minimal JSON payload fields:
+1. Run `.aod/scripts/bash/check-prerequisites.sh --json --paths-only` from repo root **once** (combined `--json --paths-only` mode). Parse minimal JSON payload fields:
    - `FEATURE_DIR`
    - `FEATURE_SPEC`
    - (Optionally capture `IMPL_PLAN`, `TASKS` for future chained flows.)
    - If JSON parsing fails, abort and instruct user to re-run `/aod.spec` or verify feature branch environment.
-   - For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
 2. Load the current spec file. Perform a structured ambiguity & coverage scan using this taxonomy. For each category, mark status: Clear / Partial / Missing. Produce an internal coverage map used for prioritization (do not output raw map unless no questions will be asked).
 
@@ -95,12 +94,8 @@ Execution steps:
 4. Sequential questioning loop (interactive):
     - Present EXACTLY ONE question at a time.
     - For multiple‑choice questions:
-       * **Analyze all options** and determine the **most suitable option** based on:
-          - Best practices for the project type
-          - Common patterns in similar implementations
-          - Risk reduction (security, performance, maintainability)
-          - Alignment with any explicit project goals or constraints visible in the spec
-       * Present your **recommended option prominently** at the top with clear reasoning (1-2 sentences explaining why this is the best choice).
+       * Recommend one option, with a one- or two-sentence reason grounded in the spec and the project's constraints.
+       * Present the recommended option prominently at the top.
        * Format as: `**Recommended:** Option [X] - <reasoning>`
        * Then render all options as a Markdown table:
 
@@ -174,20 +169,3 @@ Behavior rules:
  - If quota reached with unresolved high-impact categories remaining, explicitly flag them under Deferred with rationale.
 
 Context for prioritization: $ARGUMENTS
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "I'll skip `/aod.clarify` — the spec looks fine to me" | Outline note (line 17) flags `/aod.clarify` as expected before `/aod.project-plan`; skipping accepts downstream rework risk. "No ambiguities detected" passes. |
-| "I'll keep running `/aod.clarify` until every ambiguity is resolved in this session" | Step 4 caps each session at 5 asked questions (line 170). The loop stops at the quota by design. Re-run later if Outstanding categories remain. |
-| "I'll edit `spec.md` directly to add clarifications instead of running `/aod.clarify`" | Step 5 enforces the `## Clarifications` structure and atomically rewrites FR/AC sections. Manual edits skip the Step 2 scan and Step 6 validation. |
-| "I'll pass the answers as `$ARGUMENTS` so `/aod.clarify` doesn't ask interactively" | `$ARGUMENTS` (line 176) supplies prioritization context for Step 3, not pre-filled answers. Step 4 ("Sequential questioning loop (interactive)") still prompts. Run interactively. |
-
-## Red Flags
-
-- Agent invokes `/aod.project-plan` immediately after `/aod.spec` with no `/aod.clarify` step in the trace.
-- Agent invokes `/aod.clarify` back-to-back trying to drain more than 5 answers per session.
-- Agent appends a `## Clarifications` block to `spec.md` directly without running `/aod.clarify`.
-- Agent accepts "yes" / "recommended" on every Step 4 question without reading the recommended option's reasoning.
-- Agent reports "no clarifications needed" without producing the Step 8 coverage summary table.

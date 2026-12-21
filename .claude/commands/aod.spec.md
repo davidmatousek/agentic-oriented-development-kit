@@ -12,20 +12,11 @@ Consider user input before proceeding (if not empty).
 
 ## Step 0: Parse --autonomous
 
-1. If `$ARGUMENTS` contains `--autonomous`:
-   - Set `autonomous = true`
-   - Strip `--autonomous` from `$ARGUMENTS` (trim extra whitespace)
-2. Default: `autonomous = false`
+If `$ARGUMENTS` contains `--autonomous`, set `autonomous = true` and strip it and the surrounding whitespace from `$ARGUMENTS`; otherwise `autonomous = false`.
 
 ## Step 0y: Parse --revision
 
-1. If `$ARGUMENTS` contains `--revision`:
-   - Set `revision_mode = true`
-   - Strip `--revision` from `$ARGUMENTS` (trim extra whitespace)
-   - Read `.aod/revision-context.md` for reviewer feedback (contains reviewer name, attempt number, artifact path, and full feedback text)
-   - Store feedback as `revision_feedback`
-   - **Clear governance cache explicitly**: Call `aod_state_clear_governance_cache "spec"` so the upcoming PM review is treated as fresh regardless of mtime-staleness backstop. (Belt-and-suspenders: do NOT rely on the mtime backstop alone.)
-2. Default: `revision_mode = false`
+If `$ARGUMENTS` contains `--revision`, set `revision_mode = true`, strip it and the surrounding whitespace from `$ARGUMENTS`, read the reviewer feedback in `.aod/revision-context.md` into `revision_feedback`, and call `aod_state_clear_governance_cache "spec"` so the next review starts fresh; otherwise `revision_mode = false`.
 
 ## Overview
 
@@ -141,7 +132,7 @@ The text the user typed after the command **is** the feature description. Do not
      ```
 
 2. Run the script `.aod/scripts/bash/create-new-feature.sh --json [--number N] "$ARGUMENTS"` from repo root and parse its JSON output for BRANCH_NAME and SPEC_FILE. All file paths must be absolute.
-   **IMPORTANT** You must only ever run this script once. The JSON is provided in the terminal as output - always refer to it to get the actual content you're looking for. For single quotes in args, use: `"I'm Groot"`.
+   You must only ever run this script once. The JSON is provided in the terminal as output - always refer to it to get the actual content you're looking for. For single quotes in args, use: `"I'm Groot"`.
 
 3. Load `.aod/templates/spec-template.md` to understand required sections.
 
@@ -234,7 +225,7 @@ d. **Update Checklist** with current pass/fail status
 - Focus on **WHAT** users need and **WHY**
 - Avoid HOW to implement (no tech stack, APIs, code structure)
 - Written for business stakeholders, not developers
-- DO NOT create any checklists embedded in the spec
+- Do not create any checklists embedded in the spec
 - Make informed guesses using context and industry standards
 - Document assumptions in the Assumptions section
 - Think like a tester: every requirement should be testable and unambiguous
@@ -357,21 +348,3 @@ Next: /aod.plan SPEC: {feature_number} - {feature_name}
 - [ ] Blockers handled (resolved, overridden, or aborted)
 - [ ] Frontmatter injected with PM sign-off
 - [ ] Completion summary displayed
-
-## Common Rationalizations
-
-| Rationalization | Reality |
-|---|---|
-| "I already know what to build, the spec is just paperwork" | The spec is the artifact PM signs off on. Without it, the gate has nothing to gate. |
-| "I'll fill in the [NEEDS CLARIFICATION] markers later" | Markers fail validation at /aod.spec Step 3.4 Quality Validation (.claude/commands/aod.spec.md:177); spec is not ready if any remain. Resolve now or run /aod.clarify. |
-| "I'll skip Step 2 research — I know enough about this feature already" | Step 2 grounds the spec in current code (Explore agent), KB lessons, architecture, and external research. Skipping risks invented gates and pattern drift. |
-| "I'll regenerate `spec.md` from scratch after CHANGES_REQUESTED instead of using `--revision`" | Step 0y `--revision` applies targeted edits to flagged sections only and reuses prior research. Regenerating discards PM feedback context and reruns Step 2. |
-
-## Red Flags
-
-- Agent accepts a spec with more than 3 `[NEEDS CLARIFICATION]` markers (Step 3.2 line 159 caps at 3).
-- Agent runs the four Step 2 research areas sequentially instead of one message with four parallel Agent calls (line 62: "Launch all four research tasks simultaneously").
-- Agent's Step 7 completion summary shows `Next: /aod.project-plan` (or any other command) instead of `Next: /aod.plan SPEC: {feature_number} - {feature_name}` (line 305 / 317).
-- Agent regenerates `spec.md` from scratch after CHANGES_REQUESTED instead of running `/aod.spec --revision`.
-- Agent overrides a BLOCKED PM verdict while `autonomous == true` instead of halting per Step 5 line 279.
-- Agent skips the Step 1 GitHub Issue stage update (lines 41-49) when `gh` CLI is available.

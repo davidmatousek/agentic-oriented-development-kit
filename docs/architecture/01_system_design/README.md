@@ -625,6 +625,8 @@ See [plan.md](../../../specs/134-update-bootstrap-placeholder-migration/plan.md)
 
 ### Feature 158: anti-rationalization-tables
 
+> **Note**: the tables were removed by #210. The pattern is retired; the text below is the F158 delivery record.
+
 **Status**: Delivered 2026-05-01 (Issue #158, PR #159 squash-merged as `75004cd`). Triple sign-off (PM ✓ APPROVED, Architect ✓ APPROVED rev2, Team-Lead ✓ APPROVED) preceded build; pre-deliver retro at `specs/158-anti-rationalization-tables/retro.md` confirms all 4 POSIX-portable verification audits zero-output across 18 files; bundle metrics 80 Rationalizations + 103 Red Flags total; net diff 341 additions / 0 deletions (strictly additive — SC-008 PASS).
 
 **Spec**: [specs/158-anti-rationalization-tables/spec.md](../../../specs/158-anti-rationalization-tables/spec.md) | **Plan**: [specs/158-anti-rationalization-tables/plan.md](../../../specs/158-anti-rationalization-tables/plan.md) | **Retro**: [specs/158-anti-rationalization-tables/retro.md](../../../specs/158-anti-rationalization-tables/retro.md) | **PRD**: [docs/product/02_PRD/158-anti-rationalization-tables-2026-04-29.md](../../product/02_PRD/158-anti-rationalization-tables-2026-04-29.md)
@@ -1280,3 +1282,14 @@ flowchart LR
 3. If any settings item is missing, the check prints the snippet from `.claude/hooks/settings-snippet.json`.
 4. JSON mode gets an `enforcement` object.
 
+### Feature 210: prompt-audit
+
+**Delivered**: 2026-12-21 (PR #242, single-PR mode; 48/48 tasks). Prompt and markdown only: no runtime code, no new shipped script, no new component. No new ADR and no new pattern.
+
+- **Anti-rationalization tables removed** from 17 command/skill files; every row has a ledger disposition (`specs/210-prompt-audit/ledger/`). The F158 convention is retired (see Feature 158 above and 03_patterns).
+- **Tier A directive emphasis** cut from 143 to 65 by a `claude-api` prompt-audit pass; self-limiting review asks outside `code-reviewer.md` were deferred to follow-ups.
+- **Flag parse**: the 12 `--autonomous` / `--revision` parse bodies are one sentence each; the convention lives in `docs/standards/CLAUDE_MD_ORGANIZATION.md`.
+- **code-reviewer §5**: one total four-verdict mapping, confidence on every finding. WARNING gives `APPROVED_WITH_CONCERNS`, so the Economy Gate still reports over-build as FINDINGS. `STATUS:` enum and the ADR-010 return shape are unchanged.
+- **Always-loaded layer** (CLAUDE.md + the 6 unscoped rules): 21,178 B -> 16,193 B (-23.5%). The unconditional session-start read is gone; Triad guide and constitution reads are conditional in `.claude/rules/context-loading.md`.
+
+See [plan.md](../../../specs/210-prompt-audit/plan.md), [metrics.md](../../../specs/210-prompt-audit/metrics.md) and [contracts/code-reviewer-verdict.md](../../../specs/210-prompt-audit/contracts/code-reviewer-verdict.md).

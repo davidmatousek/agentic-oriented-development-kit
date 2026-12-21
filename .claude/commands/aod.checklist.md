@@ -4,7 +4,7 @@ description: Generate a custom checklist for the current feature based on user r
 
 ## Checklist Purpose: "Unit Tests for English"
 
-**CRITICAL CONCEPT**: Checklists are **UNIT TESTS FOR REQUIREMENTS WRITING** - they validate the quality, clarity, and completeness of requirements in a given domain.
+**Core concept**: a checklist is a **unit test for requirements writing** - it validates the quality, clarity, and completeness of requirements in a given domain.
 
 **NOT for verification/testing**:
 - ❌ NOT "Verify the button clicks correctly"
@@ -27,26 +27,20 @@ description: Generate a custom checklist for the current feature based on user r
 $ARGUMENTS
 ```
 
-You **MUST** consider the user input before proceeding (if not empty).
+Consider the user input before proceeding (if not empty).
 
 ## Execution Steps
 
 1. **Setup**: Run `.aod/scripts/bash/check-prerequisites.sh --json` from repo root and parse JSON for FEATURE_DIR and AVAILABLE_DOCS list.
    - All file paths must be absolute.
-   - For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
-2. **Clarify intent (dynamic)**: Derive up to THREE initial contextual clarifying questions (no pre-baked catalog). They MUST:
+2. **Clarify intent (dynamic)**: Derive up to THREE initial contextual clarifying questions (no pre-baked catalog). They must:
    - Be generated from the user's phrasing + extracted signals from spec/plan/tasks
    - Only ask about information that materially changes checklist content
    - Be skipped individually if already unambiguous in `$ARGUMENTS`
    - Prefer precision over breadth
 
-   Generation algorithm:
-   1. Extract signals: feature domain keywords (e.g., auth, latency, UX, API), risk indicators ("critical", "must", "compliance"), stakeholder hints ("QA", "review", "security team"), and explicit deliverables ("a11y", "rollback", "contracts").
-   2. Cluster signals into candidate focus areas (max 4) ranked by relevance.
-   3. Identify probable audience & timing (author, reviewer, QA, release) if not explicit.
-   4. Detect missing dimensions: scope breadth, depth/rigor, risk emphasis, exclusion boundaries, measurable acceptance criteria.
-   5. Formulate questions chosen from these archetypes:
+   Generate the questions from signals in the user's phrasing and in spec/plan/tasks (feature domain, risk indicators, stakeholder hints, explicit deliverables). Group them into at most 4 candidate focus areas ranked by relevance. Work out the likely audience and timing (author, reviewer, QA, release) if not explicit, and which dimensions are missing: scope breadth, depth/rigor, risk emphasis, exclusion boundaries, measurable acceptance criteria. Choose questions from these archetypes:
       - Scope refinement (e.g., "Should this include integration touchpoints with X and Y or stay limited to local module correctness?")
       - Risk prioritization (e.g., "Which of these potential risk areas should receive mandatory gating checks?")
       - Depth calibration (e.g., "Is this a lightweight pre-commit sanity list or a formal release gate?")
@@ -93,8 +87,8 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Number items sequentially starting from CHK001
    - Each `/aod.checklist` run creates a NEW file (never overwrites existing checklists)
 
-   **CORE PRINCIPLE - Test the Requirements, Not the Implementation**:
-   Every checklist item MUST evaluate the REQUIREMENTS THEMSELVES for:
+   **Core principle - test the requirements, not the implementation**:
+   Each checklist item evaluates the requirements themselves for:
    - **Completeness**: Are all necessary requirements present?
    - **Clarity**: Are requirements unambiguous and specific?
    - **Consistency**: Do requirements align with each other?
@@ -112,7 +106,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Dependencies & Assumptions** (Are they documented and validated?)
    - **Ambiguities & Conflicts** (What needs clarification?)
    
-   **HOW TO WRITE CHECKLIST ITEMS - "Unit Tests for English"**:
+   **How to write checklist items - "Unit Tests for English"**:
    
    ❌ **WRONG** (Testing implementation):
    - "Verify landing page displays 3 episode cards"
@@ -128,7 +122,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - "Are loading states defined for asynchronous episode data?" [Completeness]
    - "Does the spec define visual hierarchy for competing UI elements?" [Clarity]
    
-   **ITEM STRUCTURE**:
+   **Item structure**:
    Each item should follow this pattern:
    - Question format asking about requirement quality
    - Focus on what's WRITTEN (or not written) in the spec/plan
@@ -136,7 +130,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Reference spec section `[Spec §X.Y]` when checking existing requirements
    - Use `[Gap]` marker when checking for missing requirements
    
-   **EXAMPLES BY QUALITY DIMENSION**:
+   **Examples by quality dimension**:
    
    Completeness:
    - "Are error handling requirements defined for all API failure modes? [Gap]"
@@ -185,7 +179,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Merge near-duplicates checking the same requirement aspect
    - If >5 low-impact edge cases, create one item: "Are edge cases X, Y, Z addressed in requirements? [Coverage]"
 
-   **🚫 ABSOLUTELY PROHIBITED** - These make it an implementation test, not a requirements test:
+   **🚫 Prohibited** - These make it an implementation test, not a requirements test:
    - ❌ Any item starting with "Verify", "Test", "Confirm", "Check" + implementation behavior
    - ❌ References to code execution, user actions, system behavior
    - ❌ "Displays correctly", "works properly", "functions as expected"

@@ -324,19 +324,10 @@ triad_governance:
 
 ## 3. When to Use
 
-**Invoke this agent when**:
-- [Trigger condition 1]
-- [Trigger condition 2]
-- [Trigger condition 3]
+**Out of scope**:
+- [Work to leave to another agent - name it]
 
-**Trigger phrases**:
-- "[Example user request 1]"
-- "[Example user request 2]"
-- "[Example user request 3]"
-
-**Do NOT invoke when**:
-- [Anti-pattern 1 - use X agent instead]
-- [Anti-pattern 2 - use Y agent instead]
+Put trigger conditions in the `description` field.
 
 ---
 
@@ -413,8 +404,7 @@ This agent defers to:
 
 ### Available Tools
 
-- **[Tool Name]**: [Purpose]
-- **[Tool Name]**: [Purpose]
+Restrict tools only through the `tools:` frontmatter field. In the body, describe a tool only where its use here is project-specific.
 
 ### Skills to Invoke
 
@@ -447,10 +437,7 @@ A task is complete when:
 
 ### Anti-Patterns
 
-Avoid:
-- [Anti-pattern 1]
-- [Anti-pattern 2]
-- [Anti-pattern 3]
+List only failures this agent has actually shown, each with its reason. Omit the section if there are none.
 ```
 
 ### Section Descriptions
@@ -459,7 +446,7 @@ Avoid:
 |---------|---------|----------------|
 | Core Mission | What agent does | 3-5 lines |
 | Role Definition | Position in workflow | 10-15 lines |
-| When to Use | Trigger conditions | 10-15 lines |
+| When to Use | Scope limits (trigger conditions go in `description`) | 10-15 lines |
 | Workflow Steps | Step-by-step process | 30-50 lines |
 | Quality Standards | Acceptance criteria | 15-20 lines |
 | Triad Governance | Sign-off participation | 15-20 lines |
@@ -531,7 +518,7 @@ Template values:
 **Guidance** (no setting is blocked or warned about):
 - **Keep the four verdict gates on `opus`, and don't override them downward.** During a governance run, avoid downgrading the verdict / near-verdict agents (architect, product-manager, team-lead, code-reviewer, security-analyst) through a per-invocation `model`, or through `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` (it outranks frontmatter for *every* agent).
 - **Keep `tester` on `sonnet` or above** — it authors the gate-grade tests that decide delivery.
-- **Fable is usually not worth it for agent definitions.** Fable 5 is the premium top tier (~2× Opus list price). Agent work is bounded and templated, so Opus is usually the sensible ceiling. Fable is allowed if you want it for a specific agent; it fits human-driven, hardest one-off reasoning best. To *conserve* tokens the lever is prompt caching or lower effort, **not** a higher model tier.
+- **Fable is usually not worth it for agent definitions.** Fable is the premium top tier, priced well above Opus. Agent work is bounded and templated, so Opus is usually the sensible ceiling. Fable is allowed if you want it for a specific agent; it fits human-driven, hardest one-off reasoning best. To *conserve* tokens the lever is prompt caching or lower effort, **not** a higher model tier.
 
 Authoritative per-agent map: [`_README.md`](_README.md). Full guide: `docs/guides/MODEL_EFFORT_CONFIG.md`. Decision rationale + history: [ADR-014](../../docs/architecture/02_ADRs/ADR-014-per-agent-model-tiering-alias-convention.md).
 
@@ -845,7 +832,7 @@ at most 15 lines in this shape:
 **Returns**: follow `_AGENT_BEST_PRACTICES.md` § Return Contract (≤ 15 lines, `DETAILS:` path).
 ```
 
-**Applying it to your own agents** (FR-013):
+**Applying it to your own agents**:
 - Add the line above to each agent you write, or copy the section into its body.
 - To enforce the shape, register `.claude/hooks/return-check.sh` yourself as a `SubagentStop` hook
   for your agent; AOD only registers it for the agents it ships and never edits your `settings.json`.
@@ -888,8 +875,6 @@ Agents that primarily orchestrate or have narrow scope can achieve 150 lines.
 - Limited governance participation
 - Delegates most work to skills
 
-**Agents in this category**: web-researcher, frontend-developer
-
 ### Example: Standard Agent (200-250 lines)
 
 Most agents fall in this range with balanced responsibilities.
@@ -899,8 +884,6 @@ Most agents fall in this range with balanced responsibilities.
 - Multiple integration points
 - Clear governance role
 - Mix of orchestration and light execution
-
-**Agents in this category**: tester, devops, security-analyst
 
 ### Example: Complex Agent (250-300 lines)
 
@@ -912,8 +895,6 @@ Agents with significant governance or orchestration responsibilities.
 - Heavy governance participation
 - Coordinates other agents
 
-**Agents in this category**: architect, product-manager, orchestrator
-
 ### Example: Agent Requiring Split
 
 When an agent exceeds 300 lines despite best efforts, consider splitting by concern.
@@ -922,51 +903,6 @@ When an agent exceeds 300 lines despite best efforts, consider splitting by conc
 - Two distinct responsibility areas
 - Users invoke for very different purposes
 - Separate concerns could work independently
-
-**Split pattern** (team-lead example from Feature 003):
-```
-team-lead.md (1,346 lines - BEFORE)
-         │
-         ├── Governance concerns
-         │   └── team-lead.md (210 lines - AFTER)
-         │
-         └── Orchestration concerns
-             └── orchestrator.md (255 lines - NEW)
-
-Result: 84% reduction in team-lead.md, clear separation of concerns
-```
-
----
-
-## 9. Lessons Learned (Feature 003)
-
-Key insights from the agent refactoring effort (Feature 003, 2026-01-31):
-
-### What Worked Well
-
-1. **Preservation-First Approach**: Inventorying capabilities before refactoring prevented functionality loss. All 12 original agents retained their capabilities.
-
-2. **8-Section Template**: Consistent structure made agents predictable and easier to navigate. 100% adoption achieved across all 13 agents.
-
-3. **Split Decision for team-lead**: Separating governance (team-lead) from execution (orchestrator) resolved scope creep and reduced complexity. Combined 1,346 lines became 465 lines (210 + 255).
-
-4. **Parallel Quality Audits**: Running structure audits, metadata audits, and line count checks in parallel accelerated validation.
-
-### Metrics Achieved
-
-| Metric | Before | After | Improvement |
-|--------|--------|-------|-------------|
-| Total Lines | 7,885 | 3,287 | 58% reduction |
-| Largest Agent | 1,346 | 291 | 78% reduction |
-| Agents Over 300 Lines | 4 | 0 | 100% compliance |
-| Average Lines | 657 | 253 | 61% reduction |
-
-### Recommendations for Future Refactoring
-
-1. **Create backup branch first**: `003-agent-backup` saved original state for rollback capability.
-2. **Batch similar agents**: Refactoring agents in groups (e.g., all Quality agents) identified shared patterns.
-3. **Update cross-references last**: Wave 6.3 (cross-reference validation) caught 8+ files needing updates.
-4. **Test with representative tasks**: Each agent should be validated with 2-3 typical use cases post-refactoring.
 
 ---
 

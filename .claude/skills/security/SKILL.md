@@ -150,7 +150,7 @@ The following previously acknowledged findings have expired and require re-ackno
   Justification: {original justification}
 ```
 
-2. Append `EXPIRY_REOPENED` event to `.security/vulnerabilities.jsonl` for each expired entry (see Step 6 for format). This MUST happen before the acknowledgment prompt.
+2. Append `EXPIRY_REOPENED` event to `.security/vulnerabilities.jsonl` for each expired entry (see Step 6 for format). This must happen before the acknowledgment prompt.
 
 3. Route each reopened exception through the severity gate in Step 5 (same blocking logic as new CRITICAL/HIGH findings).
 
@@ -364,7 +364,7 @@ Store as `sbom_components` list. Used by Step 6 (artifact writing) to generate t
 
 ### 4e: SCA Training-Cutoff Disclaimer (FR-013)
 
-Every SCA section in `security-scan.md` output MUST include verbatim:
+Every SCA section in `security-scan.md` output must include verbatim:
 
 > SCA findings are based on Claude training knowledge (cutoff: August 2025). Supplement with real-time CVE scanning (npm audit, pip-audit, Snyk) for production workloads.
 
@@ -579,7 +579,7 @@ Append `VulnerabilityEvent` entries to `.security/vulnerabilities.jsonl`:
 {"vuln_id": "...", "event_type": "DETECTED", "ts": "{ISO_8601_UTC}", "scan_id": "{scan_id}", "detail": {"severity": "{severity}", "file": "{file}", "previous_expiry": null, "original_acceptor": null}}
 ```
 
-**Deduplication rule**: If the most recent event for a `vuln_id` is `RISK_ACCEPTED`, do NOT append a new `DETECTED` event — surface the existing acceptance status instead.
+**Deduplication rule**: If the most recent event for a `vuln_id` is `RISK_ACCEPTED`, do not append a new `DETECTED` event — surface the existing acceptance status instead.
 
 **RISK_ACCEPTED** (for each acknowledged finding):
 
@@ -730,7 +730,7 @@ If Commit 2 fails after Commit 1 succeeds:
      git add .security/vulnerabilities.jsonl .security/exceptions.jsonl
      git commit -m "security({NNN}): record risk acceptances (manual recovery)"
    ```
-5. Build MUST NOT proceed silently — the developer must acknowledge the manual recovery requirement
+5. Build must not proceed silently — the developer must acknowledge the manual recovery requirement
 
 ---
 

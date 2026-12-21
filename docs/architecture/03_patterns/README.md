@@ -62,7 +62,7 @@ This directory documents reusable design patterns for {{PROJECT_NAME}}.
 - [Dual-Surface Injection](#pattern-dual-surface-injection)
 - [Minimal-Return Subagent](#pattern-minimal-return-subagent)
 - [Governed Skill Phase Loop](#pattern-governed-skill-phase-loop)
-- [Anti-Rationalization Tables — Behavioral Primer for Agent-Loaded Files](#pattern-anti-rationalization-tables-behavioral-primer)
+- [Anti-Rationalization Tables — Behavioral Primer for Agent-Loaded Files](#pattern-anti-rationalization-tables-behavioral-primer) — retired; the tables were removed by #210
 
 ### Command Patterns (AOD Kit)
 - [Orchestrator-Awareness Guard](#pattern-orchestrator-awareness-guard)
@@ -1984,6 +1984,7 @@ esac
 
 ### Pattern: Anti-Rationalization Tables — Behavioral Primer for Agent-Loaded Files
 
+**Status**: Retired. The tables were removed by #210; do not add these sections to new commands or skills.
 **Added**: Feature 158 (Anti-Rationalization Tables for AOD Command/Skill Files)
 **Source**: Adapted from [addyosmani/agent-skills `docs/skill-anatomy.md`](https://github.com/addyosmani/agent-skills/blob/main/docs/skill-anatomy.md)
 
@@ -2056,6 +2057,8 @@ The bundle's 4-5.5 hour single-author session surfaced **three drift instances**
 The lesson: a **single-author bundle of similar content always drifts**. The mitigation is layered — per-file pre-commit grep self-check + boundary-line architect spot-check + bundle-level grep audits — not any single check on its own. Plan upgraded the citation-drift base rate from Medium → High after observing one drift instance per governance phase; build confirmed the High rate.
 
 #### When to Use
+
+*Historical guidance, kept for the record. The pattern is retired (see Status above).*
 
 - Agent-invoked governance flows where the loaded prose IS the behavioral spec — AOD commands, skills, agent personas.
 - Files large enough (200+ lines) that mid-flow context pressure could realistically lead the agent to construct a shortcut narrative.

@@ -1,7 +1,6 @@
 # Scope
 
 <!-- Rule file for {{PROJECT_NAME}} -->
-<!-- This file is referenced from CLAUDE.md using @-syntax -->
 
 ## Overview
 

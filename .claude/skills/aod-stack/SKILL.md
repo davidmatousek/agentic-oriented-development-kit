@@ -111,8 +111,8 @@ from the active stack pack before executing any task.
 ## Agent Tier Classification
 
 **Core agents** (product-manager, architect, team-lead, orchestrator,
-web-researcher): You are stack-agnostic. Do NOT read persona supplements.
-Ignore this file entirely.
+web-researcher) are stack-agnostic and skip persona supplements, this
+file included.
 
 **Specialized agents** (frontend-developer, senior-backend-engineer,
 security-analyst, tester, code-reviewer, devops): Read your persona
@@ -329,7 +329,7 @@ After scaffold files are copied, automatically resolve template placeholders in 
 3. **Replace placeholders** in `docs/` files only:
    - Replace all `{{PROJECT_NAME}}` occurrences with the resolved project name
    - Replace all `{{CURRENT_DATE}}` occurrences with the current date in `YYYY-MM-DD` format
-   - **Scope boundary**: Do NOT modify files outside the `docs/` directory
+   - **Scope boundary**: Change only files under `docs/`
 4. **Idempotent**: If a file contains no placeholders (already resolved), it remains unchanged
 5. **Display summary**:
    ```
@@ -374,7 +374,6 @@ Display all available stack packs with descriptions and active status.
    No stack packs found.
 
    Create stacks/{pack-name}/STACK.md to get started.
-   See specs/058-prd-058-stack/contracts/stack-md-format.md for the format spec.
    ```
    Then stop.
 3. If `stacks/` exists but no subdirectory contains a `STACK.md`, display:
@@ -385,7 +384,6 @@ Display all available stack packs with descriptions and active status.
      - {list directories without STACK.md}
 
    Create a STACK.md in a pack directory to register it.
-   See specs/058-prd-058-stack/contracts/stack-md-format.md for the format spec.
    ```
    Then stop.
 
@@ -459,7 +457,6 @@ When `use` encounters a STACK.md that is empty:
 Invalid pack: stacks/{pack-name}/STACK.md is empty.
 
 A valid STACK.md requires at minimum a Summary section.
-See specs/058-prd-058-stack/contracts/stack-md-format.md for the format spec.
 ```
 
 ---
@@ -493,8 +490,7 @@ Used by the persona-loader.md and context budget calculations.
 ## Constraints
 
 - Do NOT modify any files in `.claude/agents/` — persona supplements are additive context, not replacements.
-- Do NOT register stack-specific skills (FR-002 skill registration is deferred).
-- Core agent files are NEVER modified by pack activation.
-- Only ONE pack can be active at a time.
+- Leave a pack's `skills/` directory alone: activation copies only `rules/` and `agents/`.
+- One pack is active at a time.
 - Pack removal does NOT affect scaffolded project files — removal only cleans agent context, not user code.
 - Governance behavior (Triad reviews, lifecycle stages, sign-offs) is identical with or without an active pack.

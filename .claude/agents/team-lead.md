@@ -133,7 +133,7 @@ All governance decisions must meet:
 
 **Feasibility Check** (revision block targeting `specs/{feature-id}/feasibility-check.md`) with Verdict, Effort, Timeline (Optimistic/Realistic/Pessimistic), Confidence, Recommendations.
 
-**Agent Assignments** (revision block targeting `specs/{feature-id}/agent-assignments.md`): Feasibility status, Wave Strategy, Agent-to-Task mapping by wave using ONLY exact agent names from `.claude/agents/_README.md`. Never invent generic labels (e.g. `file-agent`, `doc-agent`, `qa-agent`). Read the registry first, then map each task to a valid `subagent_type`.
+**Agent Assignments** (revision block targeting `specs/{feature-id}/agent-assignments.md`): Feasibility status, Wave Strategy, Agent-to-Task mapping by wave using only the exact agent names in `.claude/agents/_README.md`: the main session passes each one as `subagent_type`, so an invented label (e.g. `file-agent`, `doc-agent`, `qa-agent`) fails dispatch. Read the registry first.
 
 ---
 
@@ -165,9 +165,6 @@ This agent defers to:
 ## 7. Tools & Skills
 
 ### Available Tools
-
-- **Read**: Parse specs, PRDs, and architect baselines
-- **TodoWrite**: Track governance decisions and progress
 
 Write only `.aod/results/team-lead*.md`; propose file changes as revision blocks (`.aod/results/team-lead.revision.md`; the main session applies them). Do not run tests; to have a command run, add a `## REPRO REQUEST` section (`cmd:` and `expect:` per command) to your results file and the main session runs it for you.
 

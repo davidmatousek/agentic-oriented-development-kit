@@ -14,7 +14,7 @@ Close a completed feature with a structured retrospective that captures delivery
 
 ## Prerequisites
 
-- A feature branch exists with completed work (typically after `/aod.build [--no-security] [--no-simplify] [--no-docs]`)
+- A feature branch exists with completed work (typically after `/aod.build`)
 - `.aod/spec.md` exists with the feature specification
 - `.aod/tasks.md` exists with task definitions
 - `.aod/scripts/bash/github-lifecycle.sh` is available for GitHub operations
@@ -23,7 +23,7 @@ Close a completed feature with a structured retrospective that captures delivery
 
 ## Reference-Loading Contract
 
-Several sections of this skill are stored in on-demand reference files under `.claude/skills/aod-deliver/references/`. This mirrors the `aod-run` pattern.
+Several sections of this skill are stored in on-demand reference files under `.claude/skills/aod-deliver/references/`.
 
 **Trigger idiom** (used at every reference load site below):
 
@@ -41,13 +41,11 @@ Several sections of this skill are stored in on-demand reference files under `.c
 | `references/delivery-lock.md` | Step 0.5 (acquire lock) + Step 14 (release lock) | Every run — at Step 0.5 and Step 14 |
 | `references/close-and-document.md` | Step 12 (close issue) + Step 13 (prompt /aod.document) | Every run — at Step 12 |
 | `references/render-tables.md` | Step 11c.1 Feature-139 render tables | Only when `e2e_validation.status` is set (E2E was entered) |
-| `references/edge-cases.md` | Edge Cases, Common Rationalizations, Red Flags | Only when handling an edge case or checking a rationalization/red-flag |
-
-**Note on infrastructure references** (deliver-flags, delivery-lock, close-and-document): these load on every run for size/maintainability, not lazy-loading. Only `render-tables.md` and `edge-cases.md` are conditional.
+| `references/edge-cases.md` | Edge Cases | Only when handling an edge case |
 
 ---
 
-## Step 0: Parse Arguments (Feature 139 — PRD FR-001, FR-002, FR-034)
+## Step 0: Parse Arguments
 
 **MANDATORY**: You MUST use the Read tool to load `references/deliver-flags.md` before proceeding with flag parsing. Do NOT rely on memory of prior deliver-flags content. If the file cannot be read, display an error and STOP.
 
@@ -56,17 +54,17 @@ Follow all sub-steps (0a through 0g) in `references/deliver-flags.md`. After com
 | Value | Downstream Consumer |
 |---|---|
 | `AOD_NO_TESTS_FOUND` (true/false) | Step 9d gate decision (Path A vs Path B) |
-| `AOD_NO_TESTS_REASON` (captured reason string) | Step 9d Path A display + Step 10 delivery doc |
+| `AOD_NO_TESTS_REASON` (captured reason string) | Step 9d Path A display + Step 11 delivery doc |
 | `AOD_REQUIRE_TESTS_FOUND` (true/false) | Observability only (deprecated flag) |
 | `invocation_command` (full `$0 $@` before parsing) | Step 11c.1 `e2e_validation.invocation_command` field |
 
 ---
 
-## Step 0.5: Acquire Delivery Lock (US-7, Feature 139 — FR-026..FR-030)
+## Step 0.5: Acquire Delivery Lock
 
 **MANDATORY**: You MUST use the Read tool to load `references/delivery-lock.md` before proceeding with delivery lock acquisition. Do NOT rely on memory of prior delivery-lock content. If the file cannot be read, display an error and STOP.
 
-Follow the Step 0.5 instructions in `references/delivery-lock.md`. After Step 0.5 completes, `FEATURE` and `HEAL_BUDGET` are available in working context for all downstream steps. The lock is now held — Step 14 MUST run on every clean exit path to release it.
+Follow the Step 0.5 instructions in `references/delivery-lock.md`. After Step 0.5 completes, `FEATURE` and `HEAL_BUDGET` are available in working context for all downstream steps. The lock is now held — Step 14 must run on every clean exit path to release it.
 
 ---
 
@@ -133,7 +131,7 @@ aod_state_signoff_present "$SPEC_PATH" "$PLAN_PATH" "$TASKS_PATH"
 GATE_RC=$?
 ```
 
-**3. Branch on exit code** (Contract 1 — `gate-contracts.md`):
+**3. Branch on exit code**:
 
 - **Exit 0 (PRESENT)**: Each artifact's required role sign-off(s) are present and APPROVED (spec→pm; plan→pm+architect; tasks→pm+architect+techlead) and the `<!-- DOD-ACK -->` token is in `tasks.md`. Proceed to the DoD quality verdict below.
 
@@ -288,7 +286,7 @@ Options:
 
 **If "Yes"**: Ask the user to describe each idea. For each idea provided:
 
-1. **MUST** use the standalone `create-issue.sh` script to create the GitHub Issue (do NOT call `gh issue create` directly — the script handles both issue creation and project board sync):
+1. Create the GitHub Issue with the standalone `create-issue.sh` script, not `gh issue create` directly: the script handles both issue creation and project board sync:
    ```bash
    bash .aod/scripts/bash/create-issue.sh \
      --title "{idea_description}" \
@@ -431,7 +429,7 @@ The gate decision is made in sub-step 9d based on the `require_tests` flag passe
 
 ### 9a: Read Active Pack Test Contract
 
-Replace filesystem-based Playwright detection with a deterministic lookup against the active stack pack's `STACK.md` contract. See `specs/130-e2e-hard-gate/contracts/deliver-step9-integration.md` §Step 9a for the full contract; see `specs/130-e2e-hard-gate/data-model.md` §2 for the exit-code taxonomy and §3 for the `e2e_validation.*` payload shape (plan Decision 4).
+Replace filesystem-based Playwright detection with a deterministic lookup against the active stack pack's `STACK.md` contract.
 
 **1. Resolve the active pack**:
 
@@ -465,7 +463,7 @@ Branch on two distinct cases (FR-015 / AC-015a-b — do NOT collapse them back i
   fi
   ```
 
-  Note: `append_opt_out_line` is called with `kind` surfaced in the audit line as `e2e_skip_malformed_stack_active` per data-model.md §3. Because the existing library does not accept a `kind` parameter, the `reason` string above encodes the kind explicitly so the audit trail remains identifiable. Defends against `.aod/stack-active.json` schema drift (plan Decision 4, architect LOW-4).
+  Note: `append_opt_out_line` is called with `kind` surfaced in the audit line as `e2e_skip_malformed_stack_active`. Because the existing library does not accept a `kind` parameter, the `reason` string above encodes the kind explicitly so the audit trail remains identifiable.
 
 **2. Invoke the contract lint** on the active pack's `STACK.md`:
 
@@ -476,10 +474,10 @@ LINT_EXIT=$?
 
 On exit code `0`, parse the extracted fields (`TEST_COMMAND`, `E2E_COMMAND`, `E2E_OPT_OUT`) from the lint's stdout for use in Step 9b.
 
-**3. Branch on exit code** (taxonomy from data-model.md §2):
+**3. Branch on exit code**:
 
-- **Exit 0 (valid)**: If `E2E_OPT_OUT` is set → store `e2e_validation.status = "skipped"`, `e2e_validation.skip_reason = "opt_out: $E2E_OPT_OUT"`. Do NOT populate `e2e_validation.command` (plan Decision 4 — `command` is populated only for pass/fail). Proceed to Step 10. Else → `E2E_COMMAND` is set; pass it forward to Step 9b.
-- **Exit 1 (runtime error), 2 (missing `test_command`), 3 (XOR violation), 4 (unknown key), 5 (missing contract block)**: Store `e2e_validation.status = "error"`, `e2e_validation.error = "$LINT_STDERR"`. Do NOT populate `e2e_validation.command`. Skip Step 9b and proceed to Step 10. This is NOT a hard-block on delivery — the hard-block is reserved for real E2E test failures under `--require-tests` (Step 9d).
+- **Exit 0 (valid)**: If `E2E_OPT_OUT` is set → store `e2e_validation.status = "skipped"`, `e2e_validation.skip_reason = "opt_out: $E2E_OPT_OUT"`. Do NOT populate `e2e_validation.command` (`command` is populated only for pass/fail). Proceed to Step 10. Else → `E2E_COMMAND` is set; pass it forward to Step 9b.
+- **Exit 1 (runtime error), 2 (missing `test_command`), 3 (XOR violation), 4 (unknown key), 5 (missing contract block)**: Store `e2e_validation.status = "error"`, `e2e_validation.error = "$LINT_STDERR"`. Do NOT populate `e2e_validation.command`. Skip Step 9b and proceed to Step 10. This is NOT a hard-block on delivery — the hard-block is reserved for real E2E test failures (Step 9d).
 
 **Output state after 9a**:
 - `e2e_validation.status` (enum: `"skipped"` | `"error"` | unset when proceeding to 9b)
@@ -488,9 +486,9 @@ On exit code `0`, parse the extracted fields (`TEST_COMMAND`, `E2E_COMMAND`, `E2
 - `e2e_validation.command` (absent here — populated later only when `status` resolves to `"pass"` or `"fail"` via Steps 9b/9c per data-model §3)
 - `E2E_COMMAND` shell variable (populated only when proceeding to Step 9b; sourced from the parsed contract)
 
-### 9a.5: AC-Coverage Pre-Gate (US-4, Feature 139 — FR-006..FR-011)
+### 9a.5: AC-Coverage Pre-Gate
 
-Before invoking the tester agent, verify every Acceptance Criterion in `spec.md` is mapped to at least one test scenario. This is the core promise of User Story 4: bind *what we promised* (spec ACs) to *what we verified* (scenarios) before the runner ever executes. Runs only when Step 9a did not short-circuit the gate (i.e., `e2e_validation.status` is still unset after 9a).
+Before invoking the tester agent, verify every Acceptance Criterion in `spec.md` is mapped to at least one test scenario. This binds *what we promised* (spec ACs) to *what we verified* (scenarios) before the runner ever executes. Runs only when Step 9a did not short-circuit the gate (i.e., `e2e_validation.status` is still unset after 9a).
 
 **When this step runs**:
 - `E2E_COMMAND` was resolved successfully in Step 9a (pack has a real contract; not opt-out, not error)
@@ -535,7 +533,7 @@ MAP_RC=$?
 
 - **Exit 0 (strict parse succeeded)**: Continue to step 5 (gate decision).
 - **Exit 2 (spec path missing/unreadable)**: Emit stderr warning and skip the pre-gate (store `e2e_validation.ac_coverage.status = "skipped"`, `e2e_validation.ac_coverage.skip_reason = "spec_missing"`). Proceed to Step 9b — existing tester flow surfaces the missing-spec condition. Do NOT halt here; delivery without spec is an upstream governance failure handled elsewhere.
-- **Exit 3 (legacy prose ACs detected)**: **Tier 2 descope branch** (per tasks.md Phase 6 header):
+- **Exit 3 (legacy prose ACs detected)**: **Tier 2 descope branch**:
   - **Default (halt)**: Emit Step 9e-style halt with `reason = "ac_coverage_fail"`, `scenarios = []`, `recovery_status = "not_attempted"`. Human-readable stderr message:
     ```
     Halted — legacy prose ACs detected in $SPEC_PATH. Retrofit spec ACs to
@@ -546,6 +544,8 @@ MAP_RC=$?
   - **Tier 2 descope (build-phase flag, when burn-rate triggers)**: If `AOD_AC_COVERAGE_WARN_ONLY == "true"` in the environment AND `heal_attempts == 0` (no auto-fix configured), downgrade to warn-only: emit the same stderr message, store `e2e_validation.ac_coverage.status = "warn_legacy_prose"`, and proceed to Step 9b. This branch exists for backward-compat during initial rollout and is opt-in via env; the Tier 2 descope trigger documents when it is acceptable to activate.
 - **Exit 4 (invalid [MANUAL-ONLY] reason)**: Halt with `reason = "ac_coverage_fail"`. Stderr message names the AC ID and the minimum reason length (10 chars). Same halt channels as exit 3 default path.
 - **Exit 1 (runtime error — jq/awk failure)**: Non-fatal per ADR-006. Store `e2e_validation.ac_coverage.status = "error"`, `e2e_validation.ac_coverage.error = "parse_runtime_failure"`, proceed to Step 9b. The tester-gate still runs; we just lose the AC-coverage evidence in the delivery doc.
+
+Mark an AC `[MANUAL-ONLY]` only when it cannot be automated (for example a visual review), never to get past the coverage gate.
 
 **5. Gate decision based on coverage map** (only when parse exit 0):
 
@@ -560,7 +560,7 @@ UNCOVERED_COUNT=$(printf '%s' "$UNCOVERED_ACS" | jq 'length')
 
 - **`UNCOVERED_COUNT > 0`**: **HALT** via the Step 9e protocol. Before invoking the halt emission, set:
   - `HALT_REASON = "ac_coverage_fail"`
-  - `SCENARIOS_JSON = $UNCOVERED_ACS` (reuse the halt-record `failing_scenarios` field to carry the uncovered AC IDs — per `contracts/halt-record.md`, the array is an opaque string list that orchestrators pattern-match on by `reason`)
+  - `SCENARIOS_JSON = $UNCOVERED_ACS` (reuse the halt-record `failing_scenarios` field to carry the uncovered AC IDs — the array is an opaque string list that orchestrators pattern-match on by `reason`)
   - `RECOVERY_STATUS = "not_attempted"` (auto-fix loop cannot add missing scenarios; human authorship required)
   - `HEAL_PR_URL = ""` and `HEAL_PR_NUMBER = ""` (no heal-PR for AC-coverage failures; the fix is spec+scenario authorship, not patching)
 
@@ -597,7 +597,6 @@ On pass path (UNCOVERED_COUNT == 0), the full `$COVERAGE_JSON` is stored as `e2e
 
 **Reference contracts**:
 - AC parser: `.aod/scripts/bash/ac-coverage-parse.sh`
-- Halt record: `specs/139-delivery-verified-not-documented/contracts/halt-record.md`
 - Migration guide: `docs/guides/AC_COVERAGE_MIGRATION.md`
 - Canonical AC ID format: `US-{NN}-AC-{N}` (e.g., `US-01-AC-1`)
 
@@ -783,7 +782,7 @@ Branch logic per FR-018..FR-019 loop behavior:
 - `SCOPE_GUARD_DECISION == "allowed"`: apply diff with `git apply --index`, commit per the T048 format above, re-run tests.
 - `SCOPE_GUARD_DECISION == "rejected"`: DO NOT APPLY. Append a `recovery_actions[]` record with `scope_guard_decision: "rejected"` and `scope_guard_reason` populated. Break loop. Set `recovery_status = "scope_guard_escalated"`.
 
-The scope-guard library is deterministic (no LLM judgment) — same diff + same `test_paths` + same `framework` always yields the same decision. Contract: `specs/139-delivery-verified-not-documented/contracts/scope-guard-decision.md`.
+The scope-guard library is deterministic (no LLM judgment) — same diff + same `test_paths` + same `framework` always yields the same decision.
 
 **8. Payload accumulation** (US-8, T049):
 
@@ -815,9 +814,7 @@ Construction rules:
 - On `heal_attempts == 0` skip: `recovery_status = "skipped_via_config"`, `recovery_actions = []`
 - This payload flows into Step 11c.1 where T037 (Wave 4b) renders the Recovery Actions table under "Execution Evidence"
 
-Reference schema: `specs/139-delivery-verified-not-documented/data-model.md`.
 Tester contract: `.claude/agents/tester.md` §9.
-Scope-guard contract: `specs/139-delivery-verified-not-documented/contracts/scope-guard-decision.md`.
 
 **9. Proceed to Step 9d**: Gate decision consumes `e2e_validation.status` (possibly now `"pass"` if the loop recovered), `recovery_status`, and `recovery_actions[]` to make its final halt/proceed determination.
 
@@ -857,7 +854,7 @@ Evaluate test results and determine whether delivery should proceed, based on ga
    - Store `e2e_validation.gate_mode = "skipped_via_opt_out"`
    - Store `e2e_validation.gate_result = "skip"`
    - Store `e2e_validation.opt_out_reason = AOD_NO_TESTS_REASON` (surfaces in Manual Validation section of delivery.md)
-   - Proceed to Step 10 (audit line already appended at Step 0 when the flag was accepted — T018 Wave 4 integration)
+   - Proceed to Step 10 (Step 0g already wrote the audit line)
 
    **Path B — No opt-out → HALT** (both modes, default):
    - Display error:
@@ -878,9 +875,9 @@ Evaluate test results and determine whether delivery should proceed, based on ga
    - Store `e2e_validation.failing_scenarios[]` (already populated at Step 9c)
    - Proceed to Step 9e (Halt Signal Emission) — do NOT proceed to Step 10
 
-### 9e: Halt Signal Emission (Feature 139 — PRD FR-011, FR-024..FR-025)
+### 9e: Halt Signal Emission
 
-Invoked when Step 9d Path B halts delivery. Emits the halt across three channels so orchestrators and human operators can branch on any one. See `specs/139-delivery-verified-not-documented/contracts/halt-record.md` for the full contract.
+Invoked when Step 9d Path B halts delivery. Emits the halt across three channels so orchestrators and human operators can branch on any one.
 
 **When this step runs**:
 - Reached via Step 9d Path B (hard-gate halt) — either interactive or autonomous mode
@@ -900,7 +897,7 @@ source .aod/scripts/bash/halt-signal.sh
 - `HEAL_PR_NUMBER`: same — empty integer until heal-PR wiring
 - `SCENARIOS_JSON`: JSON array of `e2e_validation.failing_scenarios[]`, built via `jq -c -n '$ARGS.positional' --args "${failing[@]}"`
 - `RECOVERY_STATUS`: `"not_attempted"` at Wave 3 floor (auto-fix loop lands in Wave 5 / US-8); will become `"exhausted"` or `"scope_guard_escalated"` once T047 wires the loop
-- `HALT_REASON`: `"e2e_fail"` (enum value from `contracts/halt-record.md` §Channel 2); `"ac_coverage_fail"` and `"abandoned_heal"` are reserved for US-4 (Wave 4) and US-7 (Wave 4) paths
+- `HALT_REASON`: `"e2e_fail"` on this path; the enum is `e2e_fail`, `ac_coverage_fail` (set at Step 9a.5) and `abandoned_heal`
 
 **3. Channel 1 — stdout line** (interactive + autonomous):
 
@@ -908,7 +905,7 @@ source .aod/scripts/bash/halt-signal.sh
 emit_halt_stdout "$HEAL_PR_URL" ".aod/results/tester.md"
 ```
 
-The library emits either `"Halted — heal-PR <URL> requires human review"` (preferred form, when URL is populated) or the fallback `"Halted — test failures logged at .aod/results/tester.md; heal-PR unavailable"` when URL is empty. Per T016 (Feature 139), this stdout line is REQUIRED on every hard-gate halt — both modes.
+The library emits either `"Halted — heal-PR <URL> requires human review"` (preferred form, when URL is populated) or the fallback `"Halted — test failures logged at .aod/results/tester.md; heal-PR unavailable"` when URL is empty. Print this line on every hard-gate halt, in both modes.
 
 **4. Channel 2 — halt record file** (autonomous mode only):
 
@@ -930,7 +927,7 @@ Write failure is non-fatal (ADR-006 non-fatal observability): the library return
 
 **5. Channel 3 — exit code 10**:
 
-Halt-for-review exit code is canonical `10` per PRD 139 additive exit-code taxonomy (extends PRD 130's 0-5; no collision).
+Exit code 10 means halted for review.
 
 ```bash
 exit "$(halt_exit_code)"
@@ -1083,7 +1080,7 @@ Using the template structure from `.aod/templates/delivery-template.md`, populat
 10. **Documentation Updates**: Agent table populated from Step 3 of the command (documentation agent results)
 11. **Cleanup**: Checklist items (left unchecked — will be checked during command Steps 7-11)
 
-### 11c.1: Render Feature 139 Template Fields (US-6, FR-012..FR-014)
+### 11c.1: Render Test Evidence Fields
 
 Populate the three Test Evidence subsections (Test Scenarios, Execution Evidence, Manual Validation) from the `e2e_validation.*` payload.
 
@@ -1107,7 +1104,7 @@ Store the delivery document path in variable `delivery_doc_path` for use in Step
 
 ### 11e: Non-Fatal Fallback Guard
 
-If the file write in Step 11d fails (permissions, disk full, or any error), display the full delivery document content in the terminal as a fallback. The deliver workflow MUST NOT be blocked by a file write failure (FR-009, KB Entry 14).
+If the file write in Step 11d fails (permissions, disk full, or any error), display the full delivery document content in the terminal as a fallback. A failed write does not stop delivery (KB Entry 14).
 
 **Missing optional data handling**: If `surprise_log`, `next_ideas`, or `lesson_text` are empty or unavailable, use "None" or "N/A" for those sections rather than leaving them blank or erroring.
 
@@ -1156,7 +1153,7 @@ Follow Steps 12 and 13 in `references/close-and-document.md`. After Step 13 comp
 
 ---
 
-## Step 14: Lock Release & Cleanup (US-7, Feature 139 — FR-031)
+## Step 14: Lock Release & Cleanup
 
 **MANDATORY**: You MUST use the Read tool to load `references/delivery-lock.md` before proceeding with delivery lock release. Do NOT rely on memory of prior delivery-lock content. If the file cannot be read, display an error and STOP.
 
@@ -1164,11 +1161,11 @@ Follow the Step 14 instructions in `references/delivery-lock.md`. This is the sy
 
 ---
 
-## Edge Cases, Common Rationalizations, and Red Flags
+## Edge Cases
 
-When handling an edge case OR checking a rationalization/red-flag:
+When handling an edge case:
 
-**MANDATORY**: You MUST use the Read tool to load `references/edge-cases.md` before proceeding with edge-case handling or rationalization/red-flag checks. Do NOT rely on memory of prior edge-cases content. If the file cannot be read, display an error and STOP.
+**MANDATORY**: You MUST use the Read tool to load `references/edge-cases.md` before proceeding with edge-case handling. Do NOT rely on memory of prior edge-cases content. If the file cannot be read, display an error and STOP.
 
 ## Quality Checklist
 

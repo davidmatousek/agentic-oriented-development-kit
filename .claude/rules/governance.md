@@ -1,7 +1,6 @@
 # Governance
 
 <!-- Rule file for {{PROJECT_NAME}} -->
-<!-- This file is referenced from CLAUDE.md using @-syntax -->
 
 ## Overview
 
@@ -50,7 +49,7 @@ A **mandatory research phase** runs before spec generation:
 2. Team-lead generates `agent-assignments.md` with parallel execution waves
 3. Require **all three approvals** before implementation
 
-**Triple Parallel Review**: Run all three reviews in parallel: several Agent tool calls in one message. The most severe verdict wins: BLOCKED > CHANGES_REQUESTED > APPROVED_WITH_CONCERNS > APPROVED.
+**Triple Parallel Review**: Run all three reviews in parallel: several Agent tool calls in one message. The most severe verdict wins, in the order above.
 
 ### Review Outcomes:
 - **APPROVED**: Proceed to next phase, document sign-off
@@ -83,7 +82,7 @@ The SDLC Triad ensures Product-Architecture-Engineering alignment:
 
 ### Infrastructure PRD Workflow (sequential):
 1. PM analyzes need → architect provides baseline → PM drafts PRD
-2. Tech-lead feasibility → architect review → PM finalizes
+2. Team-lead feasibility → architect review → PM finalizes
 
 ### Feature PRD Workflow (parallel):
-1. PM drafts PRD → architect + tech-lead review in parallel → PM finalizes
+1. PM drafts PRD → architect + team-lead review in parallel → PM finalizes

@@ -1,13 +1,13 @@
-# Deliver Flags: Step 0 — Parse Arguments (Feature 139 — PRD FR-001, FR-002, FR-034)
+# Deliver Flags: Step 0 — Parse Arguments
 
 This reference is loaded at Step 0, on every `/aod.deliver` run.
 
-**Carry-forward**: After executing all sub-steps below, the following values MUST be carried forward into the agent context for use by downstream INLINE steps. These are NOT persistent shell variables across separate tool calls — the agent MUST re-derive or hold them in working context:
+**Carry-forward**: After executing all sub-steps below, carry the following values forward into the agent context for use by downstream INLINE steps. Shell variables do not persist across separate tool calls, so re-derive these or hold them in working context:
 
 | Variable / Value | Downstream Consumer |
 |---|---|
 | `AOD_NO_TESTS_FOUND` (true/false) | Step 9d gate decision (Path A vs Path B) |
-| `AOD_NO_TESTS_REASON` (captured reason string) | Step 9d Path A display + Step 10 delivery doc |
+| `AOD_NO_TESTS_REASON` (captured reason string) | Step 9d Path A display + Step 11 delivery doc |
 | `AOD_REQUIRE_TESTS_FOUND` (true/false) | Observability only (deprecated flag) |
 | `invocation_command` (full `$0 $@` before parsing) | Step 11c.1 `e2e_validation.invocation_command` field |
 
@@ -27,7 +27,7 @@ The `/aod.deliver` command strips `--orchestrated` from its arguments, resolves 
 
 ---
 
-## Step 0: Parse Arguments (Feature 139 — PRD FR-001, FR-002, FR-034)
+## Step 0: Parse Arguments
 
 Parse `/aod.deliver` invocation flags before any other step runs. The E2E validation gate (Step 9d) is HARD-DEFAULT; the only legitimate path to skip it is an explicit `--no-tests=<reason>` opt-out accepted here at Step 0 with an audit-logged reason.
 
@@ -37,7 +37,7 @@ Parse `/aod.deliver` invocation flags before any other step runs. The E2E valida
 source .aod/scripts/bash/deliver-flag-parse.sh
 ```
 
-The library exposes `parse_no_tests`, `validate_reason_length`, `deprecation_notice`, and `reject_flag_conflict`. See `specs/139-delivery-verified-not-documented/contracts/audit-log.md` for the complementary audit contract.
+The library exposes `parse_no_tests`, `validate_reason_length`, `deprecation_notice`, and `reject_flag_conflict`.
 
 ### 0b: Parse Flags
 
@@ -109,14 +109,12 @@ These shell variables carry forward into Step 9d:
 | Variable | Purpose | Used In |
 |----------|---------|---------|
 | `AOD_NO_TESTS_FOUND` | Controls Path A vs. Path B selection in Step 9d | Step 9d gate decision |
-| `AOD_NO_TESTS_REASON` | Populates `e2e_validation.opt_out_reason` + audit line | Step 9d Path A + Step 10 delivery doc |
+| `AOD_NO_TESTS_REASON` | Populates `e2e_validation.opt_out_reason` + audit line | Step 9d Path A + Step 11 delivery doc |
 | `AOD_REQUIRE_TESTS_FOUND` | No runtime effect — captured for observability only | (none — deprecated) |
 
-No mutation of these variables occurs between Step 0 and Step 9d.
+### 0g: Audit Log Emission
 
-### 0g: Audit Log Emission (US-2, Feature 139 — FR-034)
-
-If `--no-tests=<reason>` was accepted in Step 0a-0f (`AOD_NO_TESTS_FOUND == true` AND length validation passed), append an opt-out line to `.aod/audit/deliver-opt-outs.jsonl` before proceeding. This fulfills PRD FR-034 (single JSON line per opt-out with line-atomic append under concurrent writes).
+If `--no-tests=<reason>` was accepted in Step 0a-0f (`AOD_NO_TESTS_FOUND == true` AND length validation passed), append an opt-out line to `.aod/audit/deliver-opt-outs.jsonl` before proceeding. The append is one JSON line, atomic under concurrent writes.
 
 **When this sub-step runs**:
 - `AOD_NO_TESTS_FOUND == true` AND reason-length validation in Step 0d passed
@@ -129,7 +127,7 @@ If `--no-tests=<reason>` was accepted in Step 0a-0f (`AOD_NO_TESTS_FOUND == true
 - `INVOKER`:
   - Interactive mode: `git config user.email` output. If empty or git unavailable, fall back to literal `"unknown"`.
   - Autonomous mode (`--autonomous` flag): literal `"autonomous"`.
-- `FEATURE`: full branch name from `git branch --show-current` (e.g., `139-delivery-verified-not-documented`). The `NNN-name` form is the canonical feature identifier per `contracts/audit-log.md`.
+- `FEATURE`: full branch name from `git branch --show-current` (e.g., `139-delivery-verified-not-documented`). The `NNN-name` form is the canonical feature identifier.
 - `REASON`: `$AOD_NO_TESTS_REASON` (already length-validated 10-500 chars in Step 0d).
 - `MODE`: `"autonomous"` if `--autonomous` is set, else `"interactive"`.
 
@@ -161,9 +159,7 @@ append_opt_out_line "$TIMESTAMP" "$INVOKER" "$FEATURE" "$AOD_NO_TESTS_REASON" "$
 
 **3. Continue regardless**:
 
-Proceed to Step 1 (DoD validation) whether `append_opt_out_line` returned 0 or non-zero. The audit log is a best-effort observability channel per ADR-006; it does not gate delivery. The opt-out remains visible in the Manual Validation section of `delivery.md` (Step 10 / Step 11c) and in the stdout emission at Step 9d Path A.
+Proceed to Step 1 (DoD validation) whether `append_opt_out_line` returned 0 or non-zero. The audit log is a best-effort observability channel per ADR-006; it does not gate delivery. The opt-out remains visible in the Manual Validation section of `delivery.md` (Step 11c.1) and in the stdout emission at Step 9d Path A.
 
 **Reference contracts**:
-- Line schema: `specs/139-delivery-verified-not-documented/contracts/audit-log.md`
 - Library: `.aod/scripts/bash/audit-log.sh`
-- Wave 3 counterpart: `AOD_NO_TESTS_REASON` already length-validated; this step is purely audit emission.

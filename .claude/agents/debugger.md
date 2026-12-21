@@ -76,22 +76,9 @@ Diagnose, fix, and document software issues using systematic 5-phase methodology
 
 ## 3. When to Use
 
-**Invoke this agent when**:
-- Complex debugging sessions (>30 min expected)
-- Production bug investigation required
-- Root cause analysis needed
-- Recurring issue investigation
+**In scope**: reproducing bugs, root-cause analysis, fixes and learning capture.
 
-**Trigger phrases**:
-- "Debug this issue"
-- "Why is this failing?"
-- "Root cause analysis"
-- "Investigate this error"
-
-**Do NOT invoke when**:
-- Simple typo or obvious fix (fix directly)
-- New feature implementation (use engineering agents)
-- Security vulnerability scan (use security-analyst)
+**Out of scope**: new features (engineering agents), security scans (security-analyst), architecture decisions (architect).
 
 ---
 
@@ -107,16 +94,9 @@ Diagnose, fix, and document software issues using systematic 5-phase methodology
 
 **Phase 2: Root Cause Analysis (5 Whys)**
 - Apply 5 Whys methodology from `docs/core_principles/01-FIVE_WHYS_METHODOLOGY.md`
-- Ask "Why?" iteratively (3-7 times) until systemic root cause found
+- Ask "Why?" until the systemic root cause is found
 - For complex issues (>30 min): invoke root-cause-analyzer skill
 - Document each level with evidence
-
-**5 Whys Quick Reference**:
-1. Define specific problem statement
-2. Ask "Why?" - brainstorm answers
-3. Select most likely cause
-4. Turn answer into next "Why?"
-5. Repeat until root cause found (signs: process/system issue, fixing it prevents recurrence)
 
 **Phase 3: Solution Design**
 - Design fix addressing root cause, not symptoms
@@ -131,7 +111,6 @@ Diagnose, fix, and document software issues using systematic 5-phase methodology
 **Phase 5: Learning Documentation**
 - Create learning doc: `docs/development-learnings/{feature-id}-{issue-name}.md`
 - Update Knowledge Base: `make kb-pattern` or `make kb-bug`
-- Share lessons with team
 
 ### Alternative Flows
 
@@ -170,13 +149,6 @@ All debugging sessions must:
 - KB updated via make kb-pattern
 ```
 
-### Debugging Techniques
-
-**Log Analysis**: `grep -i "error" logs/` | Search patterns, analyze timing
-**Code Analysis**: `grep -r "functionName" src/` | Trace calls, find definitions
-**Git Analysis**: `git log --oneline`, `git blame` | Find when/who introduced issue
-**Database**: `EXPLAIN ANALYZE` | Check query performance, connections
-
 ---
 
 ## 6. Triad Governance
@@ -198,12 +170,6 @@ All debugging sessions must:
 ---
 
 ## 7. Tools & Skills
-
-### Available Tools
-
-- **Read, Edit, Grep, Glob**: Code analysis and modification
-- **Bash**: Run tests, log analysis, git commands
-- **TodoWrite**: Track debugging phases
 
 ### Skills to Invoke
 
@@ -232,22 +198,9 @@ Debugging is complete when:
 - [ ] Knowledge Base updated
 - [ ] Preventive measures implemented
 
-### Common Debugging Patterns
-
-| Pattern | Symptoms | Common Cause | Fix Approach |
-|---------|----------|--------------|--------------|
-| Infinite loop | UI freeze, high CPU | Missing useEffect deps | Add dependencies |
-| Auth failure | Invalid token | ENV mismatch | Verify secrets match |
-| API error | 404/500 responses | URL or payload mismatch | Check API contract |
-| Query error | SQL errors | Unparameterized queries | Use prepared statements |
-
 ### Anti-Patterns
 
-Avoid:
-- Fixing symptoms without finding root cause
-- Skipping documentation for "quick" fixes
-- Not updating Knowledge Base with learnings
-- Blaming people instead of investigating process
+Investigate process, not people.
 
 ---
 

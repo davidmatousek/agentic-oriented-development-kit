@@ -10,6 +10,15 @@
 
 ---
 
+## Release Notes — Smaller always-loaded layer (#210)
+
+This release shrinks what Claude Code loads at the start of every session. `/aod.update` applies part of it for you. The rest is yours to trim by hand.
+
+- **Reaches you automatically:** the `personalized` rules `context-loading`, `governance` and `deployment`. In `context-loading` the unconditional "Session Start: read these first" section is gone. `docs/AOD_TRIAD.md` and `.aod/memory/constitution.md` are now read for a Triad workflow or governance change, through the Triad Workflow row of the By Domain table. Your placeholder values are re-applied as usual.
+- **Trim by hand:** upstream no longer repeats these in full. Your `CLAUDE.md` is a `merge` file and your `commands.md` and `git-workflow.md` are `user` files, so the update leaves all three as they are. If you want the smaller layer, trim the duplicates yourself. In `CLAUDE.md`, keep a one-line pointer in place of the Commands list, the Git Workflow bullets, the Sign-off Requirements and the Deployment tripwire sentence, and keep the full text in `commands.md`, `git-workflow.md`, `governance.md` and `deployment.md`. Leave the Deployment Policy, the Subagent Return Policy pointer and the `/aod.define` to `/aod.plan` step in the always-loaded files. Your copy of `commands.md` may also still hold the "When to Use" lists that upstream dropped as repeats.
+- **Code-reviewer verdicts:** `code-reviewer.md` §5 now maps findings to one of four verdicts, with a row for each. The code-reviewer reports every finding, and each finding carries a confidence of `high`, `medium` or `low`. A CRITICAL finding with high or medium confidence gives `CHANGES_REQUESTED`. A WARNING finding, or a CRITICAL finding with low confidence, gives `APPROVED_WITH_CONCERNS`. A review with no CRITICAL and no WARNING finding gives `APPROVED`, and `BLOCKED` stays for reviews that cannot complete. If you parse code-reviewer verdicts in your own tooling, two outcomes change. A WARNING-only review gives `APPROVED_WITH_CONCERNS`, where the old rule ("0 critical issues") allowed `APPROVED`. A low-confidence CRITICAL gives `APPROVED_WITH_CONCERNS`, not `CHANGES_REQUESTED`, and never `APPROVED`. Expect a confidence field on every finding. The Economy Gate keeps reporting over-build as FINDINGS.
+- **Retired pattern:** the "anti-rationalization" table pattern (the `Common Rationalizations` and `Red Flags` tables in commands and skills) is retired. If your architecture docs list it, mark it retired. Nothing reads those docs at run time, so this is housekeeping only.
+
 ## Release Notes — Native enforcement (Feature 209)
 
 Run `/aod.update` twice if your installed updater predates Feature 225: the first run installs the new updater, the second applies the skill rename. The enforcement notice described below first appears on the update after the one that installs it.
