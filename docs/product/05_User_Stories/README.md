@@ -360,7 +360,7 @@ Each PRD should include relevant user stories:
 ### Feature 215: Delivery Cost Row
 
 **PRD**: [215-delivery-cost-row](../02_PRD/215-delivery-cost-row-2026-12-21.md)
-**Delivered**: 2026-12-21 (merge pending at document closeout) | **PR**: #262 (open in single-PR mode; merges at `/aod.document` closeout) | **Tasks**: 42/42 complete | **Stories**: 5/5 delivered (nothing on the cut list was cut)
+**Delivered**: 2026-12-21 | **PR**: #262 (squash b1345ad) | **Tasks**: 42/42 complete | **Stories**: 5/5 delivered (nothing on the cut list was cut)
 **Usage guide**: [`docs/guides/AOD_LIFECYCLE.md`](../../guides/AOD_LIFECYCLE.md) — Deliver stage and "Comparing Features"; price-table upkeep: [`docs/guides/MODEL_EFFORT_CONFIG.md`](../../guides/MODEL_EFFORT_CONFIG.md) — "Keeping `.aod/model-prices.json` current"
 
 > **AOD v4 Wave 2, loop 6 (the first Wave 2 loop).** The refresh is judged on cost per completed feature, and nothing recorded it: `/cost` covers one session, and a loop spans many sessions and subagents. `/aod.deliver` now runs one read-only script, `.aod/scripts/bash/delivery-cost.sh`, that totals the feature's tokens from this machine's Claude Code transcripts, prices them from `.aod/model-prices.json`, and writes a five-row cost block into delivery.md's Delivery Metrics: tokens, cost (API list-price equivalent), review rounds, settings in force and cost coverage. Nothing runs between stages, so #56 (no in-process tracking) stands. #215's own run measured $70.57 for 136.4M tokens, at the in-deliver cut-off. `/aod.document` also gains Step 5a, which marks the loop's tracker row Done inside the loop PR. Lagging: SC-001 continues with #211 and #212, and SC-005 (0 direct-to-`main` commits for the row's status) is measured at this loop's closeout.
@@ -379,3 +379,23 @@ Each PRD should include relevant user stories:
   - **AC**: Given `docs/planning/**/*.md`, `/aod.document` Step 5a (between Step 5 and Step 5b) calls `tracker-mark-done.sh`. It matches only tables with both `Issue` and `Status` columns and rows whose Issue cell is exactly `#NNN`, changes only the Status cell (Done, date, feature PR, follow-ups, no kit fields), moves `Next` to the following empty row, skips ambiguous or changed files, and commits as `docs(NNN): mark loop done in <tracker>`. Interactive runs show the diff and confirm.
 
 **Stories source of truth**: GitHub Issue #215. Shipped `delivery-cost.sh` (content-blind, one parse function, bash 3.2), the `owned` price table `.aod/model-prices.json`, five Delivery Metrics rows in `delivery-template.md`, deliver skill Steps 2, 7 and 11c (one run, reused), `/aod.document` Step 5a with `tracker-mark-done.sh`, the two guide updates, golden render fixtures re-pinned to a #215 baseline, and manifest, extract and CI wiring. Evidence: `delivery-cost.test.sh` 471/0 on macOS and in Docker bash 3.2, `tracker-mark-done.test.sh` 72/0, render 30/30, `deliver-references.bats` 8/8; `pr-cycle-contracts.test.sh` keeps its one failure that also fails on `main`. SC-006 met: the tracker's "Measuring the Refresh" section records the Wave 1 baselines at the close-commit cut-off (#208 $108.97, #209 $180.15, #210 $198.12). Deferred: SC-008 headroom (narrow the transcript scan to this repo's project directories), architect C-3. See `specs/215-delivery-cost-row/spec.md`.
+
+### Feature 211: Consolidate Define
+
+**PRD**: [211-consolidate-define](../02_PRD/211-consolidate-define-2026-12-21.md)
+**Delivered**: 2026-12-22 (merge pending at document closeout) | **PR**: #263 (open in single-PR mode; merges at `/aod.document` closeout) | **Tasks**: 43/43 complete | **Stories**: 9/9 delivered
+**Usage guide**: [`docs/guides/AOD_LIFECYCLE.md`](../../guides/AOD_LIFECYCLE.md); adopters: [`docs/guides/DOWNSTREAM_UPDATE.md`](../../guides/DOWNSTREAM_UPDATE.md), "Release Notes — One-pass Define (#211)"
+
+> **AOD v4 Wave 2, loop 7.** Scope used to be reviewed four times before planning: three reviews on the PRD, then one on a spec that restated it. `/aod.define` now writes the PRD and spec.md in one pass, with one product manager review and one owner decision. `/aod.spec` is retired. Lagging, measured on #212: SC-001, SC-005, SC-008 and the second half of SC-004.
+
+- **US-211-1** (P1): One Define pass - As the owner, run `/aod.define <topic> #NNN` once and get the research, the PRD and spec.md, so I accept scope once instead of twice.
+- **US-211-2** (P1): One review with a round count - As the owner, have one review judge both files together, with the number of rejected rounds stored as a `rounds` field. The architect joins only for Infrastructure PRDs and under the Full tier.
+- **US-211-3** (P1): Owner acceptance - As the owner, see a short summary and choose Accept, Request changes or Stop before Plan starts. Light and autonomous runs accept automatically and say why.
+- **US-211-4** (P1): Spec for an older PRD - As the owner of a feature with an approved PRD and no spec.md, run `/aod.define #NNN` and get only the spec. Checked on paper traces, not run live.
+- **US-211-5** (P1): Retire `/aod.spec` - As an adopter or agent, find no live file that sends me to the old command. SC-003 met: the live-reference search prints nothing (96 lines before), and `/aod.update` removes unchanged copies of the three retired files.
+- **US-211-6** (P1): Rules match commands - As an agent or adopter, read a constitution (1.1.0), rules and guides that describe the new Define. The timeline estimate moves to `/aod.tasks`.
+- **US-211-7** (P2): Deferred audit findings - As the maintainer, have the 44 deferred prompt-audit findings and 2 remainders settled in the rewrite: 33 resolved, 12 obsolete, 1 declined. SC-006 met: 1,887 to 1,079 lines (42.8% fewer).
+- **US-211-8** (P1): Plan picks up Define's output - As the owner, run `/aod.plan #NNN` and get the branch named after the specs directory and the issue at `stage:plan`. Checked on paper traces; #212 is the first live run.
+- **US-211-9** (P1): `/aod.run` keeps working - As the owner, run the orchestrator without the retired command until #214 realigns it. SC-009 met on nine paper traces, not run live.
+
+**Stories source of truth**: `specs/211-consolidate-define/spec.md`. Evidence: two smoke runs of the real command, 91 of 102 suites passing with the same 11 failures as before the change (SC-007), and a clean security scan. Follow-ups are written in `specs/211-consolidate-define/handoff.md` and are posted after the merge. See `specs/211-consolidate-define/delivery.md`.

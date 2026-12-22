@@ -65,7 +65,7 @@ When sub-mode is `issue`, run the **same detection logic as Issue Entry steps 1,
 7. **Generate feature metadata** (in-memory only — NOT written to disk):
    - `feature_id`: Zero-pad issue number to 3 digits
    - `feature_name`: Convert issue title to kebab-case
-   - `branch`: `{feature_id}-{feature_name}`
+   - `branch`: the Issue Entry step 8 rule: the name of the single `specs/{feature_id}-*/` directory; `{feature_id}-{feature_name}` when there is none; with two or more, list them and EXIT
    - `github_issue`: The issue number
 
 **What is NOT done** (mutations suppressed):
@@ -189,6 +189,8 @@ For each stage classified as `EXECUTE` in step (c), determine its governance gat
 
 **Use the Governance Tier table** from `references/governance.md`:
 
+> Until #214, the Define and `spec` cells below are superseded under every tier by the Define gate (`references/governance.md`) and the pair check (SKILL.md).
+
 | Stage | Light Tier | Standard Tier | Full Tier |
 |-------|-----------|---------------|-----------|
 | Discover | SKIP | Implicit (discover flow) | Check |
@@ -301,7 +303,7 @@ To execute: /aod.run {original args without --dry-run}
 - **Issue mode**:
   ```
   Issue: #{NNN} — {title}
-  Branch: {feature_id}-{feature_name}
+  Branch: {branch}
   Detected Label: stage:{label} (or "none")
   Starting Stage: {inferred starting stage}
   ```

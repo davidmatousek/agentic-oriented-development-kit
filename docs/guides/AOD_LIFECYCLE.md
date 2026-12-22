@@ -43,21 +43,22 @@ Governance gates are Triad approval checkpoints that operate **between stages**,
   |            |       |          |        |         |       |         |       |         |       |          |
   | 1.Discover |       | 2.Define |        | 3. Plan |       | 4.Build |       |5.Deliver|       |6.Document|
   |            |       |          |        |         |       |         |       |         |       |          |
-  | Capture    |       | Create   |        | Spec    |       | Execute |       | Close   |       | Simplify |
-  | ideas +    |       | PRD with |        | + Arch  |       | tasks   |       | feature |       | docstrings|
-  | ICE score  |       | Triad    |        | plan +  |       | with    |       | + retro |       | CHANGELOG|
-  |            |       | review   |        | tasks   |       | reviews |       |         |       | API docs |
+  | Capture    |       | Create   |        | Arch    |       | Execute |       | Close   |       | Simplify |
+  | ideas +    |       | PRD +    |        | plan +  |       | tasks   |       | feature |       | docstrings|
+  | ICE score  |       | spec     |        | tasks   |       | with    |       | + retro |       | CHANGELOG|
+  |            |       |          |        |         |       | reviews |       |         |       | API docs |
   +-----+------+       +----+-----+        +----+----+       +----+----+       +----+----+       +----+-----+
         |                    |                   |                 |                 |                 |
         v                    v                   v                 v                 v                 v
    +---------+         +---------+     +------------------+  +---------+       +---------+       +---------+
    |  GATE   |         |  GATE   |     |      GATES       |  |  GATE   |       |  GATE   |       |  GATE   |
-   | PM val. |         | PRD     |     | PM spec sign-off |  | Arch    |       | DoD     |       | Human   |
-   | (tier-  |         | review  |     | PM+Arch plan     |  | check-  |       | check   |       | approval|
-   | depend.)|         | (tier-  |     | Triple sign-off  |  | points  |       |         |       | per step|
-   +---------+         | depend.)|     +------------------+  +---------+       +---------+       +---------+
-                       +---------+
+   | PM val. |         | PM      |     | PM+Arch plan     |  | Arch    |       | DoD     |       | Human   |
+   | (tier-  |         | review  |     | Triple sign-off  |  | check-  |       | check   |       | approval|
+   | depend.)|         | (+Arch) |     |                  |  | points  |       |         |       | per step|
+   +---------+         +---------+     +------------------+  +---------+       +---------+       +---------+
 ```
+
+(+Arch): the Architect also reviews the PRD for Infrastructure PRDs, and every PRD under the Full tier.
 
 ---
 
@@ -83,31 +84,42 @@ Before entering the lifecycle, new projects should run `/aod.foundation` to esta
 
 ### 2. Define (Discovery Phase)
 
-**Purpose**: Create a Product Requirements Document (PRD) through structured Triad review, establishing the "what" and "why" for a feature.
+**Purpose**: Research the feature, then write the Product Requirements Document (PRD, the "what" and "why") and `spec.md` (testable requirements) in one pass, with one review and one owner acceptance.
 
 | | |
 |---|---|
-| **Primary Command** | `/aod.define` |
-| **Key Output** | Approved PRD in `docs/product/02_PRD/` |
-| **Governance Gate** | Triad PRD review (tier-dependent) |
+| **Primary Command** | `/aod.define <topic> #NNN` |
+| **Key Output** | Approved PRD in `docs/product/02_PRD/`; approved `spec.md` and `research.md` in `specs/NNN-*/` |
+| **Governance Gate** | PM review of the PRD and spec; Architect also reviews the PRD for Infrastructure PRDs and under the Full tier |
+
+**What happens**:
+
+1. The type is inferred, Feature or Infrastructure. For Infrastructure, the Architect writes a baseline of what exists today
+2. The knowledge base, codebase, architecture and product docs, and the web are researched
+3. `research.md`, the PRD and `spec.md` are written
+4. The PRD and spec are reviewed together
+5. You see a summary and choose **Accept**, **Request changes**, or **Stop**. The Light tier and autonomous runs record the acceptance without asking
 
 ### 3. Plan (Delivery Phase)
 
-**Purpose**: Produce the specification, architecture plan, and task breakdown. This is the most complex stage, with 3 sequential sub-steps managed by a single router command.
+**Purpose**: Turn the approved spec into an architecture plan and task breakdown, in 2 sequential sub-steps managed by a single router command.
 
 | | |
 |---|---|
-| **Primary Command** | `/aod.plan` (router -- auto-delegates to sub-steps) |
-| **Key Output** | `spec.md`, `plan.md`, `tasks.md` in `.aod/` |
-| **Governance Gates** | PM spec sign-off, PM+Architect plan sign-off, Triple sign-off on tasks |
+| **Primary Command** | `/aod.plan #NNN` (router -- opens the feature branch, then runs the sub-steps) |
+| **Key Output** | `plan.md`, `tasks.md` in `specs/NNN-*/` |
+| **Governance Gates** | PM+Architect plan sign-off, Triple sign-off on tasks |
+
+On `main`, give the issue number (`/aod.plan #NNN`): the router checks that the spec is approved and opens the feature branch. On the feature branch, plain `/aod.plan` reads the number from the branch name.
 
 **Sub-steps** (auto-detected by `/aod.plan`):
 
 | Sub-step | Command | Sign-off |
 |----------|---------|----------|
-| Specification | `/aod.spec` | PM sign-off |
 | Architecture Plan | `/aod.project-plan` | PM + Architect sign-off |
 | Task Breakdown | `/aod.tasks` | PM + Architect + Team-Lead sign-off |
+
+`/aod.tasks` also writes the timeline estimate, in `feasibility-check.md`.
 
 ### 4. Build (Delivery Phase)
 
@@ -207,17 +219,21 @@ Governance gates are a **separate, configurable layer** on top of the lifecycle.
 
 | Tier | Gate Count | When to Use |
 |------|-----------|-------------|
-| **Light** | 2 | Solo developers, prototypes, internal tools, hackathons |
-| **Standard** (default) | 6 | Team projects, production features, most work |
-| **Full** | all | Regulated industries, critical systems, high-stakes launches |
+| **Light** | 6 | Solo developers, prototypes, internal tools, hackathons |
+| **Standard** (default) | 7 | Team projects, production features, most work |
+| **Full** | 7 | Regulated industries, critical systems, high-stakes launches |
+
+Gate counts are rows of the Governance Gates table in the constitution.
 
 ### Tier Descriptions
 
-**Light (2 gates)**: Minimal ceremony. Triple sign-off at Plan stage and DoD at Deliver. Discover and Define gates are optional or skipped. For work where speed matters more than risk mitigation.
+**Light (6 gates)**: Minimal ceremony. The Discover gate is optional, and Define has no acceptance pause. The PM still reviews the PRD and spec, and every later gate stays on. For work where speed matters more than risk mitigation.
 
-**Standard (6 gates, default)**: Balanced governance. PM validation at Discover, PRD review at Define, PM+Architect sign-off plus Triple sign-off at Plan, Architect checkpoints at Build, DoD at Deliver. Appropriate for most production work.
+**Standard (7 gates, default)**: Balanced governance. PM validation at Discover, PM review and an acceptance pause at Define, PM+Architect sign-off plus Triple sign-off at Plan, Architect checkpoints at Build, DoD at Deliver, human approval at Document. Appropriate for most production work.
 
-**Full (all gates)**: Maximum rigor. Everything in Standard plus a separate PM spec sign-off before the architecture plan. For environments where audit trails and formal approval at every boundary are required.
+**Full (7 gates)**: Maximum rigor. Everything in Standard plus the Architect claims review at Define for every PRD type. For environments where audit trails and formal approval at every boundary are required.
+
+For Infrastructure PRDs, the Architect claims review runs in every tier.
 
 ### Configuration
 
@@ -230,10 +246,12 @@ governance:
 
 ### Rules
 
+- PM review of the PRD and spec applies to **all tiers**
+- PM + Architect sign-off on the plan applies to **all tiers**
 - Triple sign-off (PM + Architect + Team-Lead on tasks) is the **minimum governance floor** for all tiers
 - DoD check and Architect build checkpoints apply to **all tiers**
 - Document stage (human approval per step) applies to **all tiers**
-- Tier affects only Discover, Define, and Plan stage gates
+- Tier affects only Discover and Define
 - Tier is configured per project, not per feature
 
 ---
@@ -244,11 +262,11 @@ Which gates activate at each stage, per tier.
 
 | Tier | Discover | Define | Plan | Build | Deliver | Document |
 |------|----------|--------|------|-------|---------|----------|
-| **Light** | Optional | Skip | Triple sign-off only | Architect checkpoints | DoD | Human approval |
-| **Standard** | PM validation | PRD review | PM+Arch + Triple | Architect checkpoints | DoD | Human approval |
-| **Full** | PM validation | PRD review | PM spec + PM+Arch plan + Triple | Architect checkpoints | DoD | Human approval |
+| **Light** | Optional | PM review, no acceptance pause | PM+Arch + Triple | Architect checkpoints | DoD | Human approval |
+| **Standard** | PM validation | PM review and acceptance pause | PM+Arch + Triple | Architect checkpoints | DoD | Human approval |
+| **Full** | PM validation | PM review, Architect claims review for every PRD type, and acceptance pause | PM+Arch + Triple | Architect checkpoints | DoD | Human approval |
 
-**Reading the matrix**: "PM+Arch + Triple" means PM and Architect sign-off on the architecture plan, followed by PM + Architect + Team-Lead sign-off on the task breakdown. "PM spec" means a separate PM sign-off on the specification before the architecture plan proceeds.
+**Reading the matrix**: "PM+Arch + Triple" means PM and Architect sign-off on the architecture plan, followed by PM + Architect + Team-Lead sign-off on the task breakdown. "Acceptance pause" means `/aod.define` asks you to accept the scope before planning. It is a recorded decision, not a gate.
 
 ---
 
@@ -259,8 +277,8 @@ Which gates activate at each stage, per tier.
 | Command | Stage | Phase | What It Does |
 |---------|-------|-------|-------------|
 | `/aod.discover` | Discover | Discovery | Capture idea, ICE score, evidence prompt, PM validation |
-| `/aod.define` | Define | Discovery | Create PRD with Triad review |
-| `/aod.plan` | Plan | Delivery | Router: auto-delegates to `/aod.spec`, `/aod.project-plan`, `/aod.tasks` |
+| `/aod.define` | Define | Discovery | Research, then PRD and spec with one review and your acceptance |
+| `/aod.plan` | Plan | Delivery | Router: opens the branch, then `/aod.project-plan` → `/aod.tasks` |
 | `/aod.build` | Build | Delivery | Execute tasks with architect checkpoints |
 | `/aod.deliver` | Deliver | Delivery | Close feature with DoD check and retrospective |
 | `/aod.document` | Document | Quality | Human-driven code simplification, docstrings, CHANGELOG, API sync |
@@ -269,7 +287,6 @@ Which gates activate at each stage, per tier.
 
 | Command | Plan Sub-Step | Output |
 |---------|--------------|--------|
-| `/aod.spec` | Specification | `spec.md` with PM sign-off |
 | `/aod.project-plan` | Architecture Plan | `plan.md` with PM + Architect sign-off |
 | `/aod.tasks` | Task Breakdown | `tasks.md` with Triple sign-off |
 
@@ -280,7 +297,7 @@ Which gates activate at each stage, per tier.
 | `/aod.score` | Re-score an existing idea (stays in Discover stage). See [`aod.score.md`](../../.claude/commands/aod.score.md). |
 | `/aod.status` | Regenerate BACKLOG.md on demand, show stage summary. See [`aod.status.md`](../../.claude/commands/aod.status.md). |
 | `/aod.analyze` | Cross-artifact consistency check. See [`aod.analyze.md`](../../.claude/commands/aod.analyze.md). |
-| `/aod.clarify` | Resolve spec ambiguities. See [`aod.clarify.md`](../../.claude/commands/aod.clarify.md). |
+| `/aod.clarify` | Resolve spec ambiguities, once `/aod.plan` has opened the branch. See [`aod.clarify.md`](../../.claude/commands/aod.clarify.md). |
 | `/aod.checklist` | Generate quality checklist (Definition of Done). See [`aod.checklist.md`](../../.claude/commands/aod.checklist.md). |
 | `/aod.constitution` | View or update governance constitution. See [`aod.constitution.md`](../../.claude/commands/aod.constitution.md). |
 
@@ -312,7 +329,7 @@ Which gates activate at each stage, per tier.
 /aod.discover --> /aod.define --> /aod.plan --> /aod.build --> /aod.deliver --> /aod.document
 ```
 
-Six commands. `/aod.plan` auto-advances through 3 sequential sub-steps (spec → project-plan → tasks). Run it up to 3 times — each invocation advances to the next sub-step on approval. `/aod.document` runs separately after delivery for human-driven quality review.
+Six commands. `/aod.define` writes the PRD and spec. `/aod.plan` runs project-plan → tasks, advancing on approval; if a review asks for changes it stops, and you run it again to resume. On `main`, both take the issue number (`/aod.define <topic> #NNN`, `/aod.plan #NNN`). `/aod.document` runs separately after delivery for human-driven quality review.
 
 <!-- pr_per_cycle:single -->
 #### Command flow (single mode)
@@ -326,30 +343,27 @@ With `pr_per_cycle: single`, `/aod.deliver` does not merge; `/aod.document` merg
 
 Artifacts are organized into 3 zones. Each zone has a distinct purpose.
 
-### `.aod/` Zone -- Active Feature State
-
-The source of truth for the current feature being worked on.
+### `.aod/` Zone -- Governance and Working Files
 
 | File | Purpose |
 |------|---------|
-| `spec.md` | Feature specification (Plan stage output) |
-| `plan.md` | Architecture plan (Plan stage output) |
-| `tasks.md` | Task breakdown (Plan stage output) |
 | `memory/constitution.md` | Governance principles + tier configuration |
+| `results/` | Full review reports (working files, not committed) |
 
-### `specs/NNN-*/` Zone -- Feature Archives
+### `specs/NNN-*/` Zone -- Feature Directories
 
-Per-feature directory for research, design artifacts, and review records.
+One directory per feature, for the spec, plan, tasks, research and design artifacts.
 
 | File | Purpose |
 |------|---------|
-| `research.md` | Pre-specification research findings |
+| `spec.md` | Feature specification (Define output) |
+| `research.md` | Findings behind the PRD and spec (Define), plus Plan research |
+| `plan.md` | Architecture plan (Plan output) |
+| `tasks.md` | Task breakdown (Plan output) |
 | `data-model.md` | Entity model and state machine design |
 | `checklists/` | Quality checklists for the feature |
 | `agent-assignments.md` | Task-to-agent mapping (Team-Lead output) |
-| `spec.md` | Archived spec (copied from `.aod/`) |
-| `plan.md` | Archived plan (copied from `.aod/`) |
-| `tasks.md` | Archived tasks (copied from `.aod/`) |
+| `feasibility-check.md` | Timeline estimate (Team-Lead output) |
 
 ### `docs/product/` Zone -- Product Documentation
 
@@ -397,7 +411,7 @@ Each artifact references its source:
 ### Idea Status (GitHub Issues)
 
 ```
-[Capture] -> stage:discover (>= 12) -> stage:define (PRD started)
+[Capture] -> stage:discover (>= 12) -> stage:define (Define started)
                 |
                 +-> Deferred (< 12) -> Re-scored (>= 12) -> stage:define
                 |
@@ -430,21 +444,25 @@ A dark-mode feature walked through all 6 stages.
 ### Step 2: Define
 
 ```bash
-/aod.define dark-mode-support
+/aod.define dark-mode-support #21
 ```
 
-- PRD created with `source.github_issue: 21`
 - GitHub Issue label updated to `stage:define`
+- `research.md` and `spec.md` written in `specs/021-dark-mode-support/`
+- PRD created with `source.idea_id: 21`
+- PM agent reviews both: APPROVED
+- You read the summary and choose **Accept**
 
-### Step 3: Plan (3 sub-steps)
+### Step 3: Plan (2 sub-steps)
 
 ```bash
-/aod.plan    # Invocation 1: generates spec.md (PM sign-off)
-/aod.plan    # Invocation 2: generates plan.md (PM + Architect sign-off)
-/aod.plan    # Invocation 3: generates tasks.md (Triple sign-off)
+/aod.plan #21    # Opens branch 021-dark-mode-support, then plan.md → tasks.md
 ```
 
 - GitHub Issue label updated to `stage:plan`
+- `plan.md` gets PM + Architect sign-off
+- `tasks.md` gets Triple sign-off, and the timeline estimate is written to `feasibility-check.md`
+- If a review asks for changes, fix them and run `/aod.plan` again
 
 ### Step 4: Build
 

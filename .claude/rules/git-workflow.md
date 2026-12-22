@@ -6,7 +6,7 @@
 
 All development must use feature branches (`git checkout -b NNN-feature-name`). Never commit to main directly.
 
-**Auto-create branches**: When a workflow command (e.g., `/aod.plan`, `/aod.spec`) detects you are on `main`, create the feature branch and switch to it without asking: feature branches are mandatory.
+**Auto-create branches**: When a workflow command (e.g., `/aod.plan`) detects you are on `main`, create the feature branch and switch to it without asking: feature branches are mandatory.
 
 ---
 

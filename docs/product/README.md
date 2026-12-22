@@ -19,7 +19,7 @@ This is the canonical home for product-led work in the AOD lifecycle. PMs draft 
 
 ## Lifecycle Touchpoints
 
-Product docs in this directory are read by `/aod.define` (PRD authoring), `/aod.discover` (idea capture and ICE scoring), and the Triad governance gates throughout the AOD lifecycle. Each subdirectory has its own README explaining its role and conventions.
+Product docs in this directory are read by `/aod.define` (PRD and spec authoring), `/aod.discover` (idea capture and ICE scoring), and the Triad governance gates throughout the AOD lifecycle. Each subdirectory has its own README explaining its role and conventions.
 
 ## Related
 

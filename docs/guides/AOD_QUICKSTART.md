@@ -46,14 +46,14 @@ The fastest path from idea to implementation:
 
 # Full flow: 6 commands covering 6 stages
 /aod.discover "Add dark mode support"     # Stage 1: Capture idea + ICE score + PM validation
-/aod.define dark-mode-support             # Stage 2: Create PRD with Triad review
-/aod.plan                                 # Stage 3: Spec → project-plan → tasks (auto-advances)
+/aod.define dark-mode-support #21         # Stage 2: PRD + spec, one review, you accept the scope
+/aod.plan #21                             # Stage 3: Open branch, project-plan → tasks (auto-advances)
 /aod.build                                # Stage 4: Execute tasks with Architect checkpoints
 /aod.deliver                              # Stage 5: Close feature with retrospective
 /aod.document                             # Stage 6: Quality review (simplify, docs, CHANGELOG)
 ```
 
-`/aod.plan` auto-advances through 3 sequential sub-steps (spec → project-plan → tasks). Run it up to 3 times — each invocation advances to the next sub-step on approval. `/aod.document` runs separately after delivery (see [AOD_LIFECYCLE.md](AOD_LIFECYCLE.md) for details).
+Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define` writes the PRD and spec.md, has them reviewed, then shows a summary and asks you to **Accept**, **Request changes**, or **Stop**. `/aod.plan` runs project-plan → tasks, stopping only if a review asks for changes; run it again to resume. `/aod.document` runs separately after delivery (see [AOD_LIFECYCLE.md](AOD_LIFECYCLE.md) for details).
 
 ---
 
@@ -64,8 +64,8 @@ The fastest path from idea to implementation:
 | Command | Stage | What It Does |
 |---------|-------|-------------|
 | `/aod.discover` | 1. Discover | Capture idea, ICE score, evidence prompt, PM validation |
-| `/aod.define` | 2. Define | Create PRD with Triad review |
-| `/aod.plan` | 3. Plan | Router: auto-delegates to `/aod.spec`, `/aod.project-plan`, `/aod.tasks` |
+| `/aod.define` | 2. Define | Research, then PRD and spec with one review and your acceptance |
+| `/aod.plan` | 3. Plan | Router: opens the branch, then `/aod.project-plan` → `/aod.tasks` |
 | `/aod.build` | 4. Build | Execute tasks with architect checkpoints |
 | `/aod.deliver` | 5. Deliver | Close feature with DoD check and retrospective |
 | `/aod.document` | 6. Document | Human-driven code simplification, docstrings, CHANGELOG, API sync |
@@ -78,7 +78,7 @@ The fastest path from idea to implementation:
 | `/aod.score` | Re-score an existing idea |
 | `/aod.status` | Regenerate BACKLOG.md, show stage summary |
 | `/aod.analyze` | Cross-artifact consistency check |
-| `/aod.clarify` | Resolve spec ambiguities |
+| `/aod.clarify` | Resolve spec ambiguities (after `/aod.plan` opens the branch) |
 | `/aod.checklist` | Generate quality checklist (Definition of Done) |
 | `/aod.constitution` | View or update governance constitution |
 | `/aod.kickstart` | POC kickstart — generate consumer guide with seed features |
@@ -137,11 +137,11 @@ Ideas scoring below 12 are automatically deferred (labeled `type:idea` on GitHub
 
 Governance gates are a configurable layer. Choose a tier that matches your risk level.
 
-| Tier | Gate Count | When to Use |
-|------|-----------|-------------|
-| **Light** | 2 | Solo developers, prototypes, internal tools |
-| **Standard** (default) | 6 | Team projects, production features |
-| **Full** | all | Regulated industries, critical systems |
+| Tier | Gate Count | At Define | When to Use |
+|------|-----------|-----------|-------------|
+| **Light** | 6 | PM review, no acceptance pause | Solo developers, prototypes, internal tools |
+| **Standard** (default) | 7 | PM review and acceptance pause | Team projects, production features |
+| **Full** | 7 | Standard, plus the Architect claims review for every PRD type | Regulated industries, critical systems |
 
 Configure in `.aod/memory/constitution.md`:
 ```yaml
@@ -165,33 +165,33 @@ governance:
 
 | Stage | Required Sign-offs | Command |
 |-------|-------------------|---------|
-| Define | PM + Architect + Team-Lead | `/aod.define` |
-| Plan: Spec | PM | `/aod.spec` (via `/aod.plan`) |
+| Define: PRD and spec | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier | `/aod.define` |
 | Plan: Architecture | PM + Architect | `/aod.project-plan` (via `/aod.plan`) |
 | Plan: Tasks | PM + Architect + Team-Lead | `/aod.tasks` (via `/aod.plan`) |
 | Build | Architect checkpoints | `/aod.build` |
 | Deliver | DoD check | `/aod.deliver` |
 | Document | Human approval per step | `/aod.document` |
 
-Each step auto-validates before proceeding. If a reviewer returns **CHANGES REQUESTED**, the phase repeats until all required sign-offs are **APPROVED**.
+Each step auto-validates before proceeding. If a reviewer returns **CHANGES REQUESTED**, the artifact is revised and reviewed again; after three such rounds in a row, the review stops and comes to you. After the Define review you also accept the scope (recorded automatically under Light and in autonomous runs).
 
 ---
 
 ## File Locations
 
 ```
-Active Feature:
-  .aod/                          # Source of truth
-  ├── spec.md                    # Feature specification
-  ├── plan.md                    # Implementation plan
-  └── tasks.md                   # Task breakdown
-
-Feature Archives:
-  specs/{NNN}-{feature}/         # Per-feature archives
+Feature (one directory each):
+  specs/{NNN}-{feature}/
+  ├── spec.md                    # Feature specification (Define)
+  ├── research.md                # Research findings (Define)
+  ├── plan.md                    # Implementation plan (Plan)
+  └── tasks.md                   # Task breakdown (Plan)
 
 Product Artifacts:
-  docs/product/02_PRD/           # PRD documents
+  docs/product/02_PRD/           # PRD documents (Define)
   docs/product/_backlog/         # BACKLOG.md (auto-generated)
+
+Governance:
+  .aod/memory/constitution.md    # Principles and tier
 ```
 
 ---
@@ -202,10 +202,10 @@ Product Artifacts:
 Use `/aod.validate NNN` (where NNN is the GitHub Issue number) to submit the idea for PM review. The PM can override the auto-defer gate with documented rationale.
 
 **"Is Discovery mandatory?"**
-No. You can start directly at `/aod.define` without any Discovery artifacts.
+No. You can start directly at `/aod.define` without any Discovery artifacts. It offers to create the GitHub Issue it needs.
 
-**"Spec has no PM sign-off"**
-Use `/aod.plan` (which invokes `/aod.spec`) instead of creating spec.md manually. The command automatically invokes PM review.
+**"`/aod.plan` says the spec is not approved, or there is none"**
+Run `/aod.define #NNN`. It writes what is missing and has the PRD and spec reviewed. Don't create spec.md by hand.
 
 **"Plan blocked after multiple iterations"**
 Split the feature into smaller, independently deliverable pieces, or escalate to the user for scope clarification.

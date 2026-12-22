@@ -126,7 +126,7 @@ Copy the "Governance Workflow (MANDATORY)" and "SDLC Triad Workflow" sections to
 
 | Artifact | Required Sign-offs | Agents to Invoke |
 |----------|-------------------|------------------|
-| spec.md | PM | product-manager |
+| PRD and spec.md (Define) | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier | product-manager, architect |
 | plan.md | PM + Architect | product-manager, architect |
 | tasks.md | PM + Architect + Team-Lead | product-manager, architect, team-lead |
 
@@ -203,7 +203,7 @@ Copy "Commands" section to `.claude/rules/commands.md`:
 ## Triad Commands (Automatic Governance - RECOMMENDED)
 
 ```bash
-/aod.define <topic>         # Create PRD with Triad validation (includes optional vision workshop)
+/aod.define <topic>         # Create PRD and spec.md: one review, one owner acceptance (includes optional vision workshop)
 [... rest of commands ...]
 ```
 
@@ -346,7 +346,7 @@ git push origin migrate-modular-rules
 
 | Artifact | Required Sign-offs | Agents to Invoke |
 |----------|-------------------|------------------|
-| spec.md | PM | product-manager |
+| PRD and spec.md (Define) | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier | product-manager, architect |
 [... 15+ more lines of governance rules ...]
 
 ## SDLC Triad Workflow

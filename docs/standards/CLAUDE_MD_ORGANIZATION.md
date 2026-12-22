@@ -212,11 +212,9 @@ Each command carries its own flag parse inline, as one sentence under the existi
 
 > If `$ARGUMENTS` contains `--autonomous`, set `autonomous = true` and strip it and the surrounding whitespace from `$ARGUMENTS`; otherwise `autonomous = false`.
 
-`--revision` in `aod.define`:
+`aod.define` parses its flags in a table under Step 0, and reads the feedback for `--revision` in Step 1.2, once it knows which feature the run is for.
 
-> If `$ARGUMENTS` contains `--revision`, set `revision_mode = true`, strip it and the surrounding whitespace from `$ARGUMENTS`, and read the reviewer feedback in `.aod/revision-context.md` (reviewer, attempt, artifact path, feedback) into `revision_feedback`; otherwise `revision_mode = false`.
-
-`--revision` in `aod.spec`, `aod.project-plan` and `aod.tasks`, where `<stage>` is `spec`, `plan` or `tasks`:
+`--revision` in `aod.project-plan` and `aod.tasks`, where `<stage>` is `plan` or `tasks`:
 
 > If `$ARGUMENTS` contains `--revision`, set `revision_mode = true`, strip it and the surrounding whitespace from `$ARGUMENTS`, read the reviewer feedback in `.aod/revision-context.md` into `revision_feedback`, and call `aod_state_clear_governance_cache "<stage>"` so the next review starts fresh; otherwise `revision_mode = false`.
 

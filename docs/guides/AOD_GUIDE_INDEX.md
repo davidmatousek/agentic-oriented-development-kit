@@ -18,7 +18,7 @@ Terms used on this page and across the AOD docs. Skim this once — the modes ta
 | **Stage** | One of the six lifecycle steps. Each produces a specific artifact (scored idea, PRD, spec.md, plan.md, tasks.md, shipped code, retrospective, quality review). |
 | **Phase** | A grouping of stages — Discovery (stages 1-2), Delivery (stages 3-5), Quality (stage 6). |
 | **Triad** | The three governance roles that sign off at gates: PM (what/why), Architect (how), Team-Lead (when/who). |
-| **Tier** | Governance depth — Light (2 gates), Standard (6 gates, default), Full (all gates). Configured in `.aod/memory/constitution.md`. See [AOD_LIFECYCLE.md](AOD_LIFECYCLE.md#governance-tiers). |
+| **Tier** | Governance depth — Light (6 gates), Standard (7 gates, default), Full (7 gates, with an Architect review at Define for every PRD). Configured in `.aod/memory/constitution.md`. See [AOD_LIFECYCLE.md](AOD_LIFECYCLE.md#governance-tiers). |
 | **ICE** | Impact × Confidence × Effort scoring. Each dimension 1-10, total 3-30. P0 = 25-30, P1 = 18-24, P2 = 12-17, Deferred = <12. |
 | **AOD-kit** | The public AOD template repository your project was created from. `.aod/aod-kit-version` records which tag your project is synced to. `/aod.update` fetches new versions from here. |
 

@@ -11,8 +11,8 @@ The AOD Kit comprises four core component types:
 | Component | Count | Location | Purpose |
 |-----------|-------|----------|---------|
 | Agents | 13 | `.claude/agents/` | Specialized AI personas (PM, Architect, Team-Lead, etc.) |
-| Skills | 22 | `.claude/skills/` | Automation capabilities (11 public, 11 internal) |
-| Commands | 25 | `.claude/commands/` | User-invocable slash commands |
+| Skills | 21 | `.claude/skills/` | Automation capabilities (12 public, 9 internal) |
+| Commands | 24 | `.claude/commands/` | User-invocable slash commands |
 | Rules | 9 | `.claude/rules/` | Behavioral constraints and standards |
 
 ### Agent Tiers
@@ -21,7 +21,7 @@ The AOD Kit comprises four core component types:
 
 ### Skill Types
 - **Public** (12): User-invocable via `/skill-name` (e.g., `/aod.foundation`, `/security`)
-- **Internal** (10): Hidden from the `/` menu by `user-invocable: false`, invoked by commands or orchestrator (e.g., `aod-run`)
+- **Internal** (9): Hidden from the `/` menu by `user-invocable: false`, invoked by commands or orchestrator (e.g., `aod-run`)
 
 ---
 
@@ -1358,3 +1358,59 @@ Deferred follow-up (C-3): for SC-008 headroom, narrow the prefilter `find` to th
 **Adopter impact**: the script, price table, delivery template, deliver skill and document command are all `owned`. After the `/aod.update` that carries #215, every `delivery.md` gains the five-row cost block. Without `jq` or local transcripts, the rows read `not captured` and deliver carries on. Step 5a does nothing unless `docs/planning/` holds a table with `Issue` and `Status` columns and a `#N` row. `/aod.update` overwrites local edits to `.aod/model-prices.json`. Guides: [AOD_LIFECYCLE.md § Comparing Features](../../guides/AOD_LIFECYCLE.md#comparing-features), [MODEL_EFFORT_CONFIG.md](../../guides/MODEL_EFFORT_CONFIG.md).
 
 See [plan.md](../../../specs/215-delivery-cost-row/plan.md) + [spec.md](../../../specs/215-delivery-cost-row/spec.md) + [data-model.md](../../../specs/215-delivery-cost-row/data-model.md) + [contracts/](../../../specs/215-delivery-cost-row/contracts/). No new ADR: research.md and plan.md (P-1 to P-9, D-2) already record the choice of local transcripts as the data source and the field-wise-max dedupe. The script is read-only and isolated, so a later change of source needs no migration. No new pattern: content-blind reading of Claude Code's local files has two instances (this script and `enforcement-check.sh`), below the Rule of Three.
+
+### Feature 211: consolidate-define
+
+**Delivered**: 2026-12-22 (PR #263, single-PR mode: `/aod.document` does the merge; 43/43 tasks). Plan signed 2026-12-21 (PM + Architect APPROVED_WITH_CONCERNS); architect final review APPROVED_WITH_CONCERNS. A prompt and docs change: no new script, dependency or service.
+
+`/aod.define` now produces the PRD and spec.md in one pass, with one review and one owner acceptance. The separate spec step is retired, and Plan starts from the approved pair.
+
+#### Components
+
+| Component | Path | Role |
+|---|---|---|
+| Define command | `.claude/commands/aod.define.md` | Rewritten. Issue and state routing (S0 to S8), PM self-check, review loop, sign-offs, owner acceptance, report. |
+| Define skill | `.claude/skills/aod-define/SKILL.md` | Rewritten. Type inference, research, drafting of both files, spec quality checks. |
+| Full PRD template | `.claude/skills/aod-define/references/full-prd-template.md` | New. Read only for Infrastructure PRDs or `--full`. |
+| Plan pickup | `.claude/skills/aod-plan/SKILL.md`, `.claude/commands/aod.{plan,project-plan,tasks}.md` | `/aod.plan #NNN` takes the branch name from `specs/{NNN}-*/` and stops when the pair is not approved. `/aod.project-plan` returns spec defects to Define. `/aod.tasks` writes the timeline estimate. |
+| Orchestrator | `.claude/skills/aod-run/SKILL.md` and its `references/` | The `spec` substage is a check of the pair, not a skill call. A return rule covers every way Define can end. |
+| Governance text | `.aod/memory/constitution.md` 1.1.0, `.claude/rules/governance.md`, Triad agent files, `docs/standards/TRIAD_COLLABORATION.md` | Sign-offs, vetoes and tiers for the new Define. |
+| Retired | `/aod.spec`, the `aod-spec` skill, `create-new-feature.sh` | Removed, and listed in `.aod/retired-paths.txt`. |
+
+#### Data Flow
+
+```mermaid
+flowchart TD
+  A["/aod.define topic or #NNN"] --> R{state on disk<br/>first match, S0 to S8}
+  R -->|new, resume or revision| D[aod-define skill<br/>research, PRD + spec.md, quality checks]
+  R -->|approved, not accepted| O
+  R -->|accepted| N["Next: /aod.plan #NNN"]
+  D --> V[Review of the pair<br/>PM always<br/>Architect: Infrastructure PRD or Full tier]
+  V -->|CHANGES_REQUESTED, 3 in a row at most| D
+  V -->|approved| O{Owner}
+  O -->|accept, or automatic in Light and autonomous runs| N
+  O -->|request changes| D
+  O -->|stop: nothing recorded| Z[Next run asks again]
+  N --> P[aod-plan: approved pair?<br/>branch = specs directory name]
+  P -->|no| A
+  P -->|yes| PP[project-plan, then tasks]
+  PP -->|spec finding from the architect| A
+```
+
+#### Delivered State
+
+- **State lives in the files.** Routing reads the PRD and spec.md frontmatter, so a later session can continue from any point. Before an approved pair changes, Define removes `owner_acceptance` and sets spec.md's `pm_signoff` status to `null`; a run that stops early is then reviewed again, not accepted.
+- **Frontmatter.** Each Define sign-off carries `rounds`, the number of rejected rounds before the verdict, computed and not judged. `owner_acceptance` is a top-level key in spec.md, and it is a record, not a sign-off: the Plan stage checks the sign-offs, not the acceptance.
+- **Vetoes moved, none dropped.** Architect on the technical approach: from the PRD to plan.md. Architect on claims about the existing system: at Define for Infrastructure PRDs and under the Full tier, otherwise on plan.md. Team-Lead on the timeline: from the PRD to tasks.md.
+- **Orchestrator reads Define from disk.** `/aod.run` does not use the governance cache for Define and the `spec` substage, because an approval cached before an owner's stop could hide a later rejection. The `spec` substage key and the run-state schema are unchanged.
+- **Size.** The Define prompts went from 1,887 to 1,079 lines (42.8% fewer). A normal Feature run reads 782 of them.
+- **Verified.** Two smoke runs of the real command, one interactive and one interactive plus autonomous, driven by the main session at the owner's request; the second included a live rejection and correction. 91 of 102 suites pass, and the same 11 fail as in the baseline taken before the change.
+
+**Known limits**:
+- Checked by reading or paper traces only, not run live: `/aod.plan #NNN`, spec-only from an older approved PRD, `/aod.run`, the return of a spec finding from `/aod.project-plan`, Infrastructure PRDs, BLOCKED, the three-round limit, and the Light and Full tiers. The full list is in [handoff.md](../../../specs/211-consolidate-define/handoff.md).
+- `delivery-cost.sh` does not read `rounds` and counts the PRD and spec.md separately, so one rejected Define round shows as two in the total.
+- The tier table in `aod-run/references/governance.md` still has the old Define and `spec` cells, with a note that the new gate supersedes them until #214.
+
+**Adopter impact**: run `/aod.update`, then use `/aod.define` where `/aod.spec` was used. Features in flight need no migration. The constitution is not updated for adopters, so the release note carries the change to apply by hand: [DOWNSTREAM_UPDATE.md § One-pass Define](../../guides/DOWNSTREAM_UPDATE.md#release-notes--one-pass-define-211).
+
+See [plan.md](../../../specs/211-consolidate-define/plan.md) + [spec.md](../../../specs/211-consolidate-define/spec.md) + [data-model.md](../../../specs/211-consolidate-define/data-model.md) + [contracts/](../../../specs/211-consolidate-define/contracts/). No new ADR: spec D-1 to D-12 and the plan's "Decisions made in this plan" record the design choices, and the constitution's 1.1.0 Sync Impact Report records the governance change. No new pattern: the template file is another use of [On-Demand Reference File Segmentation](../03_patterns/README.md#pattern-on-demand-reference-file-segmentation) (ADR-002).

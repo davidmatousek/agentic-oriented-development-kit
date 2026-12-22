@@ -12,8 +12,8 @@ Successfully set up the complete agent orchestration infrastructure for the Agen
 
 **Total Deliverables**:
 - ✅ **12 Agents** - Templatized with 7 template variables
-- ✅ **6 Skills** - Domain-agnostic automation capabilities
-- ✅ **12 Commands** - Complete Triad + Utility + Orchestration workflows
+- ✅ **5 Skills** - Domain-agnostic automation capabilities
+- ✅ **11 Commands** - Complete Triad + Utility + Orchestration workflows
 - ✅ **Documentation** - Comprehensive README with customization guide
 
 ---
@@ -24,11 +24,11 @@ Successfully set up the complete agent orchestration infrastructure for the Agen
 
 1. **product-manager.md** (Product Manager)
    - Product specifications, user stories, requirements
-   - PM sign-off on spec.md, plan.md, tasks.md
+   - PM sign-off on the PRD and spec.md, plan.md, tasks.md
 
 2. **architect.md** (Technical Architect)
    - System design, architecture reviews, baselines
-   - Architect sign-off on plan.md, tasks.md
+   - Architect sign-off on plan.md, tasks.md, and on PRDs (Infrastructure or Full tier)
 
 3. **team-lead.md** (Development Lead)
    - Multi-agent orchestration, parallel task coordination
@@ -98,37 +98,31 @@ All agents include 7 template variables for project customization:
 
 ---
 
-## Deliverable 2: Skills (6 Total)
+## Deliverable 2: Skills (5 Total)
 
 ### Product & Planning
 
 1. **aod-define/**
-   - Create Product Requirements Documents (PRDs)
+   - Draft the PRD and spec.md
    - Invoked by `/aod.define` command
-
-### Architecture & Validation
-
-2. **aod-spec/**
-   - Validate spec.md, plan.md, tasks.md consistency
-   - Before PRs, after task generation
 
 ### Knowledge Management
 
-3. **kb-create/**
+2. **kb-create/**
    - Create structured knowledge base articles
    - Document patterns, bugs, architectural decisions
 
-4. **kb-query/**
+3. **kb-query/**
    - Query knowledge base for similar solutions
    - Before implementing, when stuck
 
 ### Development Support
 
-5. **root-cause-analyzer/**
+4. **root-cause-analyzer/**
    - Perform 5 Whys root cause analysis
    - Complex bugs, recurring issues
 
-6. **git-workflow-helper/**
+5. **git-workflow-helper/**
    - Git workflow automation (commits, PRs, branches)
    - Creating commits, managing branches
 
@@ -136,50 +130,46 @@ All agents include 7 template variables for project customization:
 
 ---
 
-## Deliverable 3: Commands (12 Total)
+## Deliverable 3: Commands (11 Total)
 
-### AOD Commands (6) - Automatic Governance
+### AOD Commands (5) - Automatic Governance
 
 **RECOMMENDED for production features**
 
 1. **aod.define.md**
-   - Create PRD with PM + Architect + Tech-Lead validation
-   - 3-way sign-off workflow
+   - Create PRD and spec.md with PM review
+   - Architect also reviews the PRD for Infrastructure PRDs and the Full tier
 
-2. **aod.spec.md**
-   - Create spec.md with automatic PM sign-off
-   - 1-way validation (PM approval required)
-
-3. **aod.project-plan.md**
+2. **aod.project-plan.md**
    - Create plan.md with PM + Architect sign-off
    - 2-way validation (PM + Architect approval)
 
-4. **aod.tasks.md**
+3. **aod.tasks.md**
    - Create tasks.md with triple sign-off
    - 3-way validation (PM + Architect + Tech-Lead)
 
-5. **aod.build.md**
+4. **aod.build.md**
    - Execute with architect checkpoints at milestones
    - Continuous architecture validation
 
-6. **aod.deliver.md**
+5. **aod.deliver.md**
    - Close feature with parallel documentation updates
    - Automated cleanup and documentation
 
 ### Utility Commands (4)
 
-7. **aod.clarify.md** - Ask 5 clarification questions
-8. **aod.analyze.md** - Cross-artifact consistency check
-9. **aod.checklist.md** - Generate custom task checklist
-10. **aod.constitution.md** - Create/update project constitution
+6. **aod.clarify.md** - Ask 5 clarification questions
+7. **aod.analyze.md** - Cross-artifact consistency check
+8. **aod.checklist.md** - Generate custom task checklist
+9. **aod.constitution.md** - Create/update project constitution
 
 ### Orchestration Commands (2)
 
-11. **execute.md**
+10. **execute.md**
     - Execute any task with optimal agent orchestration
     - General-purpose task execution with quality gates
 
-12. **continue.md**
+11. **continue.md**
     - Generate session continuation prompt
     - Long features spanning multiple sessions
 
@@ -196,7 +186,7 @@ All agents include 7 template variables for project customization:
 1. **Overview** - 3 infrastructure components explained
 2. **Agent Reference** - All 12 agents with roles and responsibilities
 3. **Agent Customization** - Template variable replacement guide
-4. **Skills Reference** - All 6 skills with use cases
+4. **Skills Reference** - All 5 skills with use cases
 5. **Commands Reference** - All 15 commands organized by category
 6. **Workflow Examples** - 2 complete examples:
    - Full Feature Development (Triad)
@@ -216,8 +206,8 @@ All agents include 7 template variables for project customization:
 | Category | Count | Details |
 |----------|-------|---------|
 | Agents | 12 | 6 core development + 6 specialized support |
-| Skills | 6 | 1 product + 1 validation + 2 KB + 2 dev support |
-| Commands | 12 | 6 Triad + 4 Utility + 2 Orchestration |
+| Skills | 5 | 1 product + 2 KB + 2 dev support |
+| Commands | 11 | 5 Triad + 4 Utility + 2 Orchestration |
 | Documentation | 2 | README.md + this summary |
 
 ### Lines of Code
@@ -251,8 +241,8 @@ All agents include 7 template variables for project customization:
 
 ✅ **File Integrity**
 - All 12 agents copied successfully
-- All 6 skills copied with subdirectory structure intact
-- All 12 commands copied successfully
+- All 5 skills copied with subdirectory structure intact
+- All 11 commands copied successfully
 
 ✅ **Templatization Accuracy**
 - 7 unique template variables found in agents
@@ -270,8 +260,8 @@ All agents include 7 template variables for project customization:
 ```
 .claude/
 ├── agents/           (12 files, ~7,885 lines)
-├── skills/           (6 directories)
-├── commands/         (12 files, ~2,400 lines)
+├── skills/           (5 directories)
+├── commands/         (11 files, ~2,400 lines)
 ├── README.md         (~300 lines)
 └── INFRASTRUCTURE_SETUP_SUMMARY.md (this file)
 ```
@@ -297,10 +287,8 @@ All agents include 7 template variables for project customization:
 
 3. **Start Development**:
    ```bash
-   /aod.define "Feature description"  # Create PRD
-   /aod.spec                     # Create spec.md
-   /aod.project-plan                        # Create plan.md
-   /aod.tasks                       # Generate tasks.md
+   /aod.define "Feature description"  # Create PRD and spec.md
+   /aod.plan #NNN                   # Create plan.md and tasks.md
    /aod.build                   # Execute with checkpoints
    /aod.deliver 001           # Close and document
    ```
@@ -333,8 +321,8 @@ sed -i 's/{{PROJECT_NAME}}/enterprise-app/g' .claude/agents/*.md .claude/skills/
 | Metric | Target | Actual | Status |
 |--------|--------|--------|--------|
 | Agents Copied | 12 | 12 | ✅ |
-| Skills Copied | 6 | 6 | ✅ |
-| Commands Copied | 12 | 12 | ✅ |
+| Skills Copied | 5 | 5 | ✅ |
+| Commands Copied | 11 | 11 | ✅ |
 | Template Variables | 7+ | 7 | ✅ |
 | Documentation | Complete | README + Summary | ✅ |
 | Tech Stack Neutrality | 100% | 100% | ✅ |
@@ -383,8 +371,8 @@ sed -i 's/{{PROJECT_NAME}}/enterprise-app/g' .claude/agents/*.md .claude/skills/
 Stream 2 (Agent & Skills Infrastructure) is **100% complete** with all deliverables meeting quality standards:
 
 ✅ **12 templatized agents** covering all development roles
-✅ **6 domain-agnostic skills** for automation
-✅ **12 slash commands** for Triad + Utility + Orchestration workflows
+✅ **5 domain-agnostic skills** for automation
+✅ **11 slash commands** for Triad + Utility + Orchestration workflows
 ✅ **Comprehensive documentation** for customization and usage
 
 The infrastructure is **technology-agnostic**, **production-ready**, and **fully documented** for distribution as a template.

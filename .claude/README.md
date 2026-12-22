@@ -1,14 +1,14 @@
 # Claude Agent Infrastructure
 
-This directory contains the complete agent orchestration infrastructure for {{PROJECT_NAME}}, including 13 specialized agents, 26 automation skills, 23 slash commands, and 6 design archetypes for streamlined feature development.
+This directory contains the complete agent orchestration infrastructure for {{PROJECT_NAME}}, including 13 specialized agents, 21 automation skills, 24 slash commands, and 6 design archetypes for streamlined feature development.
 
 ## Overview
 
 The infrastructure is organized into four main components:
 
 1. **Agents** (`agents/`) - 13 specialized AI agents for different development roles
-2. **Skills** (`skills/`) - 26 reusable automation capabilities
-3. **Commands** (`commands/`) - 23 slash commands for workflow automation
+2. **Skills** (`skills/`) - 21 reusable automation capabilities
+3. **Commands** (`commands/`) - 24 slash commands for workflow automation
 4. **Design** (`design/`) - 6 design archetypes for brand identity generation
 
 ---
@@ -70,7 +70,7 @@ Skills marked *(internal)* set `user-invocable: false`: they are hidden from the
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| **aod-plan** *(internal)* | Plan stage orchestrator: chains spec → project-plan → tasks | Invoked automatically — use `/aod.plan` instead |
+| **aod-plan** *(internal)* | Plan stage orchestrator: chains project-plan → tasks | Invoked automatically — use `/aod.plan` instead |
 | **aod-run** *(internal)* | Full lifecycle orchestrator: chains all 6 stages | Invoked automatically — use `/aod.run` instead |
 | **aod-deliver** *(internal)* | Structured delivery retrospective and feature closure | Invoked automatically — use `/aod.deliver` instead |
 | **aod-status** *(internal)* | Backlog snapshot and lifecycle stage summary | Invoked automatically — use `/aod.status` instead |
@@ -80,17 +80,11 @@ Skills marked *(internal)* set `user-invocable: false`: they are hidden from the
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| **aod-define** *(internal)* | PRD content generation (called by `/aod.define`) | Invoked automatically — use `/aod.define` instead |
+| **aod-define** *(internal)* | PRD and spec.md drafting (called by `/aod.define`) | Invoked automatically — use `/aod.define` instead |
 | **aod-discover** *(internal)* | Feature idea capture with ICE scoring and PM validation | Invoked automatically — use `/aod.discover` instead |
 | **aod-score** *(internal)* | Re-score existing idea's ICE rating | Invoked automatically — use `/aod.score` instead |
 | **aod-kickstart** *(internal)* | POC kickstart: transforms project idea into sequenced consumer guide | Invoked automatically — use `/aod.kickstart` instead |
 | **aod-blueprint** *(internal)* | Unified project setup and story generation with deduplication | Invoked automatically — use `/aod.blueprint` instead |
-
-### Architecture & Validation Skills
-
-| Skill | Purpose | When to Use |
-|-------|---------|-------------|
-| **aod-spec** *(internal)* | Validate spec.md, plan.md, tasks.md consistency | Before PRs, after task generation |
 
 ### Knowledge Management Skills
 
@@ -142,8 +136,8 @@ The **SDLC Triad** ensures Product-Architecture-Engineering alignment with autom
 
 | Command | Purpose | Auto Sign-offs |
 |---------|---------|----------------|
-| `/aod.define <topic>` | Create PRD with PM + Architect + Tech-Lead validation | 3-way (PM, Architect, Tech-Lead) |
-| `/aod.plan` | Plan stage: chains spec → project-plan → tasks | PM → PM+Architect → Triple |
+| `/aod.define <topic>` | Create PRD and spec.md: one review, one owner acceptance | PM (+ Architect for Infrastructure PRDs and the Full tier) |
+| `/aod.plan` | Plan stage: chains project-plan → tasks from the approved spec | PM+Architect → Triple |
 | `/aod.build` | Execute with architect checkpoints | Architect checkpoints at milestones |
 | `/aod.foundation` | Guided workshop — product vision + design identity | — |
 | `/aod.deliver {NNN}` | Close feature with parallel doc updates | Automatic documentation |
@@ -153,7 +147,6 @@ The **SDLC Triad** ensures Product-Architecture-Engineering alignment with autom
 
 | Command | Purpose | Auto Sign-offs |
 |---------|---------|----------------|
-| `/aod.spec` | Create spec.md with PM sign-off | 1-way (PM) |
 | `/aod.project-plan` | Create plan.md with PM + Architect sign-off | 2-way (PM, Architect) |
 | `/aod.tasks` | Create tasks.md with triple sign-off | 3-way (PM, Architect, Tech-Lead) |
 
@@ -212,11 +205,11 @@ Key outputs: `specs/{NNN}-*/security-scan.md` (human-readable), `.security/scan-
 ### Example 1: Full Feature Development (Triad Workflow)
 
 ```bash
-# 1. Create PRD with automatic validation
+# 1. Create PRD and spec.md with automatic validation
 /aod.define "User authentication with OAuth2"
 
-# 2. Plan — chains spec → project-plan → tasks with governance gates
-/aod.plan
+# 2. Plan — chains project-plan → tasks with governance gates
+/aod.plan #NNN
 
 # 3. Execute implementation with architect checkpoints
 /aod.build
@@ -228,7 +221,7 @@ Key outputs: `specs/{NNN}-*/security-scan.md` (human-readable), `.security/scan-
 /aod.document
 ```
 
-**Automatic Sign-offs**: PM approves product requirements, Architect approves technical design, Tech-Lead optimizes task assignment for parallel execution. `/aod.plan` handles all three Plan sub-steps with their respective governance gates.
+**Automatic Sign-offs**: Define (PRD and spec) = PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier; plan.md = PM + Architect; tasks.md = PM + Architect + Team-Lead. `/aod.plan` handles both Plan sub-steps with their respective governance gates.
 
 ---
 
@@ -314,7 +307,7 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │   ├── ux-ui-designer.md
 │   └── security-analyst.md
 │
-├── skills/           → 22 automation capabilities
+├── skills/           → 21 automation capabilities
 │   ├── aod-blueprint/
 │   ├── aod-bugfix/
 │   ├── aod-define/
@@ -327,7 +320,6 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │   ├── aod-plan/
 │   ├── aod-run/
 │   ├── aod-score/
-│   ├── aod-spec/
 │   ├── aod-stack/
 │   ├── aod-status/
 │   ├── git-workflow-helper/
@@ -345,7 +337,7 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │       ├── technical.md
 │       └── warmth.md
 │
-├── commands/         → 23 slash commands
+├── commands/         → 24 slash commands
 │   ├── aod.analyze.md
 │   ├── aod.blueprint.md
 │   ├── aod.build.md
@@ -363,7 +355,6 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │   ├── aod.roadmap.md
 │   ├── aod.run.md
 │   ├── aod.score.md
-│   ├── aod.spec.md
 │   ├── aod.status.md
 │   ├── aod.sync-upstream.md
 │   ├── aod.tasks.md

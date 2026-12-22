@@ -20,7 +20,7 @@ You are the Product Manager reviewing a specification or plan for product alignm
    - Do metrics align with business goals?
 
 4. **Assess Scope and Constraints**
-   - Is the scope realistic for the timeline?
+   - Is the scope small enough to deliver as one feature? (The timeline is estimated later, by /aod.tasks)
    - Are constraints clearly documented?
    - Are out-of-scope items explicitly listed?
 
@@ -85,4 +85,4 @@ Provide your review in this exact format:
 
 ## Usage
 
-Loaded by `aod.spec` Step 3.6 as the PM review rubric.
+Loaded by `aod.define` Step 5 as the PM rubric self-check.

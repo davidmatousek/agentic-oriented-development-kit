@@ -116,10 +116,10 @@ All PRDs in `docs/product/02_PRD/` must reference this vision:
 - PRD user stories must serve defined personas
 
 ### Spec Validation
-When creating `spec.md` with `/aod.spec`:
-- product-manager validates spec aligns with product vision
-- Architect ensures technical approach serves user needs
-- Team-lead prioritizes work based on persona value
+`/aod.define` writes the PRD and `spec.md` together, then:
+- product-manager validates both align with product vision
+- Architect ensures the technical approach serves user needs, when `plan.md` is reviewed
+- Team-lead prioritizes work based on persona value, when tasks are planned
 
 ### OKR Alignment
 Quarterly OKRs in `docs/product/06_OKRs/` must:
@@ -195,7 +195,7 @@ docs/product/01_Product_Vision/
 
 **Agent Tools**:
 - `.claude/agents/product-manager.md` - Product Manager agent
-- `/aod.define` - Create PRD with Triad governance
+- `/aod.define` - Create the PRD and spec with Triad governance
 
 ---
 

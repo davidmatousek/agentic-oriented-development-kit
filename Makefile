@@ -24,11 +24,11 @@ models-check: ## Check agents match aod.models.yaml (exit 1 on drift)
 	@bash .aod/scripts/bash/models-sync.sh --check
 
 # Triad Workflow shortcuts
-spec: ## Run /aod.spec
-	@echo "Use /aod.spec in Claude Code (or /aod.plan router)"
+spec: ## Run /aod.define
+	@echo "Use /aod.define in Claude Code (produces the PRD and spec.md)"
 
 plan: ## Run /aod.plan
-	@echo "Use /aod.plan in Claude Code (router — auto-advances spec -> project-plan -> tasks)"
+	@echo "Use /aod.plan in Claude Code (router — auto-advances project-plan -> tasks)"
 
 tasks: ## Run /aod.tasks
 	@echo "Use /aod.tasks in Claude Code (or /aod.plan router)"
@@ -38,7 +38,7 @@ analyze: ## Run /aod.analyze
 
 # Governance shortcuts
 review-spec: ## Review spec.md with PM
-	@echo "Use product-manager agent or /aod.spec for auto-review"
+	@echo "Use product-manager agent or /aod.define for auto-review"
 
 review-plan: ## Review plan.md with PM + Architect
 	@echo "Use product-manager + architect agents or /aod.project-plan for auto-review"

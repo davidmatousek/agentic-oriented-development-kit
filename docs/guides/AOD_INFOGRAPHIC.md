@@ -46,14 +46,22 @@
   STAGE 2: DEFINE                                                Command: /aod.define
 ================================================================================================
 
-  /aod.define <topic>
+  /aod.define <topic> #NNN
   +-----------------------------------------------------------------------+
-  |  PM drafts PRD --> Architect + Team-Lead review --> PM finalizes       |
+  |  Research (KB + Codebase + Architecture + Web) --> PRD + spec.md      |
+  |  Infrastructure PRDs: Architect baseline first                        |
   |  Output: docs/product/02_PRD/{NNN}-{topic}-{date}.md                  |
+  |          specs/{NNN}-{topic}/spec.md + research.md                    |
   +-----------------------------------------------------------------------+
        +-----------------------------------------------------------------+
-       | Gate: [PM] [Architect] [Team-Lead] TRIPLE SIGN-OFF              |
+       | Gate: [PM] REVIEW (+[Architect]: Infra PRDs, Full tier)         |
        +-----------------------------------------------------------------+
+                                     |
+                                     v
+  +-----------------------------------------------------------------------+
+  |  Your decision: Accept / Request changes / Stop                       |
+  |  (Light tier and autonomous runs: accepted automatically)             |
+  +-----------------------------------------------------------------------+
                                      |
                                      v
 
@@ -61,32 +69,23 @@
   STAGE 3: PLAN                                                  Command: /aod.plan
 ================================================================================================
 
-  /aod.plan (router — auto-detects sub-step)
+  /aod.plan #NNN (router — opens the feature branch, then runs the sub-steps)
 
-  SUB-STEP 1: Specification                 /aod.spec (via /aod.plan)
-  +-----------------------------------------------------------------------+
-  |  Research (KB + Codebase + Architecture + Web) --> Generate spec       |
-  |  Output: .aod/spec.md                                                 |
-  +-----------------------------------------------------------------------+
-       +-----------------------------------------------------------------+
-       | Gate: [PM] PM SIGN-OFF                                          |
-       +-----------------------------------------------------------------+
-                                     |
-                                     v
-  SUB-STEP 2: Architecture Plan             /aod.project-plan (via /aod.plan)
+  SUB-STEP 1: Architecture Plan             /aod.project-plan (via /aod.plan)
   +-----------------------------------------------------------------------+
   |  Architecture decisions, API contracts, data models                    |
-  |  Output: .aod/plan.md                                                 |
+  |  Output: specs/{NNN}-{topic}/plan.md                                  |
   +-----------------------------------------------------------------------+
        +-----------------------------------------------------------------+
        | Gate: [PM] [Architect] DUAL SIGN-OFF                            |
        +-----------------------------------------------------------------+
                                      |
                                      v
-  SUB-STEP 3: Task Breakdown               /aod.tasks (via /aod.plan)
+  SUB-STEP 2: Task Breakdown               /aod.tasks (via /aod.plan)
   +-----------------------------------------------------------------------+
-  |  Task breakdown, agent assignments, parallel execution waves          |
-  |  Output: .aod/tasks.md + agent-assignments.md                        |
+  |  Task breakdown, agent assignments, parallel waves, timeline estimate |
+  |  Output: specs/{NNN}-{topic}/tasks.md + agent-assignments.md          |
+  |          + feasibility-check.md                                       |
   +-----------------------------------------------------------------------+
        +-----------------------------------------------------------------+
        | Gate: [PM] [Architect] [Team-Lead] TRIPLE SIGN-OFF              |
@@ -152,8 +151,8 @@
   ARTIFACT TRAIL
 ================================================================================================
 
-  GitHub Issue --> PRD --> spec.md --> plan.md --> tasks.md --> CODE --> Retrospective --> Quality Review
-     Discover     Define    Plan       Plan       Plan       Build      Deliver          Document
+  GitHub Issue --> PRD + spec.md --> plan.md --> tasks.md --> CODE --> Retrospective --> Quality Review
+    Discover          Define           Plan        Plan       Build       Deliver          Document
 
 ================================================================================================
   OUTSIDE-THE-LIFECYCLE COMMANDS
