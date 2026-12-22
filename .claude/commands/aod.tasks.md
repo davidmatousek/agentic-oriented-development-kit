@@ -288,7 +288,26 @@ triad:
 
 ## Step 6: Generate Agent Assignments
 
-Invoke the team-lead agent to design `agent-assignments.md`. The team-lead is a reviewer and cannot write it: it returns the full file as one block in `.aod/results/team-lead-{NNN}-assignments.revision.md` targeting `specs/{NNN}-*/agent-assignments.md`, and **the main session creates the file** (see "Create the file" below). Run `mkdir -p .aod/results` first.
+Invoke the team-lead agent to design `agent-assignments.md`. The team-lead is a reviewer and cannot write it: it returns the full file as one block in `.aod/results/team-lead-{NNN}-assignments.revision.md` targeting `specs/{NNN}-*/agent-assignments.md`, and **the main session creates the file** (see "Create the files" below). Run `mkdir -p .aod/results` first.
+
+The same revision file holds a second block, the team-lead's estimate for the feature, targeting `specs/{NNN}-*/feasibility-check.md`:
+
+```yaml
+---
+artifact: feasibility-check
+feature_id: {NNN}        # zero-padded; equals prd_number
+owner: team-lead
+date: {YYYY-MM-DD}
+prd_number: {NNN}
+status: draft
+estimate:
+  planning_days: {number}   # central estimate
+  floor_days: {number}      # floor_days ≤ planning_days ≤ ceiling_days
+  ceiling_days: {number}
+---
+```
+
+Body: the team-lead's timeline and feasibility review.
 
 **REQUIRED**: Team-lead MUST read `.claude/agents/_README.md` before assigning tasks and use ONLY exact agent names from the Agent Registry. Do NOT invent generic labels like `file-agent`, `doc-agent`, or `qa-agent` — these are not valid subagent types.
 
@@ -330,13 +349,14 @@ Invoke the team-lead agent to design `agent-assignments.md`. The team-lead is a 
 
 **Prompt shape**: the team-lead prompt ends with the D-6 return shape used in Step 3 (write the revision file and a results file `.aod/results/team-lead-{NNN}-assignments.md`; return `STATUS:`, a summary of up to 13 lines, and `DETAILS: .aod/results/team-lead-{NNN}-assignments.md`).
 
-### Create the file (main session)
+### Create the files (main session)
 
-1. `.aod/scripts/bash/apply-revision.sh --dry-run --allow "specs/{NNN}-*/tasks.md" --allow "specs/{NNN}-*/agent-assignments.md" .aod/results/team-lead-{NNN}-assignments.revision.md`, then display the diff (a new file diffs against `/dev/null`).
+1. `.aod/scripts/bash/apply-revision.sh --dry-run --allow "specs/{NNN}-*/tasks.md" --allow "specs/{NNN}-*/agent-assignments.md" --allow "specs/{NNN}-*/feasibility-check.md" .aod/results/team-lead-{NNN}-assignments.revision.md`, then display the diffs (a new file diffs against `/dev/null`).
 2. Interactive: confirm with the user if a warning appeared; otherwise proceed. `autonomous == true`: proceed.
-3. Re-run with `--yes` to create `specs/{NNN}-*/agent-assignments.md`. A non-zero exit means the file was not (fully) written: stop and report it.
+3. Re-run with `--yes` in place of `--dry-run`, with the same `--allow` flags, to create `specs/{NNN}-*/agent-assignments.md` and `feasibility-check.md`. A non-zero exit means the files were not (fully) written: stop and report it.
+4. Check that `feasibility-check.md` exists with `floor_days ≤ planning_days ≤ ceiling_days`. If not, have the team-lead correct the block and apply it again.
 
-### Completeness check (after the file exists)
+### Completeness check (after the files exist)
 
 Run `.aod/scripts/bash/ro-classify.sh --check specs/{NNN}-*/tasks.md specs/{NNN}-*/agent-assignments.md`.
 
@@ -369,7 +389,7 @@ ANALYZE_STATUS: <clean|non-clean> (CRITICAL=<n> HIGH=<n> MEDIUM=<n> LOW=<n>)
 
 ### On NON-CLEAN: Route to Human (CHANGES_REQUESTED handling)
 
-A non-clean result must not hard-block, auto-veto, or silently proceed. Route through the CHANGES_REQUESTED handling defined in `.claude/skills/aod-run/references/governance.md` lines 151-227:
+A non-clean result must not hard-block, auto-veto, or silently proceed. Route through the CHANGES_REQUESTED handling defined in `.claude/skills/aod-run/references/governance.md` § Rejection Handling:
 
 1. **Display rejection information** (governance.md §"Display rejection information"):
 
@@ -434,6 +454,6 @@ Next: /aod.build {feature_number}
 - [ ] Reviewer tasks tagged `[RO]`; REPRO REQUESTs honored or logged
 - [ ] Blockers handled (resolved, overridden, or aborted)
 - [ ] Frontmatter injected with all three sign-offs
-- [ ] agent-assignments.md created by the main session from the team-lead's revision block
+- [ ] agent-assignments.md and feasibility-check.md created by the main session from the team-lead's revision blocks
 - [ ] `ro-classify.sh --check` exits 0
 - [ ] Completion summary displayed

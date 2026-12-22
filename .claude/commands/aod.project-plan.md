@@ -81,6 +81,8 @@ Follow the structure in IMPL_PLAN template to:
    - Rationale: [why chosen]
    - Alternatives considered: [what else evaluated]
 
+   When `research.md` already exists (Define wrote it), never replace the file: append the findings under a `## Plan research` heading. On a re-run, replace only that section.
+
 **Output**: research.md with all NEEDS CLARIFICATION resolved
 
 ### Phase 1: Design & Contracts
@@ -155,6 +157,11 @@ STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED]
 DETAILS: .aod/results/{agent}-{NNN}-plan.md
 ```
 
+Add this line to the architect's prompt only:
+```
+If a spec requirement is infeasible, mis-scoped, or rests on a wrong claim about the existing system, list it under `## Spec findings` as `- spec: FR-NNN: reason` and return CHANGES_REQUESTED.
+```
+
 **Parse responses**:
 - `STATUS` comes from the `STATUS:` line of each return.
 - `notes` is the summary lines joined with spaces, with quotes escaped.
@@ -175,10 +182,41 @@ If a reviewer's `DETAILS` file contains a `## REPRO REQUEST` section (up to 10 c
 
 **All APPROVED/APPROVED_WITH_CONCERNS**: → Proceed to Step 5
 
+**Spec findings** (check before any revision is applied): the architect returned CHANGES_REQUESTED and `.aod/results/architect-{NNN}-plan.md` has a line matching `^- spec:`. The spec must change first:
+1. Apply no revision, and do not count the round toward the `plan.md` cap.
+2. Write the Step 5 frontmatter to `plan.md` with this round's verdicts. Under `/aod.run` the gate reads it: a missing sign-off means "still in progress" and re-runs the substage without end.
+3. Write `.aod/revision-context.md`:
+   ```markdown
+   ---
+   reviewer: architect
+   attempt: 1
+   artifact: specs/{dir}/spec.md
+   stage: define
+   substage: null
+   ---
+
+   ## Reviewer Feedback
+
+   {the spec findings}
+   ```
+4. Skip Steps 6 to 8 and stop with:
+   ```
+   SPEC FINDINGS: the plan is not approved
+
+   The architect found requirements in the spec that cannot be built as written, are scoped wrongly, or rest on a wrong claim about the existing system:
+   {the spec findings}
+
+   {when the PM's verdict is BLOCKED or CHANGES_REQUESTED: Product manager: {STATUS}. {summary} See .aod/results/product-manager-{NNN}-plan.md}
+   Architect review: .aod/results/architect-{NNN}-plan.md (the plan is written again on the next run)
+
+   Next: /aod.define #NNN --revision   (changes the spec and has it reviewed again)
+   Then: /aod.plan #NNN                (writes the plan again)
+   ```
+
 **Any CHANGES_REQUESTED**:
 1. Display feedback from reviewers who requested changes
 2. Route the revision to the **authoring role** of `plan.md` — the **architect** (the plan's author) proposes revision blocks, and the main session applies them. The architect cannot edit the plan; it writes `.aod/results/architect-{NNN}-plan.revision.md` (one block per target, full replacement content) and returns in the D-6 shape. Do not hard-code a non-authoring agent; the author role is derived from the artifact (plan.md → architect).
-   - Allowed targets: `plan.md`, `research.md`, `data-model.md`, `quickstart.md` and `contracts/**` under `specs/{NNN}-*/`. **`spec.md` is excluded** (the PM reviews it); a block that targets it is refused.
+   - Allowed targets: `plan.md`, `research.md`, `data-model.md`, `quickstart.md` and `contracts/**` under `specs/{NNN}-*/`. **`spec.md` is excluded** (the PM reviews it); a block that targets it is refused. A block that targets `research.md` must carry Define's part (everything outside `## Plan research`) unchanged.
    - Dry run: `.aod/scripts/bash/apply-revision.sh --dry-run --allow "specs/{NNN}-*/plan.md" --allow "specs/{NNN}-*/research.md" --allow "specs/{NNN}-*/data-model.md" --allow "specs/{NNN}-*/quickstart.md" --allow "specs/{NNN}-*/contracts/**" <revision-file>`, then display the diffs.
    - Interactive: confirm with the user if the dry run printed any warning (shrink or elision); otherwise proceed. `autonomous == true`: proceed.
    - Apply: re-run the same command with `--yes` in place of `--dry-run`. A non-zero exit means nothing (exit 1) or only part (exit 4) was written: stop and report it.

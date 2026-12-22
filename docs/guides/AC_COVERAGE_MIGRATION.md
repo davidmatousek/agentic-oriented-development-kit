@@ -237,7 +237,7 @@ The commit is intentionally scoped to the retrofit. Keep it separate from featur
 1. **Retrofit one in-flight feature first**. Pick the feature you planned to deliver next. Use it as a dry run for the retrofit process. Surface tool gaps or edge cases before they hit everyone.
 2. **Retrofit all in-flight features before delivery**. Any feature that has not yet hit `/aod.deliver` will need retrofit before its next delivery attempt. Schedule this work as a one-line task in the feature's tasks.md ("retrofit ACs to Given/When/Then per AC_COVERAGE_MIGRATION.md") — it typically takes 15-45 minutes per feature depending on AC count.
 3. **Archive retrofit is OPTIONAL**. Features already shipped (archived in `specs/NNN-*/`) do not need retrofit. Their delivery is done; the old prose ACs stay as historical record. Retrofit these only if you plan to re-deliver (e.g., a major rework). The archive-retrofit has no correctness benefit for shipped work.
-4. **Update your team's spec-authoring habit**. New specs created via `/aod.spec` will follow the updated template automatically. Team members drafting ACs by hand should adopt the Given/When/Then format from the start to avoid retrofit work.
+4. **Update your team's spec-authoring habit**. New specs created via `/aod.define` will follow the updated template automatically. Team members drafting ACs by hand should adopt the Given/When/Then format from the start to avoid retrofit work.
 
 ### Time budget per retrofit
 

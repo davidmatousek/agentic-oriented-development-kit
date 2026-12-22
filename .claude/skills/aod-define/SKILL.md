@@ -1,878 +1,140 @@
 ---
 name: aod-define
-description: "Internal skill invoked by /aod.define to generate industry-standard PRD content using proven frameworks from Google, Amazon, and Intercom. Do NOT invoke directly — use /aod.define instead, which wraps this skill with Triad governance and sign-offs."
+description: "Internal skill invoked by /aod.define to research a feature and draft its PRD and spec.md. Do NOT invoke directly — use /aod.define instead, which routes the run and handles review, sign-offs and owner acceptance."
 user-invocable: false
 ---
 
-# PRD Creation Skill
+# Define: Research and Drafting
 
-## Purpose
+Research a feature, then write its PRD (what and why, for the owner) and its spec.md (testable requirements, for the builders) from the same findings.
 
-Guide Product Managers through creating comprehensive, industry-standard Product Requirements Documents (PRDs) that serve as the foundation for superior technical specifications.
+`/aod.define` calls this skill in the main session and passes the path it chose, the issue number, the topic, the specs directory, the PRD path when a PRD exists, the feedback to apply when there is any, and whether `--autonomous` and `--full` were given. It also owns the review, the `triad:` sign-offs, `owner_acceptance`, INDEX.md and BACKLOG.md. Leave those to it.
 
-## Industry-Standard PRD Frameworks
+In this file `{number}` is the issue number, `{NNN}` is the same number padded to three digits, and `{topic}` is the kebab-case topic. `{specs_dir}` is the specs directory the command passed, relative to the repo root. It is usually `specs/{NNN}-{topic}`; when it has another name, use that name wherever a template writes `specs/{NNN}-{topic}`. Create the directory if it does not exist.
 
-This skill synthesizes best practices from:
+## What each path does
 
-### 1. **Amazon's PR/FAQ (Press Release / Frequently Asked Questions)**
-- Start with the customer and work backward
-- Write the press release first (forces clarity on customer value)
-- Anticipate and answer tough questions upfront
+Find the path in this table, then work through Steps 1 to 6 in order. Skip a step when its column says "no".
 
-### 2. **Google's PRD Template**
-- Clear problem statement and goals
-- User stories with acceptance criteria
-- Success metrics (OKRs)
-- Technical constraints and dependencies
+| Path | Step 1: type | Step 2: baseline (Infrastructure only) | Step 3: research | Step 4: PRD | Step 5: spec.md | Step 6: checks |
+|---|---|---|---|---|---|---|
+| Full Define | infer | produce | yes | draft | draft | yes |
+| Spec only | read | no | yes | no; leave the file unchanged | draft from the PRD | yes |
+| Resume an unreviewed or rejected PRD | read | produce when missing | yes | keep it as the draft; apply the feedback if any; add the research.md link when missing | draft from the PRD | yes |
+| Review the pair as it stands | read | produce when missing | no | apply the feedback if any | apply the feedback if any | yes |
+| Revision, or the owner's requested change | read; correct it when the feedback says so | produce when missing | no | apply the feedback | apply the feedback | yes |
 
-### 3. **Intercom's Job Stories**
-- When [situation], I want to [motivation], so I can [expected outcome]
-- Focus on context and causality, not just user roles
+**Applying feedback.** Leave out a reviewer's feedback that the text already answers, or that a line starting with `Owner decision:` settles. Only the owner writes such a line. In a file that this path drafts, work the feedback into the draft. In a file that exists, change only the parts the feedback flags and keep everything else as it is, the PRD's template included. Keep the two files in agreement: a change to scope, a user story or a metric goes into both. When the feedback corrects the type to Infrastructure, set `prd.type`, produce the baseline, then revise both files against it.
 
-### 4. **Pragmatic Institute's Requirements Framework**
-- Market problems (not solutions)
-- Personas and use cases
-- Prioritization criteria
-- Success metrics
+## Step 1: Infer the PRD type
 
-## PRD Structure
+Do not ask for the type.
 
-### Template Selection (FR-013)
+- **The PRD records one** (`prd.type`): use it.
+- **Otherwise**: read the Auto-Detection Criteria in `.aod/memory/constitution.md`. The type is `infrastructure` when one of those keywords, in the topic, the issue title or the issue's description of the work, names what the feature delivers. A keyword mentioned in passing, such as "users see this in production", does not count. In every other case, or when there is no constitution, the type is `feature`. Write it to `prd.type`, except on the spec-only path.
 
-Choose the template **before** drafting, based on the define workflow type (set in `/aod.define` Step 2) and the optional `--full` opt-in:
+Print one line: `PRD type: {Infrastructure | Feature} ({matched keyword | no infrastructure keyword | recorded in the PRD})`.
 
-| Condition | Template |
-|-----------|----------|
-| **Feature** type, no `--full` (**default**) | **[Quick-Start PRD Template](#quick-start-prd-template)** (lean) — skip sections that are N/A for the feature |
-| **Infrastructure** type **OR** explicit `--full` | The **full** structure below (+ the exhaustive NFR block) |
+## Step 2: Infrastructure baseline
 
-A simple feature does not pay for the full ~545-line template (FR-013/AC-013a). Only promote to the full structure when the workflow type is **Infrastructure** or the user passes `--full` (AC-013b).
+The baseline records what exists today, so that the PRD's claims about current infrastructure start from evidence. The constitution's Document Storage Standards scope it to deployment PRDs. Do NOT emit for plain Feature defines.
 
-### Full Template (Infrastructure / `--full`)
+When `{specs_dir}/architect-baseline.md` exists, read it and go on. When it does not, launch the architect agent under the command's Reviewer Contract with this prompt:
 
-The full PRD structure below is used for **Infrastructure-type** defines or when **`--full`** is requested. For a default Feature define, use the lean [Quick-Start PRD Template](#quick-start-prd-template) instead.
-
-```markdown
-# [Feature Name] - Product Requirements Document
-
-**Status**: [Draft / Review / Approved]
-**Created**: YYYY-MM-DD
-**Author**: product-manager
-**Reviewers**: [architect, team-lead, etc.]
-**Phase**: [Phase 1 / Phase 2 / etc.]
-**Priority**: [P0 / P1 / P2]
-
----
-
-## 📋 Executive Summary
-
-### The One-Liner
-[One sentence that a 10-year-old could understand]
-
-### Problem Statement
-[What problem are we solving? Who has this problem? How painful is it?]
-
-### Proposed Solution
-[High-level approach to solving the problem]
-
-### Success Criteria
-[How we'll know we succeeded - specific, measurable metrics]
-
-### Timeline
-[Target dates for key milestones]
-
----
-
-## 🎯 Strategic Alignment
-
-### Product Vision Alignment
-**Reference**: [Link to docs/product/01_Product_Vision/product-vision.md]
-
-[How does this feature support our product vision?]
-
-### OKR Support
-**Reference**: [Link to docs/product/06_OKRs/YYYY-QN.md]
-
-**Objective**: [Which objective does this support?]
-**Key Results**:
-- [KR1]: [How this feature moves the needle]
-- [KR2]: [Impact on this metric]
-
-### Roadmap Fit
-**Reference**: [Link to docs/product/03_Product_Roadmap/phase-N.md]
-
-**Phase**: [Which phase is this in?]
-**Week**: [Which week of the phase?]
-**Dependencies**: [What must be complete first?]
-
----
-
-## 🧑‍💼 Target Users & Personas
-
-**Reference**: [Link to docs/product/01_Product_Vision/target-users.md]
-
-### Primary Persona: [Persona Name]
-
-**Demographics**:
-- Role: [Job title / role]
-- Experience: [Technical level, domain expertise]
-- Goals: [What they're trying to achieve]
-- Pain Points: [Current challenges]
-
-**Why This Matters to Them**:
-[Specific value this feature delivers to this persona]
-
-### Secondary Persona: [Persona Name]
-
-[Repeat structure above]
-
----
-
-## 📖 User Stories
-
-### User Story Format
-Using Intercom's Job Story format for better context:
-
-**When** [situation/context],
-**I want to** [motivation/action],
-**So I can** [expected outcome/benefit].
-
-### Primary User Stories
-
-#### US-[ID]: [Story Title]
-**When**: [Situation/context that triggers this need]
-**I want to**: [What the user wants to do]
-**So I can**: [The benefit/outcome they expect]
-
-**Acceptance Criteria**:
-- **Given** [context], **when** [action], **then** [outcome]
-- **Given** [context], **when** [action], **then** [outcome]
-- **Given** [context], **when** [action], **then** [outcome]
-
-**Priority**: [P0 / P1 / P2]
-**Effort**: [S / M / L / XL]
-
-[Repeat for each user story]
-
----
-
-## 🎨 User Experience Requirements
-
-### Customer Journey Context
-**Reference**: [Link to docs/product/04_Customer_Journey_Maps/]
-
-**Journey Stage**: [Which stage of the customer journey?]
-**Touchpoints**: [Where does user interact with this feature?]
-**Emotions**: [How should user feel? What frustrations are we removing?]
-
-### Key User Flows
-
-#### Flow 1: [Flow Name]
-1. User [starts at this state/page]
-2. User [performs this action]
-3. System [responds with this]
-4. User [sees/receives this feedback]
-5. User [achieves this outcome]
-
-**Happy Path**: [Describe ideal scenario]
-**Edge Cases**: [What could go wrong? How do we handle it?]
-
-[Repeat for each major flow]
-
-### UI/UX Considerations
-
-**Information Architecture**:
-- [How is information organized?]
-- [What's the navigation structure?]
-
-**Progressive Disclosure**:
-- [What do users see first?]
-- [What's revealed with interaction?]
-
-**Error Prevention**:
-- [How do we prevent mistakes?]
-- [What validation happens when?]
-
-**Feedback Patterns**:
-- [How do we communicate system state?]
-- [What feedback for actions?]
-
----
-
-## ⚙️ Functional Requirements
-
-### Core Capabilities
-
-#### Requirement 1: [Capability Name]
-**Description**: [What this capability does]
-
-**Inputs**: [What data/actions are required?]
-**Processing**: [What happens in the system?]
-**Outputs**: [What's the result?]
-
-**Business Rules**:
-- [Rule 1]
-- [Rule 2]
-- [Rule 3]
-
-**Edge Cases**:
-- [Case 1]: [How we handle it]
-- [Case 2]: [How we handle it]
-
-[Repeat for each core capability]
-
-### Data Requirements
-
-**Data Model**:
 ```
-Entity: [Name]
-Fields:
-  - [field_name]: [type] - [description]
-  - [field_name]: [type] - [description]
+Write the architecture baseline for {topic} (issue #{number}).
 
-Relationships:
-  - [relationship description]
-```
+Describe the current state of the infrastructure this feature touches: what exists, in which
+environment, how it is configured, and what is missing. Take it from docs/architecture/ and the
+code, and cite the file behind each statement. Do not propose a design.
 
-**Validation Rules**:
-- [Field]: [Validation requirements]
-- [Field]: [Validation requirements]
+Write one revision block to .aod/results/architect-{NNN}-define-baseline.revision.md, targeting
+{specs_dir}/architect-baseline.md. The block holds the whole file, starting with this frontmatter:
 
-**Data Lifecycle**:
-- **Creation**: [When/how is data created?]
-- **Updates**: [When/how is data modified?]
-- **Deletion**: [When/how is data removed?]
-- **Retention**: [How long is data kept?]
-
-### Integration Requirements
-
-**External Systems**:
-- [System 1]: [What data is exchanged? Protocol?]
-- [System 2]: [What data is exchanged? Protocol?]
-
-**APIs**:
-- [API endpoint 1]: [Purpose, inputs, outputs]
-- [API endpoint 2]: [Purpose, inputs, outputs]
-
-**Events/Webhooks**:
-- [Event 1]: [When triggered? Payload?]
-- [Event 2]: [When triggered? Payload?]
-
----
-
-## 🚀 Non-Functional Requirements
-
-> **Type-conditional (FR-013/AC-013c)**: Render each subsection only when the corresponding surface exists — do not emit N/A blocks:
-> - **Accessibility Requirements** → only when the feature has a **UI surface** (screens, components, pages).
-> - **Performance / Reliability / Security Requirements** → only when the feature has a **runtime surface** (an API, service, or process that executes at runtime).
-> - A pure-internal/governance change with **no UI and no runtime surface** may omit this entire section. This exhaustive NFR block belongs to the full template (Infrastructure / `--full`); a lean Feature PRD carries only the NFR subsections whose surface is present.
-
-### Performance Requirements
-
-**Response Time**:
-- API endpoints: [< Xms for 95th percentile]
-- Page load: [< Xs for initial render]
-- Search queries: [< Xs for results]
-
-**Throughput**:
-- Concurrent users: [Support N simultaneous users]
-- Requests per second: [Support N req/s]
-- Data volume: [Handle N records/documents]
-
-**Scalability**:
-- Horizontal scaling: [Can we add more instances?]
-- Vertical scaling: [Resource requirements per instance]
-- Growth projection: [Expected 6-month, 12-month usage]
-
-### Reliability Requirements
-
-**Availability**:
-- Target uptime: [99.X%]
-- Acceptable downtime: [X minutes per month]
-- Maintenance windows: [When? How often?]
-
-**Error Handling**:
-- Graceful degradation: [What happens when dependencies fail?]
-- Retry logic: [Automatic retry? Backoff strategy?]
-- User feedback: [How do we communicate errors?]
-
-**Data Integrity**:
-- ACID guarantees: [Required where?]
-- Backup strategy: [How often? Retention?]
-- Disaster recovery: [RTO? RPO?]
-
-### Security Requirements
-
-**Authentication**:
-- Method: [JWT / OAuth / SAML / etc.]
-- Session management: [Timeout, refresh tokens]
-- Multi-factor auth: [Required? Optional?]
-
-**Authorization**:
-- Access control: [RBAC / ABAC / ACL]
-- Permission model: [Who can do what?]
-- Audit logging: [What actions are logged?]
-
-**Data Protection**:
-- Encryption at rest: [AES-256? Which data?]
-- Encryption in transit: [TLS 1.3? All connections?]
-- PII handling: [What's considered PII? How protected?]
-- Compliance: [GDPR / CCPA / SOC 2 / etc.]
-
-### Accessibility Requirements
-
-**WCAG Compliance**: [Level A / AA / AAA]
-
-**Screen Reader Support**: [Required? Which screen readers?]
-
-**Keyboard Navigation**: [Full keyboard access? Shortcuts?]
-
-**Color Contrast**: [Minimum contrast ratios]
-
-**Internationalization**:
-- Languages: [Which languages supported?]
-- Localization: [Date/time formats, currency, etc.]
-- Right-to-left: [RTL support needed?]
-
----
-
-## 📊 Success Metrics
-
-### Primary Metrics (Leading Indicators)
-
-**Metric 1**: [Metric name]
-- **Definition**: [How is it measured?]
-- **Baseline**: [Current state]
-- **Target**: [Goal state]
-- **Timeline**: [When measured?]
-- **Owner**: [Who tracks this?]
-
-**Metric 2**: [Metric name]
-[Repeat structure]
-
-### Secondary Metrics (Lagging Indicators)
-
-**Metric 1**: [Metric name]
-[Repeat structure]
-
-### User Satisfaction Metrics
-
-**NPS (Net Promoter Score)**:
-- Current: [Score]
-- Target: [Score]
-
-**CSAT (Customer Satisfaction)**:
-- Current: [Score]
-- Target: [Score]
-
-**Feature Adoption**:
-- DAU (Daily Active Users): [Target N users]
-- WAU (Weekly Active Users): [Target N users]
-- Activation rate: [X% of users try feature within Y days]
-
-### Business Metrics
-
-**Revenue Impact**: [How does this drive revenue?]
-
-**Cost Savings**: [How does this reduce costs?]
-
-**Efficiency Gains**: [How does this improve productivity?]
-
----
-
-## 🔍 Scope & Boundaries
-
-### In Scope (MVP / Phase 1)
-
-**Must Have (P0)**:
-- ✅ [Feature 1]: [Why critical?]
-- ✅ [Feature 2]: [Why critical?]
-- ✅ [Feature 3]: [Why critical?]
-
-**Should Have (P1)**:
-- 🎯 [Feature 1]: [Why important?]
-- 🎯 [Feature 2]: [Why important?]
-
-### Out of Scope (Future Phases)
-
-**Could Have (P2)** - Not in MVP:
-- 🔮 [Feature 1]: [Deferred to Phase 2 because...]
-- 🔮 [Feature 2]: [Deferred to Phase 3 because...]
-
-**Won't Have** - Explicitly excluded:
-- ❌ [Feature 1]: [Why not doing this?]
-- ❌ [Feature 2]: [Why not doing this?]
-
-### Assumptions
-
-- [Assumption 1 about users, technology, or environment]
-- [Assumption 2]
-- [Assumption 3]
-
-**Validation Needed**:
-- [ ] [Assumption 1]: [How will we validate?]
-- [ ] [Assumption 2]: [How will we validate?]
-
-### Constraints
-
-**Technical Constraints**:
-- [Constraint 1]: [Why? Impact?]
-- [Constraint 2]: [Why? Impact?]
-
-**Business Constraints**:
-- Budget: [Any cost limits?]
-- Timeline: [Hard deadlines?]
-- Resources: [Team size? Availability?]
-
-**External Dependencies**:
-- [Dependency 1]: [What do we need from whom? When?]
-- [Dependency 2]: [What do we need from whom? When?]
-
----
-
-## 🛣️ Timeline & Milestones
-
-### Phase Breakdown
-
-**Phase 1: [Name]** (Week X-Y)
-- Week X: [Milestone]
-- Week Y: [Milestone]
-- **Deliverable**: [What's complete?]
-
-**Phase 2: [Name]** (Week X-Y)
-[Repeat structure]
-
-### Key Milestones
-
-| Milestone | Target Date | Owner | Status |
-|-----------|-------------|-------|--------|
-| PRD Approval | YYYY-MM-DD | product-manager | 🟡 In Review |
-| Spec Complete | YYYY-MM-DD | architect | 📋 Pending |
-| Design Mockups | YYYY-MM-DD | designer | 📋 Pending |
-| Dev Complete | YYYY-MM-DD | team-lead | 📋 Pending |
-| Testing Complete | YYYY-MM-DD | tester | 📋 Pending |
-| Production Deploy | YYYY-MM-DD | devops | 📋 Pending |
-| User Validation | YYYY-MM-DD | product-manager | 📋 Pending |
-
-Legend: ✅ Complete | 🟢 On Track | 🟡 In Review | 📋 Pending | 🔴 Blocked
-
----
-
-## ⚠️ Risks & Dependencies
-
-### Technical Risks
-
-**Risk 1**: [Risk description]
-- **Likelihood**: [High / Medium / Low]
-- **Impact**: [High / Medium / Low]
-- **Mitigation**: [How we reduce risk]
-- **Contingency**: [What if it happens?]
-
-**Risk 2**: [Risk description]
-[Repeat structure]
-
-### Business Risks
-
-**Risk 1**: [Risk description]
-[Repeat structure]
-
-### Dependencies
-
-**Internal Dependencies**:
-- **[Team/Feature]**: [What do we need? When? Who owns?]
-- **[Team/Feature]**: [What do we need? When? Who owns?]
-
-**External Dependencies**:
-- **[Vendor/Partner]**: [What do we need? When? Who owns?]
-- **[Vendor/Partner]**: [What do we need? When? Who owns?]
-
-**Dependency Graph**:
-```
-[This Feature]
-  ├─ Depends on: [Feature/Service 1]
-  ├─ Depends on: [Feature/Service 2]
-  └─ Blocks: [Feature/Service 3]
-```
-
----
-
-## ❓ Open Questions
-
-**Format**: [Question] - [Owner] - [Due Date] - [Status]
-
-### Product Questions
-- [ ] [Question about user behavior or requirements] - [Owner] - [Due] - [Researching / Answered]
-- [ ] [Question about scope or priorities] - [Owner] - [Due] - [Status]
-
-### Technical Questions
-- [ ] [Question about architecture or implementation] - [Owner] - [Due] - [Status]
-- [ ] [Question about performance or scalability] - [Owner] - [Due] - [Status]
-
-### Design Questions
-- [ ] [Question about UX or visual design] - [Owner] - [Due] - [Status]
-
-### Business Questions
-- [ ] [Question about business model or pricing] - [Owner] - [Due] - [Status]
-
----
-
-## 📚 References
-
-### Product Documentation
-- Product Vision: [Link to docs/product/01_Product_Vision/]
-- OKRs: [Link to docs/product/06_OKRs/]
-- Roadmap: [Link to docs/product/03_Product_Roadmap/]
-- User Stories: [Link to docs/product/05_User_Stories/]
-- Customer Journeys: [Link to docs/product/04_Customer_Journey_Maps/]
-
-### Technical Documentation
-- Constitution: [Link to .aod/memory/constitution.md]
-- Architecture: [Link to relevant architecture docs]
-- API Docs: [Link to API documentation]
-
-### Research & Analysis
-- User Research: [Link to research findings]
-- Competitive Analysis: [Link to competitive research]
-- Market Analysis: [Link to market research]
-
-### External Resources
-- [Resource 1]: [Link]
-- [Resource 2]: [Link]
-
----
-
-## ✅ Approval & Sign-Off
-
-### PRD Review Checklist
-
-**Product Manager** (product-manager):
-- [ ] Problem statement is clear and user-focused
-- [ ] User stories have measurable acceptance criteria
-- [ ] Success metrics are defined and measurable
-- [ ] Scope is realistic for timeline
-- [ ] Risks and dependencies identified
-- [ ] Aligns with product vision and OKRs
-
-**Architect**:
-- [ ] Technical requirements are clear
-- [ ] Non-functional requirements are realistic
-- [ ] Dependencies are accurate
-- [ ] Technical risks are identified
-- [ ] Architecture approach is sound
-
-**Engineering Lead** (team-lead):
-- [ ] Requirements are implementable
-- [ ] Effort estimates are reasonable
-- [ ] Team capacity is available
-- [ ] Timeline is realistic
-
-**Design** (if applicable):
-- [ ] UX requirements are clear
-- [ ] User flows are complete
-- [ ] Accessibility requirements defined
-
-### Approval Status
-
-| Role | Name | Status | Date | Comments |
-|------|------|--------|------|----------|
-| Product Manager | product-manager | 📋 Pending | - | - |
-| Architect | architect | 📋 Pending | - | - |
-| Engineering Lead | team-lead | 📋 Pending | - | - |
-
-Legend: ✅ Approved | 🟡 Approved with Comments | ❌ Rejected | 📋 Pending
-
----
-
-## 📝 Version History
-
-| Version | Date | Author | Changes |
-|---------|------|--------|---------|
-| 1.0 | YYYY-MM-DD | product-manager | Initial PRD |
-
----
-
-## Appendix A: User Research Findings
-
-[Include relevant user research, interviews, surveys, analytics]
-
-## Appendix B: Technical Spikes
-
-[Include results from technical feasibility investigations]
-
-## Appendix C: Design Explorations
-
-[Include early design mockups, wireframes, prototypes]
-```
-
----
-
-## PRD Creation Workflow
-
-### Step 1: Gather Context
-
-Before starting, collect:
-
-1. **Product Context**:
-   - Read `docs/product/01_Product_Vision/product-vision.md`
-   - Read `docs/product/01_Product_Vision/target-users.md`
-   - Read relevant `docs/product/06_OKRs/` for current quarter
-
-2. **Feature Context**:
-   - What problem are we solving?
-   - Who requested this? (User feedback, leadership, competitive pressure?)
-   - What's the urgency/priority?
-
-3. **Technical Context**:
-   - **Read `docs/architecture/README.md` for current architecture state** (what exists vs what's needed)
-   - **Read `docs/architecture/04_deployment_environments/production.md` and `staging.md`** (verify infrastructure status)
-   - **Read `docs/product/STATUS.md` for feature completion status** (identify recently completed features)
-   - **Search git log for recent feature completions** (e.g., "Feature 003 complete", "deployed", "APPROVED")
-   - Search knowledge base for similar features
-   - **Identify dependencies AND verify which are already satisfied vs pending**
-
-4. **Backlog Source Check** (optional):
-   - Search GitHub Issues with `stage:discover` label for validated ideas ready for PRD
-   - If validated ideas exist, present them to the user as candidates
-   - If user selects a backlog item, populate `source.idea_id` in PRD frontmatter:
-     ```yaml
-     source:           # Automatically populated from GitHub Issue
-       idea_id: null   # GitHub Issue number — always equals prd.number
-       story_id: null  # Deprecated — user stories now stored in GitHub Issue body
-     ```
-   - `source.idea_id` is automatically set from the GitHub Issue number (resolved in Step 1 of `/aod.define`) and always equals `prd.number`
-   - If user starts fresh (no backlog item selected), `idea_id` is still set to the GitHub Issue number
-
-### Step 1b: Incorporate GitHub Issue Content
-
-If a GitHub Issue was selected as the source (Step 1, Backlog Source Check), read its **full body** — especially `## Detail`, `## Stories`, `## Interface Contract`, and `## Definition of Done` sections. This content is the **primary input** for the PRD:
-
-- **Issue stories** → PRD User Stories section (preserve verbatim, convert to Job Story format)
-- **Issue acceptance criteria** → PRD Acceptance Criteria (preserve verbatim)
-- **Issue interface contract** → PRD Functional Requirements / Integration Requirements
-- **Issue Definition of Done** → PRD Success Criteria / Scope boundaries
-
-Do not generate these sections from scratch when the GitHub Issue already provides them. Build on what exists — refine, expand, and structure into PRD format, but never drop or summarize away detail that the user provided.
-
-### Step 2: Draft PRD Sections
-
-Work through the PRD structure systematically, incorporating GitHub Issue content where available:
-
-```markdown
-## Recommended Order:
-1. Executive Summary (write last, but placeholder early)
-2. Strategic Alignment (ensures feature fits vision)
-3. Target Users & Personas (who benefits?)
-4. User Stories (what do they need?)
-5. User Experience Requirements (how do they use it?)
-6. Functional Requirements (what does it do?)
-7. Non-Functional Requirements (how well does it do it?)
-8. Success Metrics (how do we measure success?)
-9. Scope & Boundaries (what's in/out?)
-10. Timeline & Milestones (when does it happen?)
-11. Risks & Dependencies (what could go wrong?)
-12. Open Questions (what don't we know?)
-13. References (supporting docs)
-14. Executive Summary (revisit with full context)
-```
-
-### Step 3: Validate Completeness
-
-Use this checklist:
-
-```markdown
-## PRD Quality Checklist
-
-### Clarity
-- [ ] Problem statement is clear to non-technical stakeholders
-- [ ] User stories use plain language, not jargon
-- [ ] Success metrics are specific and measurable
-- [ ] Scope boundaries are explicit (in scope vs out of scope)
-
-### Completeness
-- [ ] All major user flows documented
-- [ ] Edge cases identified and handled
-- [ ] Non-functional requirements specified
-- [ ] Dependencies and risks identified
-- [ ] Open questions captured
-
-### Alignment
-- [ ] Aligns with product vision
-- [ ] Supports current quarter OKRs
-- [ ] Fits roadmap timeline
-- [ ] Serves target user personas
-- [ ] References customer journey maps
-
-### Feasibility
-- [ ] Technical requirements are realistic
-- [ ] Timeline accounts for dependencies
-- [ ] Team capacity is available
-- [ ] Risks have mitigation plans
-- [ ] Assumptions are documented and validated
-
-### Traceability
-- [ ] Links to product vision
-- [ ] Links to OKRs
-- [ ] Links to roadmap
-- [ ] Links to user stories
-- [ ] Links to constitution for constraints
-```
-
-### Step 4: Get Feedback
-
-**Governance Context Loading (Lazy Load)**:
-
-Before invoking Triad review, load governance rules just-in-time:
-
-1. **Validate file existence**: Check that `.aod/memory/constitution.md` exists
-   - If missing, fail immediately with error: "Governance file not found: .aod/memory/constitution.md - cannot proceed with Triad review"
-2. **Load governance rules**: Read `.aod/memory/constitution.md` for constraints and principles
-3. **Proceed with review**: Only after governance context is loaded
-
-**Review Process**:
-1. **Self-review**: Walk through PRD as if you're seeing it fresh
-2. **Stakeholder review**: The main session (`/aod.define`) runs the architect and team-lead reviews for technical feasibility. They return a verdict and write only to `.aod/results/`; any governance file content comes back as a revision block that the main session applies
-3. **User validation**: If possible, validate assumptions with actual users
-4. **Revision**: Incorporate feedback, answer open questions
-5. **Approval**: Get sign-offs from required stakeholders
-
-### Step 4b: Persist Governance Artifacts (FR-012 / D-7)
-
-After Triad reviews complete (Step 4), the main session writes governance artifacts to `specs/{feature-id}/` using the §1 minimal frontmatter schema (no reviewer agent writes them; reviewer content arrives through the results files and revision blocks per `/aod.define`). Create the directory if it does not exist.
-
-**Always emit — for every define (Feature AND Infrastructure)**:
-
-`specs/{feature-id}/feasibility-check.md`
-```yaml
----
-artifact: feasibility-check
-feature_id: {NNN}        # zero-padded PRD/issue number; must equal prd_number
-owner: team-lead
-date: {YYYY-MM-DD}
-prd_number: {NNN}
-status: draft
-estimate:
-  planning_days: {number}   # team-lead central estimate; T027 derives the PRD timeline from this
-  floor_days: {number}      # floor_days ≤ planning_days ≤ ceiling_days
-  ceiling_days: {number}
----
-```
-Body: team-lead's timeline/feasibility review output from Step 4 (read from its `.aod/results/` file).
-
-**Conditionally emit — Infrastructure/deployment PRD type only (or explicit opt-in)**:
-
-`specs/{feature-id}/architect-baseline.md`
-
-Scope: constitution.md:533 — "Architect Baseline" owner is Architect, purpose is "Current infrastructure state for **deployment PRDs**". Do NOT emit for plain Feature defines unless the user explicitly opts in. This is a hard emission gate — no silent mandate expansion.
-
-```yaml
 ---
 artifact: architect-baseline
-feature_id: {NNN}        # zero-padded PRD/issue number; must equal prd_number
+feature_id: {NNN}
 owner: architect
 date: {YYYY-MM-DD}
 prd_number: {NNN}
 status: draft
 ---
+
+Return a summary of up to 10 lines, then this line:
+DETAILS: .aod/results/architect-{NNN}-define-baseline.revision.md
 ```
-Body: architect's baseline technical assessment from the Infrastructure workflow Step 1.
 
-**Validation before writing**:
-- `feature_id == prd_number` (both must be the same zero-padded number)
-- `owner` matches artifact: `feasibility-check` → `team-lead`; `architect-baseline` → `architect`
-- `floor_days ≤ planning_days ≤ ceiling_days` (feasibility-check estimate block)
-- All `estimate.*` values are numeric
+Check that `feature_id` equals `prd_number` and that `owner` is `architect`. Apply the block with the Reviewer Contract's `apply-revision.sh` steps and `--allow "specs/{NNN}-*/architect-baseline.md"`, then read the applied file.
 
-### Step 5: Handoff to Spec Creation
+The architect can work while Step 3 runs. Drafting waits for both.
 
-Once PRD is approved:
+## Step 3: Research
 
-1. **Create spec.md** using `/aod.spec`
-2. **Provide PRD as input**: Reference PRD location in spec creation
-3. **Validate alignment**: Ensure spec.md reflects PRD requirements
-4. **Sign-off on spec**: Product Manager approves spec.md before implementation
+First read the input: the full issue (`gh issue view {number} --json title,body,comments`), any text the owner typed after the topic, and the PRD when one exists. Without `gh`, work from the owner's text and the PRD.
 
----
+Then cover four areas in parallel. Subagents return their findings and write no files.
 
-## Integration with Triad Workflow
+| Area | How | Find |
+|---|---|---|
+| Knowledge base | `kb-query` skill | Similar features, lessons learned, past bug fixes |
+| Codebase | Explore subagent | Similar features, utilities to reuse, naming conventions, code this feature extends or changes |
+| Architecture and product | Read directly | Constraints, current state, and each dependency marked satisfied or pending |
+| Web | web-researcher subagent | Current best practice, existing solutions, common patterns, with links |
 
-### PRD → Spec Mapping
+For architecture and product, read `docs/architecture/README.md` and `docs/product/01_Product_Vision/product-vision.md`. Read these when present and relevant: `docs/architecture/04_deployment_environments/`, `docs/product/01_Product_Vision/target-users.md`, the current quarter in `docs/product/06_OKRs/`, `docs/product/STATUS.md`. Use the git log to see which related features have shipped.
 
-| PRD Section | Maps to Spec Section |
-|-------------|----------------------|
-| Problem Statement | Background / Motivation |
-| User Stories | User Stories / Use Cases |
-| Functional Requirements | Functional Requirements |
-| Non-Functional Requirements | Non-Functional Requirements |
-| Success Metrics | Success Criteria |
-| Scope & Boundaries | Scope / Out of Scope |
-| Timeline | Implementation Plan |
-| Risks & Dependencies | Risks / Constraints |
+Write the findings to `{specs_dir}/research.md`:
 
-### Spec → Plan Validation
+```markdown
+# Research Summary: {feature name}
 
-Product Manager validates plan.md ensures:
-- Timeline aligns with PRD milestones
-- Technical approach serves user stories
-- Architecture supports non-functional requirements
-- Tasks prioritization reflects user value
+**Date**: {YYYY-MM-DD} | **Issue**: #{number}
 
-### Plan → Tasks Validation
+## Knowledge Base Findings
+[Entries that apply, with links, and the lesson from each]
 
-Product Manager validates tasks.md ensures:
-- Task prioritization matches product priorities
-- MVP scope matches PRD in-scope items
-- Task descriptions reference user value
-- Dependencies align with PRD dependencies
+## Codebase Analysis
+[Similar features, patterns to follow and utilities to reuse, with file paths]
 
----
+## Architecture Constraints
+[Constraints with links to the docs, current state, dependencies: satisfied or pending]
 
-## Common PRD Pitfalls
+## Industry Research
+[Best practices and existing solutions, with links]
 
-### ❌ Don't Do This
+## Recommendations for Spec
+[What to include or avoid, and which finding says so]
+```
 
-**Vague Problem Statements**:
-- Bad: "Users have trouble with authentication"
-- Good: "Users abandon sign-up flow at 40% rate due to password complexity requirements that don't match their mental model"
+When an area turns up nothing, say so in its section.
 
-**Solution-Focused User Stories**:
-- Bad: "As a user, I want a JWT refresh mechanism"
-- Good: "When my session is active and my auth token is about to expire, I want to stay logged in automatically, so I don't lose my work mid-task"
+When `research.md` already exists, read it, research only the areas it does not cover, and add their sections. Leave the existing text unchanged.
 
-**Unmeasurable Success Metrics**:
-- Bad: "Users will be happier"
-- Good: "NPS increases from 32 to 45, CSAT for auth flow increases from 6.2 to 8.5"
+## Step 4: Draft the PRD
 
-**Missing Acceptance Criteria**:
-- Bad: "User can search"
-- Good: "Given 1000 documents indexed, when user searches 'postgres connection', then results return in <2s with relevant docs ranked first"
+### Template Selection
 
-### ✅ Do This
+| Condition | Template |
+|-----------|----------|
+| **Feature** type, no `--full` (**default**) | [Quick-Start PRD Template](#quick-start-prd-template) (lean); skip sections that do not apply to the feature |
+| **Infrastructure** type **OR** `--full` | The [full template](#full-template-infrastructure----full) |
 
-**Clear, User-Focused Problem Statements**:
-- Start with user pain, quantify impact, explain why now
+A simple feature does not pay for the full template (FR-013/AC-013a).
 
-**Context-Rich Job Stories**:
-- When [situation], I want to [action], so I can [outcome]
-- Focus on causality and context
+### Full Template (Infrastructure / `--full`)
 
-**SMART Success Metrics**:
-- Specific, Measurable, Achievable, Relevant, Time-bound
+Read [references/full-prd-template.md](references/full-prd-template.md) and write the PRD from it. Write the Executive Summary last.
 
-**Testable Acceptance Criteria**:
-- Given-When-Then format for every user story
-
----
-
----
-
-## Templates & Examples
+> **Type-conditional (FR-013/AC-013c)**: include a non-functional subsection only when it applies to the feature, and leave the others out.
+> - **Accessibility Requirements**: only when the feature has a **UI surface** (screens, components, visual output).
+> - **Performance / Reliability / Security Requirements**: only when the feature has a **runtime surface** (a service, endpoint, job or deployed code).
 
 ### Quick-Start PRD Template
 
-**Default template for Feature-type PRDs** (FR-013/AC-013a) — promoted as-is (Q-010). Use this lean template for every Feature `/aod.define` **unless** the workflow type is Infrastructure or `--full` was passed (then use the [Full Template](#full-template-infrastructure----full) above):
-
 ```markdown
-# [Feature] PRD - Quick Start
+# [Feature] PRD
+
+**Issue**: #{number} | **Research**: [research.md](../../../specs/{NNN}-{topic}/research.md)
 
 ## Problem
 [2-3 sentences: What problem? Who has it? How painful?]
@@ -881,8 +143,10 @@ Product Manager validates tasks.md ensures:
 [2-3 sentences: High-level approach]
 
 ## User Stories
-1. When [situation], I want to [action], so I can [outcome]
-   - AC: Given [context], when [action], then [outcome]
+
+### US-1: [Title] (P0)
+When [situation], I want to [action], so I can [outcome].
+- AC-1.1: Given [context], when [action], then [outcome]
 
 ## Success Metrics
 - [Metric 1]: [Baseline → Target]
@@ -893,102 +157,117 @@ Product Manager validates tasks.md ensures:
 **Out**: [Explicitly excluded]
 
 ## Timeline
-[Start date → Launch date]
+Sized at Plan: see `specs/{NNN}-{topic}/feasibility-check.md`
 
 ## Risks
 - [Risk 1]: [Mitigation]
+
+## Open Questions
+- [Question or unvalidated assumption]: [who can answer it]
 ```
 
-### Full PRD Example
+### File and frontmatter
 
-See the PRD template structure above for comprehensive features.
+Save the PRD as `docs/product/02_PRD/{NNN}-{topic}-{YYYY-MM-DD}.md`, starting with this frontmatter. The command updates `status` and adds `triad:` after the review.
 
+```yaml
 ---
-
-## Research-Backed Best Practices
-
-### Sources
-
-1. **"Inspired" by Marty Cagan** (Silicon Valley Product Group)
-   - Outcome-driven product development
-   - Focus on problems, not solutions
-   - Continuous discovery and validation
-
-2. **Amazon PR/FAQ Method**
-   - Customer obsession starts with working backward from press release
-   - Forces clarity on customer value proposition
-   - FAQ anticipates objections
-
-3. **Google's HEART Framework** (Happiness, Engagement, Adoption, Retention, Task Success)
-   - User-centered metrics
-   - Leading + lagging indicators
-   - Behavior change focus
-
-4. **Intercom's Jobs-to-be-Done Framework**
-   - Context and causality over demographics
-   - When-I-Want-So format captures motivation
-   - Better than persona-based user stories
-
-### Key Principles
-
-1. **Start with Why**: Problem statement before solution
-2. **User-Centered**: Always frame from user perspective
-3. **Measurable**: Define success quantitatively
-4. **Validated**: Test assumptions, don't guess
-5. **Aligned**: Connect to strategy (vision, OKRs)
-6. **Realistic**: Scope to capacity and timeline
-7. **Traceable**: Link to supporting docs
-
+prd:
+  number: {number}
+  topic: {topic}
+  created: {YYYY-MM-DD}
+  status: Draft
+  type: {infrastructure | feature}
+source:
+  idea_id: {number}
 ---
-
-## Success Criteria for This Skill
-
-You've used this skill successfully when:
-
-1. **PRD is Complete**: All sections filled with specific, actionable content
-2. **PRD is Clear**: Non-technical stakeholders understand the problem and value
-3. **PRD is Aligned**: References product vision, OKRs, roadmap, user stories
-4. **PRD is Feasible**: Technical team confirms it's buildable in timeline
-5. **PRD Enables Great Specs**: `/aod.spec` produces superior spec.md from this PRD
-6. **PRD Gets Approved**: Stakeholders sign off without major revisions
-
----
-
-## Command Reference
-
-```bash
-# Create a new PRD (invokes this skill automatically)
-/aod.define <topic>
-
-# Create spec from PRD
-/aod.spec
-
-# Validate PRD-spec alignment
-/aod.analyze
 ```
 
+### Drafting rules
+
+**Start from the issue.** What the owner wrote there is the primary input. Keep it word for word or refine it, and never drop detail:
+
+| In the issue | Goes to |
+|---|---|
+| Stories | User Stories, in Job Story form |
+| Acceptance criteria | The criteria of the matching story |
+| Interface contract | Functional or Integration Requirements; under Solution in the Quick-Start template |
+| Definition of Done | Success Metrics and Scope |
+| Anything else (constraints, examples, exclusions, dates) | The section it fits; Open Questions when none does |
+
+**Make each part specific.**
+
+| Part | Too weak | Good |
+|---|---|---|
+| Problem | "Users have trouble with authentication" | "40% of users abandon sign-up at the password step, because the rules do not match what they expect" |
+| User story | "As a user, I want a JWT refresh mechanism" | "When my session is about to expire, I want to stay logged in, so I don't lose my work" |
+| Metric | "Users will be happier" | "CSAT for the login flow rises from 6.2 to 8.5" |
+| Acceptance criterion | "User can search" | "Given 1,000 indexed documents, when the user searches 'postgres connection', then results return in under 2 s, most relevant first" |
+
+- Give every story an ID (`US-1`) and a priority (P0, P1, P2). The spec and the owner's summary refer to them.
+- Take statements about the existing system from research.md or, for Infrastructure, from the baseline. Mark each dependency satisfied or pending.
+- Put assumptions nobody has validated under Open Questions.
+- Keep the Timeline sentence as the template has it. Fill in a date only when the owner gave it, and add no estimate.
+- Link research.md.
+
+## Step 5: Draft spec.md
+
+Copy `.aod/templates/spec-template.md` to `{specs_dir}/spec.md`. Fill it in, keeping its headings and their order, and remove its comments and placeholder text.
+
+Start the file with this frontmatter. The command adds `triad:` after the review.
+
+```yaml
 ---
-
-## Related Skills
-
-- **kb-query**: Search knowledge base for similar features or patterns
-- **root-cause-analyzer**: Dig into complex requirement ambiguities
-- **aod-spec**: Validate consistency between PRD and spec
-
+prd_reference: docs/product/02_PRD/{PRD filename}
 ---
-
-## Documentation
-
-All PRDs should be saved to:
-```
-docs/product/02_PRD/YYYY-MM-DD-feature-name.md
 ```
 
-And indexed in:
-```
-docs/product/02_PRD/README.md
-```
+In the header, set **Feature Branch** to the name of the specs directory and **Input** to a link to the PRD and the issue number. Add a **Research** line that links research.md.
 
----
+### What comes from where
 
-**Remember**: A great PRD makes technical specification easy. A poor PRD dooms the project from the start. Invest the time to get this right.
+| PRD | spec.md |
+|---|---|
+| Problem, Solution | A short summary under the header |
+| User Stories | User Scenarios & Testing; P0, P1 and P2 become P1, P2 and P3 |
+| Acceptance criteria | Acceptance Scenarios |
+| Solution, functional and non-functional requirements | Functional Requirements |
+| Success Metrics | Success Criteria |
+| Scope | Scope, In and Out |
+| Risks, dependencies, assumptions | Edge Cases, and `## Assumptions` and `## Dependencies` after Scope when there are any |
+
+Use research.md for edge cases, for constraints that become requirements, and for what already exists and must keep working.
+
+### Drafting rules
+
+- Describe what users need and why. Leave languages, frameworks and code structure to the plan, unless the PRD makes one of them a requirement.
+- Group the requirements and name the PRD story each group serves, for example `**Search (US-1)**`. Every PRD story has at least one group, and every group has a story.
+- Write each requirement so that a tester can tell whether it is met.
+- State success criteria as outcomes that can be measured without knowing the implementation.
+- Give every user story acceptance scenarios and an independent test. Cover failures and boundaries under Edge Cases.
+- Add no scope that the PRD does not have. When the drafting shows that the PRD is wrong or incomplete, correct the PRD in the same pass. On the spec-only path, record the difference under Assumptions instead.
+
+### Open points
+
+When something is unclear, choose the default that the PRD, the issue and the research support, and record it under Assumptions. Mark it `[NEEDS CLARIFICATION: question]` only when the answer changes scope or user experience, the reasonable answers lead to different results, and no default stands out. Use at most three markers. When there are more candidates, keep them in this order: scope, security and privacy, user experience, technical detail.
+
+## Step 6: Check spec.md
+
+Run these checks before every review. Fix what fails and check again, with at most three fix attempts.
+
+1. Every section marked *(mandatory)* in the template is present and filled in.
+2. Every requirement is testable, and every user story has acceptance scenarios.
+3. Every success criterion is measurable.
+4. Scope lists what is in and what is out.
+5. At most three `[NEEDS CLARIFICATION]` markers are left.
+
+If a check still fails after the third attempt, stop, report it with the reason, and do not go on to review.
+
+Then resolve the remaining markers, so that none is left at review:
+
+- **Interactive**: ask with AskUserQuestion, one question per marker, with the likely answers and the one you recommend.
+- **`--autonomous`**: choose the best answer from the PRD and the issue, and record it under Assumptions. Display: `Auto-resolved: {count} NEEDS CLARIFICATION markers from PRD context (autonomous mode)`.
+
+Write each answer into spec.md in place of its marker. When an answer changes scope, change the PRD as well, except on the spec-only path.
+
+Report the result of the checks in one line, then continue with the command's next step.

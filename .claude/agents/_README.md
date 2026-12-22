@@ -125,11 +125,11 @@ The SDLC Triad governs key artifacts. This matrix shows each agent's participati
 
 ### Sign-off Authority
 
-| Agent | spec.md | plan.md | tasks.md | Role |
-|-------|---------|---------|----------|------|
+| Agent | PRD and spec.md (Define) | plan.md | tasks.md | Role |
+|-------|--------------------------|---------|----------|------|
 | product-manager | **APPROVE** | **APPROVE** | **APPROVE** | What & Why |
-| architect | Review | **APPROVE** | **APPROVE** | How |
-| team-lead | Inform | Review | **APPROVE** | When & Who |
+| architect | **APPROVE** on the PRD for Infrastructure PRDs and under the Full tier (claims about the existing system only) | **APPROVE** | **APPROVE** | How |
+| team-lead | None | Review | **APPROVE** | When & Who |
 
 ### Veto Authority
 
@@ -145,7 +145,7 @@ The SDLC Triad governs key artifacts. This matrix shows each agent's participati
 | Agent | Participates In | Authority Level |
 |-------|----------------|-----------------|
 | architect | plan.md review, technical decisions | Approve/Veto |
-| product-manager | spec.md review, PRD creation, scope | Approve/Veto |
+| product-manager | PRD and spec.md review, scope | Approve/Veto |
 | team-lead | tasks.md review, assignments, capacity | Approve/Veto |
 | code-reviewer | PR reviews | Approve (code) |
 | security-analyst | Security reviews | Advisory |

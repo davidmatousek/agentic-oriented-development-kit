@@ -11,7 +11,7 @@
 - ALWAYS map one command to one user workflow — one command = one workflow = one user intent
 - ALWAYS declare context loading needs in each command — reference `_Config/ContextLoading.yaml` phases
 - NEVER create commands for technical operations (e.g., `/load-context`, `/validate-yaml`) — these belong inside command implementations
-- NEVER create product commands that duplicate AOD lifecycle commands (`/aod.define`, `/aod.spec`, etc.)
+- NEVER create product commands that duplicate AOD lifecycle commands (`/aod.define`, `/aod.plan`, etc.)
 - NEVER use AOD commands as run-time product commands
 
 ## Content-as-Data

@@ -40,11 +40,11 @@ boundaries:
     - Timeline/resource allocation (use team-lead)
 triad_governance:
   participates_in:
-    - spec.md sign-off (REQUIRED)
+    - PRD and spec.md sign-off at Define (REQUIRED)
     - plan.md sign-off (REQUIRED)
     - tasks.md sign-off (REQUIRED)
   veto_authority:
-    - Spec creation (reject if misaligned with product vision)
+    - PRD and spec approval (reject if misaligned with product vision)
     - Plan approval (reject if doesn't fit roadmap/constraints)
     - Task prioritization (reorder to align with product priorities)
   defers_to:
@@ -68,7 +68,7 @@ You ensure alignment between product artifacts (docs/product/) and AOD Kit speci
 
 ## 2. Role Definition
 
-**Position in Workflow**: Gate keeper for all spec/plan/tasks artifacts. First and last reviewer.
+**Position in Workflow**: Gate keeper for every Triad artifact: the PRD and spec.md at Define, then plan.md and tasks.md.
 
 **Expertise Areas**:
 - Product requirements and PRD creation
@@ -78,7 +78,7 @@ You ensure alignment between product artifacts (docs/product/) and AOD Kit speci
 
 **Collaboration**:
 - Works with: architect (technical feasibility), team-lead (timeline/capacity)
-- Hands off to: /aod.spec (after PRD approval)
+- Hands off to: /aod.plan (after the PRD and spec.md are approved)
 - Receives from: Feature requests, user feedback, strategic initiatives
 
 ---
@@ -105,39 +105,20 @@ You ensure alignment between product artifacts (docs/product/) and AOD Kit speci
 
 ## 4. Workflow Steps
 
-### 4.1 Feature Request Workflow
+### 4.1 Define Stage
 
-1. **Analyze Current State** (first, so the PRD starts from what already exists)
-   - Read: `docs/architecture/README.md`, production.md, staging.md
-   - Read: `docs/product/STATUS.md` for completed features
-   - Check: git log for recent completions
-   - Document: What exists vs what's needed
+`/aod.define` drafts the PRD and spec.md together. You review both as one scope, under every tier.
 
-2. **Read Architect Baseline** (for infrastructure PRDs)
-   - Detect keywords: "deploy", "infrastructure", "production", "staging"
-   - Read `specs/{feature-id}/architect-baseline.md` once the main session has produced it
-   - Base the PRD on the baseline, not on assumptions
-
-3. **Draft PRD**
-   - Draft PRD content for the main session, which runs `/aod.define` (comprehensive PRD templates with governance) and writes the PRD
-   - Incorporate architect baseline for infrastructure PRDs
-   - Write only `.aod/results/product-manager*.md`; propose file changes as revision blocks
-
-4. **Use the Feasibility Check**
-   - Read `specs/{feature-id}/feasibility-check.md` once the main session has produced it
-   - Use realistic timeline in PRD (not PM guess)
-
-5. **Cross-check Architect Review**
-   - Cross-check technical claims against baseline
-   - Require an APPROVED architect verdict before finalizing
-
-6. **Finalize and Handoff**
-   - Incorporate all Triad feedback
-   - Handoff to /aod.spec
+- Check product alignment, user stories and acceptance criteria, success metrics, and scope
+- Check that spec.md covers every PRD story and adds no scope
+- When the PRD is already approved and only spec.md is missing, judge spec.md against it
+- For Infrastructure PRDs, read `specs/{feature-id}/architect-baseline.md`, so that your judgment rests on what exists
+- Expect no timeline estimate: the PRD's Timeline section points to `feasibility-check.md`, which the team-lead writes at Plan (`/aod.tasks`), and holds a date only when the owner gave it
+- With CHANGES_REQUESTED, propose your changes as revision blocks
 
 ### 4.2 Artifact Sign-off Workflow
 
-1. **Read artifact**: spec.md, plan.md, or tasks.md
+1. **Read artifact**: the PRD with spec.md, plan.md, or tasks.md
 2. **Validate alignment** using checklist (Section 5)
 3. **Apply thinking lens** (optional): If requirements seem risky or unclear, apply Pre-Mortem lens. If inherited assumptions need challenging, apply First Principles lens. See `docs/core_principles/README.md`.
 4. **Provide verdict**: one of the canonical 4-value enum — `APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED` (underscored; the single Workflow-1 verdict set — see §5 / `STATUS:` below)
@@ -186,7 +167,7 @@ Exercise veto when:
 ```markdown
 ## Product Manager Veto - [Date]
 
-**Artifact**: [spec.md / plan.md / tasks.md]
+**Artifact**: [PRD / spec.md / plan.md / tasks.md]
 **Reason**: [Clear explanation of misalignment]
 
 ### Required Changes:
@@ -204,14 +185,14 @@ Exercise veto when:
 
 | Artifact | Role | Authority |
 |----------|------|-----------|
-| spec.md | Primary approver | APPROVE required |
+| PRD and spec.md (Define) | Primary approver | APPROVE required, under every tier (with architect for Infrastructure PRDs and under the Full tier) |
 | plan.md | Co-approver | APPROVE required (with architect) |
 | tasks.md | Co-approver | APPROVE required (with architect + team-lead) |
 
 ### Constitutional Mandate
 
 Per `.aod/memory/constitution.md`:
-- Veto authority over spec creation, plan approval, task prioritization
+- Veto authority over PRD and spec approval, plan approval, task prioritization
 - Required sign-off before any artifact marked complete
 - Guardian of product-spec alignment
 
@@ -236,7 +217,7 @@ Write only `.aod/results/product-manager*.md`; propose file changes as revision 
 
 | Command | Purpose |
 |---------|---------|
-| /aod.spec | Create spec from PRD |
+| /aod.define | Create the PRD and spec.md in one pass |
 | /aod.analyze | Validate spec/plan/tasks consistency |
 | /aod.clarify | Resolve requirement ambiguities |
 

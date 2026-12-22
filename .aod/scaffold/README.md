@@ -39,7 +39,7 @@ Building software with AI agents? **Governance matters.** {{PROJECT_NAME}} ensur
 
 ### 🎯 AOD Governance
 - PM-driven product vision and alignment
-- Dual sign-off (PM + Architect) before implementation
+- Required sign-offs on every artifact before the next step uses it
 - Feature specs linked to PRDs and OKRs
 
 </td>
@@ -165,11 +165,11 @@ Then establish your product identity and start building:
 # 1. Guided workshop — product vision + design identity (recommended)
 /aod.foundation
 
-# 2. Create your first PRD
+# 2. Define — write the PRD and spec, then accept the scope
 /aod.define user-authentication
 
-# 3. Plan — chains spec → project-plan → tasks with governance gates
-/aod.plan
+# 3. Plan — chains project-plan → tasks with governance gates (use the issue number Define prints)
+/aod.plan #NNN
 
 # 4. Build — execute with architect checkpoints
 /aod.build
@@ -204,8 +204,8 @@ Full governance with automatic sign-offs at each stage.
 | Command | Description | Sign-offs |
 |---------|-------------|-----------|
 | `/aod.foundation` | Guided workshop — product vision + design identity | — |
-| `/aod.define <topic>` | Create PRD with Triad validation | Triad review |
-| `/aod.plan` | Plan stage: chains spec → project-plan → tasks | PM → PM+Architect → Triple |
+| `/aod.define <topic>` | Create the PRD and spec, with one owner acceptance | PM (+ Architect for Infrastructure PRDs or the Full tier) |
+| `/aod.plan #NNN` | Plan stage: chains project-plan → tasks | PM+Architect → Triple |
 | `/aod.build` | Execute with checkpoints + design quality gate | Architect gates |
 | `/aod.deliver` | Close with doc updates | — |
 | `/aod.document` | Code quality review (simplify, docstrings, CHANGELOG) | — |
@@ -223,12 +223,13 @@ Full governance with automatic sign-offs at each stage.
 ```mermaid
 flowchart LR
     subgraph "Define"
-        A["/aod.define"] --> B{Triad Review}
+        A["/aod.define"] --> P["PRD + spec"]
+        P --> B{Review + Owner Acceptance}
     end
 
     subgraph "Plan"
         B --> C["/aod.plan"]
-        C --> D["spec → project-plan → tasks"]
+        C --> D["project-plan → tasks"]
         D --> E{Governance Gates}
     end
 
@@ -245,7 +246,7 @@ flowchart LR
 
 | Artifact | Required Approvals | Purpose |
 |----------|-------------------|---------|
-| `spec.md` | PM | Product alignment |
+| PRD and `spec.md` | PM (+ Architect on the PRD for Infrastructure PRDs or the Full tier) | Product alignment |
 | `plan.md` | PM + Architect | Technical soundness |
 | `tasks.md` | PM + Architect + Team-Lead | Execution readiness |
 
@@ -253,12 +254,10 @@ flowchart LR
 
 | Scenario | Who Can Veto | Grounds |
 |----------|-------------|---------|
-| PRD infrastructure claims | Architect | Contradicts baseline |
-| PRD technical approach | Architect | Technically infeasible |
-| PRD timeline estimate | Team-Lead | Ignores capacity |
-| spec.md alignment | PM | Misaligned with vision |
-| plan.md architecture | Architect | Violates principles |
-| tasks.md timeline | Team-Lead | Unrealistic breakdown |
+| PRD and spec.md alignment | PM | Misaligned with vision |
+| PRD claims about the existing system | Architect (Infrastructure PRDs or the Full tier; otherwise on plan.md) | Contradicts the baseline, docs or code |
+| plan.md architecture | Architect | Technically infeasible, or violates principles |
+| tasks.md timeline | Team-Lead | Ignores capacity, or unrealistic breakdown |
 
 ---
 
@@ -277,10 +276,7 @@ flowchart LR
 │       ├── git-workflow.md
 │       ├── deployment.md
 │       └── ...
-├── .aod/                    # Active feature workspace
-│   ├── spec.md           # Feature specification
-│   ├── plan.md           # Technical design
-│   ├── tasks.md          # Task breakdown
+├── .aod/                    # Governance and working files
 │   └── memory/
 │       └── constitution.md  # ← CUSTOMIZE THIS
 ├── docs/
@@ -288,7 +284,7 @@ flowchart LR
 │   ├── architecture/     # System design, ADRs
 │   ├── devops/           # Deployment guides
 │   └── core_principles/  # Methodologies
-├── specs/                # Archived feature artifacts (spec, plan, tasks per feature)
+├── specs/                # One directory per feature (spec, research, plan, tasks)
 ├── brands/               # Brand identity assets (vision + design tokens)
 │   └── _example/         # Template for brand setup
 ├── stacks/               # Stack packs (conventions, personas, scaffold)
@@ -317,7 +313,7 @@ flowchart LR
 7. **Definition of Done** — 3-step validation (Deployed, Tested, User Validated)
 8. **Observability & Root Cause Analysis** — Five Whys methodology
 9. **Git Workflow** — Feature branches only, never commit to main
-10. **Product-AOD Alignment** — PM + Architect dual sign-off
+10. **Product-Spec Alignment** — Required sign-offs on every Triad artifact
 11. **SDLC Triad Collaboration** — PM + Architect + Tech-Lead workflow
 
 > **Note:** These principles are universal. Customize only the System Architecture Constraints section in the constitution.

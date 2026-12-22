@@ -124,7 +124,7 @@ When mode is `issue`, the orchestrator reads an existing GitHub Issue to determi
 8. **Generate feature metadata**:
    - `feature_id`: Zero-pad the issue number to 3 digits (e.g., `42` → `"042"`)
    - `feature_name`: Convert issue title to kebab-case (lowercase, spaces to hyphens, strip non-alphanumeric except hyphens, truncate to 50 chars)
-   - `branch`: `{feature_id}-{feature_name}` (e.g., `"042-add-dark-mode-toggle"`)
+   - `branch`: run `bash -c 'ls -d specs/{feature_id}-*/ 2>/dev/null'`. One directory: its name, even when the title gives another slug. None: `{feature_id}-{feature_name}` (e.g., `"042-add-dark-mode-toggle"`). Two or more: list them and STOP, writing no state.
    - `github_issue`: The issue number
    - `idea`: The issue title
 
@@ -137,7 +137,7 @@ When mode is `issue`, the orchestrator reads an existing GitHub Issue to determi
   "feature_name": "{kebab-case-title}",
   "github_issue": {issue_number},
   "idea": "{issue title}",
-  "branch": "{feature_id}-{feature_name}",
+  "branch": "{branch from step 8}",
   "started_at": "{current ISO 8601 timestamp}",
   "updated_at": "{current ISO 8601 timestamp}",
   "governance_tier": "{tier}",
@@ -208,7 +208,7 @@ When resuming from a GitHub Issue, the orchestrator scans the disk for existing 
    | Plan | `specs/{NNN}-*/plan.md` | plan (project_plan substage) |
    | Tasks | `specs/{NNN}-*/tasks.md` | plan (tasks substage) |
    | Agent Assignments | `specs/{NNN}-*/agent-assignments.md` | plan (tasks substage) |
-   | Research | `specs/{NNN}-*/research.md` | plan (pre-spec research) |
+   | Research | `specs/{NNN}-*/research.md` | define |
 
 3. **Use Glob tool** for each pattern. Record found paths in the corresponding stage's `artifacts` array.
 
@@ -489,6 +489,8 @@ When resuming with a GitHub Issue number in state, verify that the issue's `stag
        - Another process advanced the lifecycle
        - The state file is from a different session
      ```
+
+     When `current_stage` is `define` because of an owner's stop at acceptance, the recommended choice is "Use state file".
 
      Use AskUserQuestion:
      - Question: "The state file says '{current_stage}' but GitHub says 'stage:{github_label_stage}'. Which source of truth should we use?"

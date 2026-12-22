@@ -3,8 +3,8 @@ File: PRODUCT_SPEC_ALIGNMENT.md
 Description: Product-Spec Alignment requirements and Product Manager sign-off procedures
 Author/Agent: product-manager
 Created: 2025-11-19
-Last Updated: 2025-11-19
-Constitutional Reference: Constitution v1.2.0, Principle X
+Last Updated: 2026-12-21
+Constitutional Reference: Constitution, Principle X
 -->
 
 # Product-Spec Alignment Requirements
@@ -13,7 +13,7 @@ Constitutional Reference: Constitution v1.2.0, Principle X
 
 ## Constitutional Authority
 
-Per **Constitution v1.2.0, Principle X: Product-Spec Alignment (NON-NEGOTIABLE)**:
+Per **Constitution, Principle X: Product-Spec Alignment (NON-NEGOTIABLE)**:
 
 > ALL Triad artifacts (spec.md, plan.md, tasks.md) MUST receive Product Manager (product-manager) sign-off before implementation begins. Product artifacts in docs/product/ are the strategic foundation that technical specifications must serve.
 
@@ -37,40 +37,31 @@ Per **Constitution v1.2.0, Principle X: Product-Spec Alignment (NON-NEGOTIABLE)*
 ### Required Workflow (NON-NEGOTIABLE)
 
 ```
-1. /aod.define <topic>             → Product Manager creates PRD
+1. /aod.define <topic> #NNN       → PRD and spec.md in one pass
    │
-   ├─ PM researches product context (vision, OKRs, roadmap)
-   ├─ PM documents requirements in industry-standard format
-   └─ PRD saved to docs/product/02_PRD/NNN-topic-YYYY-MM-DD.md
+   ├─ Research: product context, codebase, architecture, web (research.md)
+   ├─ PRD saved to docs/product/02_PRD/NNN-topic-YYYY-MM-DD.md
+   ├─ spec.md saved to specs/NNN-topic/, naming the PRD in prd_reference
+   ├─ PM reviews the PRD and spec.md together; the Architect joins on the PRD
+   │   for Infrastructure PRDs and under the Full tier
+   └─ Owner accepts the scope (recorded without asking for autonomous runs
+       and under the Light tier)
 
-2. PRD Review & Approval          → Stakeholder validation
+2. /aod.plan #NNN                 → Plan stage (chains project-plan → tasks)
    │
-   ├─ PM reviews PRD for completeness
-   ├─ Stakeholders review and provide feedback
-   ├─ PM addresses feedback and finalizes PRD
-   └─ PRD marked as "Approved" in INDEX.md
-
-3. /aod.plan                      → Plan stage (chains spec → project-plan → tasks)
-   │
-   ├─ Step 3a: /aod.spec          → Create spec.md from PRD
-   │   ├─ Architect reads approved PRD
-   │   ├─ Architect creates spec.md referencing PRD
-   │   ├─ spec.md includes source_prd metadata
-   │   └─ PM sign-off on spec.md (validates alignment)
-   │
-   ├─ Step 3b: /aod.project-plan  → Create plan.md from spec
+   ├─ Step 2a: /aod.project-plan  → Create plan.md from spec
    │   ├─ Architect creates technical plan
    │   ├─ plan.md references product docs
    │   └─ PM + Architect sign-off on plan.md
    │
-   └─ Step 3c: /aod.tasks         → Create tasks.md from plan
+   └─ Step 2b: /aod.tasks         → Create tasks.md from plan
        ├─ Team Lead breaks down implementation
        ├─ tasks.md prioritization considers user value
        └─ PM + Architect + Team-Lead sign-off on tasks.md
 
-4. /aod.build                     → Execute implementation
+3. /aod.build                     → Execute implementation
    │
-   └─ Implementation begins ONLY after all Plan sign-offs approved
+   └─ Implementation begins ONLY after the Define and Plan sign-offs are approved
 ```
 
 ## Product Manager Sign-Off Checklist
@@ -122,7 +113,7 @@ Before approving spec.md, plan.md, or tasks.md, the Product Manager MUST validat
 - [ ] **Scope Boundaries**: Well-defined with clear in/out scope
   - Is MVP scope clearly defined?
   - Are out-of-scope items explicitly listed?
-  - Is scope realistic for timeline?
+  - Is the scope small enough to deliver as one feature? (The timeline is estimated later, by `/aod.tasks`)
 
 - [ ] **Dependencies**: Identified and documented
   - What must be complete before this work?
@@ -209,7 +200,7 @@ Product Manager adds this section to spec.md, plan.md, or tasks.md after validat
 
 The Product Manager has **VETO AUTHORITY** over:
 
-1. **Spec Creation**: Can reject spec.md that doesn't align with product vision
+1. **PRD and Spec Approval**: Can reject a PRD or spec.md that doesn't align with product vision
 2. **Plan Approval**: Can reject plan.md that doesn't fit roadmap or constraints
 3. **Task Prioritization**: Can reorder tasks.md to align with product priorities
 
@@ -239,7 +230,7 @@ When exercising veto, Product Manager documents:
 
 ## Product Manager Veto - YYYY-MM-DD
 
-**Artifact**: [spec.md / plan.md / tasks.md]
+**Artifact**: [PRD / spec.md / plan.md / tasks.md]
 **PM**: product-manager
 **Reason**: [Clear explanation of misalignment]
 
@@ -365,12 +356,12 @@ Every artifact must trace upward to product vision and downward to implementatio
 
 ### 1. Constitutional Mandate
 
-Constitution v1.2.0, Principle X makes PM sign-off **NON-NEGOTIABLE**.
+Constitution, Principle X makes PM sign-off **NON-NEGOTIABLE**.
 
 ### 2. Workflow Integration
 
 Triad commands enforce PM sign-off:
-- `/aod.plan` requires approved PRD (chains spec → project-plan → tasks with governance gates at each step)
+- `/aod.plan` requires the PRD and spec.md approved at Define (chains project-plan → tasks with governance gates at each step)
 - `/aod.build` requires PM-approved tasks.md
 
 ### 3. Pull Request Requirements
@@ -382,14 +373,16 @@ PRs without PM approval are blocked from merge:
 
 ### 4. Artifact Metadata
 
-All Triad artifacts include metadata:
+Triad artifacts record sign-offs in their frontmatter. In spec.md, `prd_reference` names the source PRD:
 
 ```yaml
 ---
-source_prd: docs/product/02_PRD/NNN-topic-YYYY-MM-DD.md
-pm_approved: true
-pm_approval_date: YYYY-MM-DD
-pm_approver: product-manager
+prd_reference: docs/product/02_PRD/NNN-topic-YYYY-MM-DD.md
+triad:
+  pm_signoff:
+    agent: product-manager
+    date: YYYY-MM-DD
+    status: APPROVED
 ---
 ```
 
@@ -409,8 +402,8 @@ Use `/aod.analyze` to validate product-spec consistency:
 - `root-cause-analyzer` - Dig into complex requirement ambiguities
 
 **Commands**:
-- `/aod.define <topic>` - Create new PRD
-- `/aod.plan` - Plan stage orchestrator (chains spec → project-plan → tasks)
+- `/aod.define <topic> #NNN` - Create the PRD and spec.md
+- `/aod.plan #NNN` - Plan stage orchestrator (chains project-plan → tasks)
 - `/aod.analyze` - Validate product-spec consistency
 - `/aod.clarify` - Ask clarifying questions
 
@@ -488,7 +481,7 @@ Product-Spec Alignment is successful when:
 ## References
 
 ### Constitutional Authority
-- [Constitution v1.2.0, Principle X](./.aod/memory/constitution.md#x-product-spec-alignment-non-negotiable)
+- [Constitution, Principle X](./.aod/memory/constitution.md#x-product-spec-alignment-non-negotiable)
 
 ### Product Manager Documentation
 - [product-manager Agent](./.claude/agents/product-manager.md)

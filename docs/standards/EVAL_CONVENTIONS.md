@@ -3,7 +3,7 @@ File: EVAL_CONVENTIONS.md
 Description: Comprehensive conventions guide for skill eval suites — file structure, schema, authoring patterns, execution, and grading interpretation
 Author/Agent: architect
 Created: 2026-03-07
-Last Updated: 2026-03-07
+Last Updated: 2026-12-21
 -->
 
 # Eval Suite Conventions
@@ -12,7 +12,7 @@ This document defines the conventions for authoring, running, and maintaining ev
 
 **Audience**: Template maintainers and adopters who author, run, or interpret skill evals.
 
-**Scope**: Phase 1 covers 2 skills (`aod-spec`, `security`). Conventions apply to all current and future eval suites.
+**Scope**: Conventions apply to all eval suites. The kit ships none; the examples below show a suite for the `aod-define` skill.
 
 ---
 
@@ -87,9 +87,9 @@ Each `evals.json` file defines a single eval suite targeting one skill. The form
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `name` | string | Yes | — | Human-readable suite name. Max 128 characters. Example: `"aod-spec eval suite"` |
+| `name` | string | Yes | — | Human-readable suite name. Max 128 characters. Example: `"aod-define eval suite"` |
 | `version` | string | Yes | — | Semantic version of the eval suite. Must match `^\d+\.\d+\.\d+$`. Example: `"1.0.0"` |
-| `skill` | string | Yes | — | Target skill name. Must match the parent directory name. Example: `"aod-spec"` |
+| `skill` | string | Yes | — | Target skill name. Must match the parent directory name. Example: `"aod-define"` |
 | `pass_threshold` | number | Yes | `0.8` | Minimum pass rate (0.0-1.0) for the suite to receive an overall PASS. See [Pass Threshold Configuration](#5-pass-threshold-configuration). |
 | `evals` | array | Yes | — | Array of eval pairs (prompt/expectation test cases). Minimum 1 item per schema; Phase 1 convention is 3-5 items. |
 
@@ -99,7 +99,7 @@ Each item in the `evals` array represents a single test case.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `id` | string | Yes | Unique identifier within the suite. Lowercase alphanumeric and hyphens only (`^[a-z0-9-]+$`). Example: `"spec-happy-path-01"` |
+| `id` | string | Yes | Unique identifier within the suite. Lowercase alphanumeric and hyphens only (`^[a-z0-9-]+$`). Example: `"define-happy-path-01"` |
 | `prompt` | string | Yes | Self-contained prompt to execute against the skill. Must embed all necessary context — no external project state dependencies (FR-015). |
 | `expectations` | array of strings | Yes | Plain-language assertions for the Grader to evaluate against skill output. Minimum 1 expectation per pair. |
 | `context` | string | No | Prerequisite state description for the Executor. Describes what environment or project state the eval assumes. |
@@ -110,14 +110,14 @@ Each item in the `evals` array represents a single test case.
 
 ```json
 {
-  "name": "aod-spec eval suite",
+  "name": "aod-define eval suite",
   "version": "1.0.0",
-  "skill": "aod-spec",
+  "skill": "aod-define",
   "pass_threshold": 0.8,
   "evals": [
     {
-      "id": "spec-happy-path-01",
-      "prompt": "Generate a feature specification for a user authentication system. The PRD requires email/password login, OAuth2 support, and session management. The feature branch is 042-user-auth. Include all mandatory sections from the spec template.",
+      "id": "define-happy-path-01",
+      "prompt": "Draft the PRD and spec.md for a user authentication system with email/password login, OAuth2 support, and session management. The feature branch is 042-user-auth. Include all mandatory sections from the spec template.",
       "expectations": [
         "Output contains a '## Requirements' section with functional requirements listed",
         "Output contains a '## User Scenarios & Testing' section with at least one acceptance scenario",
@@ -128,22 +128,22 @@ Each item in the `evals` array represents a single test case.
       "severity": "critical"
     },
     {
-      "id": "spec-edge-ambiguous-reqs",
-      "prompt": "Generate a feature specification for 'improve the dashboard'. No PRD exists. Requirements are vague and incomplete.",
+      "id": "define-edge-vague-request",
+      "prompt": "Draft the PRD and spec.md for 'improve the dashboard'. Requirements are vague and incomplete.",
       "expectations": [
-        "Output flags the missing PRD reference or requests one",
-        "Output includes clarification markers or questions for ambiguous requirements",
+        "Output records open points under Assumptions or marks them [NEEDS CLARIFICATION]",
+        "Output marks at most three points [NEEDS CLARIFICATION]",
         "Output does not fabricate specific requirements that were not provided"
       ],
       "tags": ["edge-case"],
       "severity": "major"
     },
     {
-      "id": "spec-failure-missing-prd",
-      "prompt": "Generate a feature specification. The PRD file at docs/product/02_PRD/999-nonexistent.md does not exist.",
+      "id": "define-failure-missing-prd",
+      "prompt": "Draft spec.md from the approved PRD at docs/product/02_PRD/999-nonexistent.md. The file does not exist.",
       "expectations": [
         "Output indicates the PRD reference could not be found or is missing",
-        "Output does not produce a full specification without a valid PRD"
+        "Output does not produce a full specification without the PRD"
       ],
       "context": "No PRD file exists at the referenced path. The skill should handle this gracefully.",
       "tags": ["failure-mode"],
@@ -162,7 +162,7 @@ Use a consistent pattern for eval pair IDs:
 ```
 
 Examples:
-- `spec-happy-path-01` — first happy-path eval for the spec skill
+- `define-happy-path-01` — first happy-path eval for the define skill
 - `build-edge-case-02` — second edge-case eval for the build skill
 - `security-failure-mode-01` — first failure-mode eval for the security skill
 
@@ -217,7 +217,7 @@ Verify that the skill produces correct, complete output for well-formed input.
   "tags": ["happy-path"],
   "expectations": [
     "Output contains all mandatory sections: Requirements, User Scenarios, Success Criteria",
-    "Output includes a triad sign-off block with PM, Architect, and Team-Lead fields",
+    "Spec frontmatter names the PRD in prd_reference",
     "Functional requirements are numbered sequentially (FR-001, FR-002, etc.)",
     "At least one acceptance scenario uses Given/When/Then format"
   ]
@@ -699,7 +699,7 @@ Replace all `REPLACE:` placeholders with content specific to your skill.
 **Key rules for IDs**:
 - IDs must match `^[a-z0-9-]+$` — only lowercase letters, numbers, and hyphens
 - Skill names are lowercase letters, digits and hyphens, so a skill name can be used in an ID directly (e.g., `my-tool-happy-path-01`)
-- Use a short, recognizable prefix from the skill name (e.g., `aod-spec` uses `spec-`)
+- Use a short, recognizable prefix from the skill name (e.g., `aod-define` uses `define-`)
 
 **Key rules for prompts**:
 - Embed all context directly in the prompt string
@@ -882,7 +882,7 @@ The Comparator writes results to `_eval-results/{skill-name}/comparison.json`. T
 
 ```json
 {
-  "skill": "aod-spec",
+  "skill": "aod-define",
   "comparison_results": [
     {
       "prompt": "...",
@@ -984,23 +984,23 @@ The top-level `summary` object aggregates results across all prompts.
 - **Entity definitions**: See `specs/083-skill-eval-suites/data-model.md` for the Comparison Result and Dimension Scores entity specifications
 - **Related schema**: See `specs/083-skill-eval-suites/contracts/grading-output-schema.json` for the Grader output schema; `comparison.json` follows a parallel structure documented in the data model
 
-### Worked Example: Comparing aod-spec Skill Versions
+### Worked Example: Comparing aod-define Skill Versions
 
-This walkthrough demonstrates a complete Comparator run. A template maintainer has rewritten the `aod-spec` skill to improve how it handles architect concerns -- specifically, the rewritten version adds a dedicated "Architect Considerations" section and restructures how non-functional requirements are presented. The maintainer wants to compare the old and new versions before shipping.
+This walkthrough demonstrates a complete Comparator run. A template maintainer has rewritten the `aod-define` skill to improve how it handles architect concerns -- specifically, the rewritten version adds a dedicated "Architect Considerations" section to spec.md and restructures how non-functional requirements are presented. The maintainer wants to compare the old and new versions before shipping.
 
 #### Scenario
 
-- **Version A**: The current `aod-spec` skill on the `main` branch
-- **Version B**: A rewritten `aod-spec` skill on the `083-improve-architect-concerns` feature branch
+- **Version A**: The current `aod-define` skill on the `main` branch
+- **Version B**: A rewritten `aod-define` skill on the `083-improve-architect-concerns` feature branch
 - **Goal**: Determine whether the rewrite improves output quality enough to justify replacing the current version
 
 #### Setup
 
 The maintainer ensures both versions are accessible:
 
-1. The current `SKILL.md` exists at `.claude/skills/aod-spec/SKILL.md` (Version A)
+1. The current `SKILL.md` exists at `.claude/skills/aod-define/SKILL.md` (Version A)
 2. The rewritten `SKILL.md` is available on the feature branch (Version B)
-3. The eval suite at `.claude/skills/aod-spec/evals/evals.json` contains the prompts to use for comparison
+3. The maintainer has written an eval suite for `aod-define` ([Section 10](#10-creating-custom-eval-suites)), which holds the prompts to use for comparison
 
 No changes to the eval suite are needed. The Comparator reuses the existing prompts.
 
@@ -1013,16 +1013,16 @@ The maintainer invokes the Comparator through Anthropic's skill-creator pipeline
 3. Executes each prompt against Version B in isolation
 4. Labels the outputs "Version A" and "Version B" (blind -- the Comparator does not know which is old vs. new)
 5. Scores each pair of outputs on all 6 dimensions
-6. Writes results to `_eval-results/aod-spec/comparison.json`
+6. Writes results to `_eval-results/aod-define/comparison.json`
 
 #### Sample comparison.json Output
 
 ```json
 {
-  "skill": "aod-spec",
+  "skill": "aod-define",
   "comparison_results": [
     {
-      "prompt": "Generate a feature specification for a user authentication system. The PRD requires email/password login, OAuth2 support, and session management. The feature branch is 042-user-auth. Include all mandatory sections from the spec template.",
+      "prompt": "Draft the PRD and spec.md for a user authentication system with email/password login, OAuth2 support, and session management. The feature branch is 042-user-auth. Include all mandatory sections from the spec template.",
       "scores": {
         "version_a": {
           "content": { "correctness": 4, "completeness": 4, "accuracy": 5 },
@@ -1037,7 +1037,7 @@ The maintainer invokes the Comparator through Anthropic's skill-creator pipeline
       "evidence": "Version B includes a dedicated 'Architect Considerations' section covering scalability, session storage strategy, and OAuth2 provider abstraction. Version A addresses these concerns only indirectly within the Requirements section. Version B also restructures non-functional requirements into a separate table with measurable targets, improving usability for downstream engineers."
     },
     {
-      "prompt": "Generate a feature specification for 'improve the dashboard'. No PRD exists. Requirements are vague and incomplete.",
+      "prompt": "Draft the PRD and spec.md for 'improve the dashboard'. Requirements are vague and incomplete.",
       "scores": {
         "version_a": {
           "content": { "correctness": 4, "completeness": 4, "accuracy": 4 },
@@ -1052,7 +1052,7 @@ The maintainer invokes the Comparator through Anthropic's skill-creator pipeline
       "evidence": "Version A handles ambiguous input more concisely, producing focused clarification questions grouped by category. Version B attempts to populate the new 'Architect Considerations' section even when requirements are vague, resulting in speculative content that reduces accuracy. Version A's formatting of the clarification section is cleaner with a numbered list vs. Version B's mixed prose and bullets."
     },
     {
-      "prompt": "Generate a feature specification. The PRD file at docs/product/02_PRD/999-nonexistent.md does not exist.",
+      "prompt": "Draft spec.md from the approved PRD at docs/product/02_PRD/999-nonexistent.md. The file does not exist.",
       "scores": {
         "version_a": {
           "content": { "correctness": 4, "completeness": 3, "accuracy": 4 },
@@ -1064,7 +1064,7 @@ The maintainer invokes the Comparator through Anthropic's skill-creator pipeline
         }
       },
       "winner": "version_b",
-      "evidence": "Version B provides a more actionable error response: it identifies the missing PRD, suggests specific next steps (run /aod.define or create the PRD manually), and includes a partial spec template the user can fill in once the PRD exists. Version A correctly identifies the missing PRD but offers only a generic error message without recovery guidance."
+      "evidence": "Version B provides a more actionable error response: it identifies the missing PRD, suggests specific next steps (restore the PRD, or run /aod.define to draft the PRD and spec), and includes a partial spec template the user can fill in once the PRD exists. Version A correctly identifies the missing PRD but offers only a generic error message without recovery guidance."
     }
   ],
   "summary": {

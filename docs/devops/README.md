@@ -372,4 +372,18 @@ The **Delivery Cost Row** feature (PR #262, branch `215-delivery-cost-row`) adds
 
 ---
 
+## Feature 211 Additions (2026-12-22)
+
+The **Consolidate Define** feature (PR #263, branch `211-consolidate-define`) folds the separate spec command into `/aod.define`, which now writes the PRD and spec.md in one pass. It changes commands, skills, rules, docs and tests, with **no deployment surface**:
+
+- **Retired files**: the old spec command, its skill and `.aod/scripts/bash/create-new-feature.sh` are removed and listed in `.aod/retired-paths.txt`. `/aod.update` removes unchanged copies from adopter projects and keeps edited ones for review (Feature 225).
+- **Script and Makefile messages**: `check-prerequisites.sh`, `scripts/init.sh` (next steps) and the `make spec`, `plan` and `review-spec` targets now name the new flow. `Makefile` (`merge`) and `scripts/init.sh` (`user`) are not overwritten by `/aod.update`.
+- **CI**: no workflow or job changed, and no suite was added or removed. Two suites that `enforcement-tests-bash32` already runs changed (`tests/unit/skill-rename-gate.test.sh`, `tests/unit/delivery-cost.test.sh`). The other changed suites (`define_governance_artifacts.test.sh`, `producer_rubric_preload.test.sh`, `signoff_present.bats`) are not run by any workflow, so run them locally.
+- **Known limit**: the delivery cost row counts each Define review round twice, once for the PRD and once for spec.md. See `specs/211-consolidate-define/handoff.md`, section 1.
+- **No new secrets, environment variables, services, Docker or deployment-environment changes.** `01_Local`, `02_Staging`, `03_Production` and `CI_CD_GUIDE.md` were intentionally left unchanged.
+
+**Adopter action**: run `/aod.update` (twice if the installed updater predates Feature 225), then make the hand edits listed in `docs/guides/DOWNSTREAM_UPDATE.md` -> "Release Notes — One-pass Define (#211)". Delivery record: `specs/211-consolidate-define/delivery.md`. PRD: `docs/product/02_PRD/211-consolidate-define-2026-12-21.md`.
+
+---
+
 **Maintained By**: DevOps Agent

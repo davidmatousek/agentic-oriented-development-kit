@@ -41,7 +41,7 @@ Subagents return at most 15 lines ending in `DETAILS: <results file>`; full deta
 `.aod/results/`. Canonical text: `.claude/agents/_AGENT_BEST_PRACTICES.md` § Return Contract.
 
 ## Key Principles
-- **Vision First**: `/aod.define` (includes vision) → `/aod.plan` (spec → plan → tasks)
+- **Vision First**: `/aod.define` (vision, PRD, spec) → `/aod.plan` (plan → tasks)
 - **Definition of Done**: 3-step validation before marking complete
 
 ## Context Boundaries

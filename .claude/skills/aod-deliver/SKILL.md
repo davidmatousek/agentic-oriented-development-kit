@@ -154,7 +154,7 @@ GATE_RC=$?
   Missing element: {role_tag_or_dod_ack} in {artifact_path}
 
   Resolve the missing element and re-run /aod.deliver:
-    - Role sign-off absent: run the appropriate /aod.spec, /aod.project-plan, or
+    - Role sign-off absent: run the appropriate /aod.define, /aod.project-plan, or
       /aod.tasks governance step to obtain the missing APPROVED tag.
     - DoD-ACK token absent: ensure tasks.md was generated with the canonical
       3-step DoD block (from /aod.tasks; see tasks-template.md).

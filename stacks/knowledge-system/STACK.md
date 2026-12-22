@@ -14,7 +14,7 @@
 
 Knowledge systems operate at two distinct levels. Conflating them is the most common failure mode.
 
-**Build-time (AOD lifecycle)**: You use `/aod.define`, `/aod.spec`, `/aod.project-plan`, `/aod.tasks`, `/aod.build`, and `/aod.deliver` to design and construct the orchestration itself — the commands, agent personas, content architecture, quality rubric, and context loading configuration. The product of build-time is a working orchestration system.
+**Build-time (AOD lifecycle)**: You use `/aod.define`, `/aod.project-plan`, `/aod.tasks`, `/aod.build`, and `/aod.deliver` to design and construct the orchestration itself — the commands, agent personas, content architecture, quality rubric, and context loading configuration. The product of build-time is a working orchestration system.
 
 **Run-time (domain orchestration)**: You use the commands YOU built (e.g., `/new`, `/draft`, `/review`, `/export`) to produce domain outputs — tailored resumes, edited chapters, lesson plans, consulting deliverables. The product of run-time is domain content.
 
@@ -55,7 +55,7 @@ Each user workflow maps to one command. A command orchestrates one complete user
 - `/review` — Evaluate a draft against the scoring rubric
 - `/export` — Format a reviewed draft for delivery
 
-These are examples. The builder defines their own command inventory during `/aod.spec` based on their domain workflows. The pattern is: one command = one workflow = one user intent.
+These are examples. The builder defines their own command inventory during `/aod.define` based on their domain workflows. The pattern is: one command = one workflow = one user intent.
 
 NEVER create commands that map to technical operations (e.g., `/load-context`, `/validate-yaml`). Technical operations are internal to command implementations.
 
@@ -67,7 +67,7 @@ Each command may invoke one or more agent personas. Agents are domain specialist
 - A **review agent** knows the scoring rubric and quality dimensions
 - A **export agent** knows output format requirements and delivery standards
 
-The builder designs agent personas during `/aod.spec` and builds them during `/aod.build`. Agent persona files live in `.claude/agents/` of the knowledge system project.
+The builder designs agent personas during `/aod.define` and builds them during `/aod.build`. Agent persona files live in `.claude/agents/` of the knowledge system project.
 
 ### Context Loading Strategy
 
@@ -209,8 +209,7 @@ When building a knowledge system through the AOD lifecycle, each stage has domai
 
 | AOD Stage | Knowledge System Focus |
 |-----------|----------------------|
-| `/aod.define` | Define command inventory, target audience, content domains, output types |
-| `/aod.spec` | Specify each command's behavior, agent personas, content architecture schema, quality dimensions |
+| `/aod.define` | Define command inventory, target audience, content domains, output types; specify each command's behavior, agent personas, content architecture schema, quality dimensions |
 | `/aod.project-plan` | Plan orchestration architecture: command flow, agent mapping, context loading design, content migration |
 | `/aod.tasks` | Break down into buildable tasks: command files, agent personas, content templates, rubric dimensions |
 | `/aod.build` | Author commands, build agent personas, populate content templates, configure context loading, define quality rubric |

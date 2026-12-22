@@ -214,20 +214,20 @@ Copy-paste these commands one at a time into Claude Code to seed all features in
 
 ### Triad Workflow (per feature)
 
-After seeding, run the Triad workflow for each feature starting with F-001:
+After seeding, run the Triad workflow for each feature starting with F-001. Start each feature on `main`, after the previous one is merged, and replace `NNN` with the feature's GitHub Issue number:
 
 \```
-/aod.define
-/aod.plan
+/aod.define {F-001 name} #NNN
+/aod.plan #NNN
 /aod.build
-/aod.deliver
+/aod.deliver NNN
 \```
 
 ### Governance Verification
 
-- [ ] `.aod/spec.md` contains PM sign-off block
-- [ ] `.aod/plan.md` contains PM + Architect sign-off blocks
-- [ ] `.aod/tasks.md` contains PM + Architect + Team-Lead sign-off blocks
+- [ ] `specs/NNN-feature-name/spec.md` contains PM sign-off block
+- [ ] `specs/NNN-feature-name/plan.md` contains PM + Architect sign-off blocks
+- [ ] `specs/NNN-feature-name/tasks.md` contains PM + Architect + Team-Lead sign-off blocks
 - [ ] Feature branch follows `NNN-feature-name` format
 - [ ] Each governance gate required approval before proceeding
 ```
@@ -312,10 +312,10 @@ After all seed feature blocks, include these sections in order:
 
 For each feature in dependency order:
 1. Use the Quick Start Command from Phase 5 to seed it into a GitHub Issue
-2. Run `/aod.define` to create the PRD
-3. Run `/aod.plan` to create spec, plan, and tasks
+2. On `main`, run `/aod.define <feature name> #NNN`, with the issue number from step 1, to create the PRD and spec
+3. Run `/aod.plan #NNN` to create the plan and tasks
 4. Run `/aod.build` to implement
-5. Run `/aod.deliver` to close
+5. Run `/aod.deliver NNN` to close
 
 ## Feature Completion Tracker
 

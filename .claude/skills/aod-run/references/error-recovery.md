@@ -138,9 +138,9 @@ In single mode Lifecycle Complete is reached only after `pr-closeout.sh outcome`
 
 4. **Archive state file**: Copy the state file to the specs directory for permanent record:
    ```
-   bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_archive "specs/{NNN}-{feature_name}/run-state.json"'
+   bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_archive "specs/{branch}/run-state.json"'
    ```
-   Where `{NNN}` is the `feature_id` and `{feature_name}` is from state.
+   Where `{branch}` is `branch` from state, which names the specs directory.
 
 5. **Do NOT delete the active state file**: Keep `.aod/run-state.json` in place so `--status` can still read it and the lifecycle-already-complete detection works on subsequent invocations.
 

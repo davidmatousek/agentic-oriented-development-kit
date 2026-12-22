@@ -30,7 +30,7 @@
 
 ![AOD Kit Three Loops poster showing Kickstart, Blueprint, and Loop with the Governance Triad of PM, Architect, and Team Lead at the center](docs/branding/aod-kit-loop-poster.jpg)
 
-AOD Kit runs at three frequencies. Coding harnesses only address the smallest. Project harnesses address all three, with the same Triad (PM, Architect, Team-Lead) signing off at every gate.
+AOD Kit runs at three frequencies. Coding harnesses only address the smallest. Project harnesses address all three, with the same Triad (PM, Architect, Team-Lead) governing the gates.
 
 ### 1. Kickstart (run once)
 
@@ -47,11 +47,11 @@ Batch a dependency-ordered, ICE-scored planning increment of stories. SAFe calls
 
 ### 3. Loop (per feature)
 
-Six governed stages. PM, Architect, and Team-Lead sign off at every gate. This is the Loop, the per-feature unit of execution: one full revolution of the lifecycle, gated end to end.
+Six governed stages, each with its gate. This is the Loop, the per-feature unit of execution: one full revolution of the lifecycle, gated end to end.
 
 - `/aod.discover` captures the idea and ICE-scores it.
-- `/aod.define` drafts a PRD with Triad review.
-- `/aod.plan` generates spec, plan, and tasks with PM and Architect sign-off.
+- `/aod.define` writes the PRD and spec in one pass, with one review and one owner acceptance.
+- `/aod.plan` generates the plan and tasks, each with its sign-offs.
 - `/aod.build` executes task waves with Architect checkpoints.
 - `/aod.deliver` validates Definition of Done and runs the retrospective.
 - `/aod.document` simplifies code, updates CHANGELOG, and writes API docs.
@@ -84,7 +84,7 @@ make init
 /aod.foundation
 ```
 
-After `make init`, the README, CLAUDE.md, and other templated files are personalized to your project. From there, run `/aod.define` to draft your first PRD with Triad governance.
+After `make init`, the README, CLAUDE.md, and other templated files are personalized to your project. From there, run `/aod.define <topic>` to write your first PRD and spec.
 
 Requires [Claude Code](https://claude.ai/claude-code) v2.1.16+ and `git`. Other AI agent tools work too (the methodology is agent-agnostic), but built-in slash commands are tuned for Claude Code.
 
@@ -95,7 +95,7 @@ Requires [Claude Code](https://claude.ai/claude-code) v2.1.16+ and `git`. Other 
 | Capability | What it does |
 |---|---|
 | **Three Loops, One Triad** | Kickstart (run once), Blueprint (per cycle), and Loop (per feature). Each loop has its own commands and gates. The Triad signs off across all three. |
-| **SDLC Triad governance** | PM, Architect, and Team-Lead sign-offs at every phase gate (spec, plan, tasks). Triple sign-off is the minimum governance floor. |
+| **SDLC Triad governance** | PM on the PRD and spec (plus Architect on the PRD for Infrastructure PRDs and under the Full tier), PM and Architect on the plan, all three on the tasks. Triple sign-off is the minimum governance floor. |
 | **Six-stage Loop** | Discover → Define → Plan → Build → Deliver → Document. The per-feature Loop, one revolution of the lifecycle. Each stage has its own commands, skills, and quality gates. |
 | **Product Discovery Lifecycle (PDL)** | Structured idea capture, ICE scoring, PM validation, and user story generation. Raw idea to backlog-ready in one flow. |
 | **Stack Packs** | Drop-in technology conventions for Next.js + Supabase, FastAPI + React, and more. Activate one with `/aod.stack use <pack>`. |
@@ -107,7 +107,7 @@ Requires [Claude Code](https://claude.ai/claude-code) v2.1.16+ and `git`. Other 
 
 ## Documentation
 
-- **[The AOD Triad](docs/AOD_TRIAD.md)** explains how PM, Architect, and Team-Lead collaborate at every gate.
+- **[The AOD Triad](docs/AOD_TRIAD.md)** explains how PM, Architect, and Team-Lead collaborate at the governance gates.
 - **[Standards](docs/standards/README.md)** covers Definition of Done, naming conventions, and git workflow.
 - **[Core Principles](docs/core_principles/README.md)** lists thinking lenses (5 Whys, Pre-Mortem, First Principles, and more) for systematic analysis.
 - **[Adopter Guides](docs/guides/README.md)** walks through downstream updates, Triad collaboration, and the kickstarter flow for new projects.

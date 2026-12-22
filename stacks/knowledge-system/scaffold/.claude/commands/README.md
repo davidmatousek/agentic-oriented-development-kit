@@ -30,7 +30,7 @@ commands/
 
 - **Monolithic command**: A single command that handles analysis, drafting, scoring, and export. Decompose into focused commands instead.
 - **Technical-operation commands**: Commands like `/load-context` or `/validate-yaml` expose internals. Technical operations belong inside command implementations, not as user-facing commands.
-- **AOD command duplication**: Never create product commands that replicate `/aod.define`, `/aod.spec`, etc. AOD commands build the system; product commands operate it.
+- **AOD command duplication**: Never create product commands that replicate `/aod.define`, `/aod.plan`, etc. AOD commands build the system; product commands operate it.
 
 ## References
 

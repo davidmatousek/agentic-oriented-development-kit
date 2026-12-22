@@ -109,8 +109,8 @@ The consumer guide is your project roadmap. Work through it in order:
 # 2. Feed it into the AOD lifecycle:
 
 /aod.discover    # Paste the feature block as the idea
-/aod.define      # Create PRD
-/aod.plan        # Spec → project-plan → tasks (auto-advances; run up to 3 times)
+/aod.define #NNN # PRD and spec; you accept the scope (NNN = the issue discover created)
+/aod.plan #NNN   # Opens the branch, then project-plan → tasks (auto-advances)
 /aod.build       # Implement
 /aod.deliver     # Close and retrospect
 ```

@@ -1,6 +1,6 @@
 # SDLC Triad Collaboration Guide
 
-**Version**: 1.0
+**Version**: 2.1
 **Effective**: 2025-11-22
 **Constitutional Authority**: Principle XI
 
@@ -14,7 +14,15 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 
 1. **Product-Manager (Product Manager)**: Defines **What** and **Why**
 2. **Architect (System Architect)**: Defines **How** (Strategic/Technical)
-3. **Tech-Lead (Engineering Manager)**: Defines **When** and **Who** (Tactical/Resourcing)
+3. **Tech-Lead (Engineering Manager; the `team-lead` agent, called Team-Lead in the sign-off tables)**: Defines **When** and **Who** (Tactical/Resourcing)
+
+### Sign-offs
+
+| Artifact | Required Sign-Offs |
+|----------|--------------------|
+| PRD and spec.md (Define) | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier |
+| plan.md | PM + Architect |
+| tasks.md | PM + Architect + Team-Lead |
 
 ---
 
@@ -26,9 +34,9 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 - ✅ Define user problems and pain points
 - ✅ Articulate business value and ROI
 - ✅ Prioritize features based on business impact
-- ✅ Create Product Requirements Documents (PRDs)
+- ✅ Own the product requirements in the PRD and spec.md
 - ✅ Validate product-market fit
-- ✅ Sign off on specs for product alignment
+- ✅ Sign off on the PRD and spec.md at Define for product alignment
 
 **MUST NOT Do**:
 - ❌ Make technical architecture decisions (database choice, tech stack)
@@ -47,8 +55,8 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 - ✅ Select technology stack with clear rationale
 - ✅ Document current infrastructure state (production.md, staging.md)
 - ✅ Provide infrastructure baseline reports for deployment PRDs
-- ✅ Validate technical feasibility of product requirements
-- ✅ Review PRDs for technical accuracy
+- ✅ Check claims about the existing system in the PRD and spec.md (Infrastructure PRDs and Full tier)
+- ✅ Validate technical feasibility of product requirements on plan.md
 
 **MUST NOT Do**:
 - ❌ Manage project timelines or resource allocation
@@ -67,7 +75,7 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 - ✅ Assign specialized agents to tasks (backend, frontend, devops)
 - ✅ Optimize parallel execution and resource utilization
 - ✅ Validate capacity constraints and dependencies
-- ✅ Provide feasibility checks for PRD timelines
+- ✅ Write the feasibility check and timeline estimate at Plan (`/aod.tasks`)
 - ✅ Orchestrate multi-agent implementation workflows
 
 **MUST NOT Do**:
@@ -80,87 +88,72 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 
 ---
 
-## PRD Creation Workflow
+## PRD and Spec Creation Workflow
 
-### Infrastructure/Deployment PRDs (Sequential Triad)
+`/aod.define` researches the feature and writes two files from the same findings: the PRD (what and why) and spec.md (testable requirements), with the findings kept in `research.md`. The two files are reviewed as one scope, and the owner (the person who decides for the project) accepts them once.
 
-**Trigger**: PRD topic contains keywords: "deploy", "infrastructure", "production", "staging", "database provisioning", "cloud setup"
+The PRD type is inferred from the Auto-Detection Criteria in constitution Principle XI. A keyword counts only when it names what the feature delivers. The owner can correct the type by requesting changes.
 
-**Workflow**:
-
-```
-Step 0: PM Analyzes Product Need
-├─ Read product vision, OKRs, user stories
-├─ Identify problem (What) and business value (Why)
-├─ Determine if infrastructure vs feature work
-└─ Output: Problem statement draft
-
-Step 0.5: Architect Provides Baseline (INFRASTRUCTURE ONLY)
-├─ Read: production.md, staging.md, STATUS.md, git log
-├─ Document: What exists? What's operational? Completion %?
-├─ Create: specs/{feature-id}/architect-baseline.md
-└─ Output: Infrastructure baseline report handed to PM
-
-Step 1: PM Drafts PRD (via /aod.define)
-├─ Reads architecture docs
-├─ Incorporate Architect baseline into "Current State" section
-├─ Define product requirements (What & Why) but NOT timeline
-├─ Mark timeline as "TBD - pending Tech-Lead feasibility"
-└─ Output: Draft PRD with infrastructure baseline
-
-Step 2: Tech-Lead Feasibility Review
-├─ Read: Draft PRD + Architect baseline
-├─ Estimate: Effort, timeline, agent assignments
-├─ Validate: Capacity available, dependencies satisfied
-├─ Create: specs/{feature-id}/feasibility-check.md
-└─ Output: Timeline estimate (High/Medium/Low confidence)
-
-Step 3: Architect Technical Review
-├─ Read: Draft PRD + Feasibility check
-├─ Validate: Infrastructure claims match baseline
-├─ Confirm: Technical approach is feasible
-├─ Create: docs/agents/architect/{date}_{feature}_prd-review_ARCH.md
-└─ Output: Approve OR request corrections
-
-Step 4: PM Finalizes PRD
-├─ Incorporate: Tech-Lead timeline + Architect feedback
-├─ Validate: Product requirements still achievable
-├─ Publish: Approved PRD with triple validation
-└─ Output: Final PRD ready for /aod.plan
-```
-
-**Timeline**: ~2-4 hours for full Triad review cycle
-
----
-
-### Feature PRDs (Parallel Triad)
-
-**Trigger**: PRD topic is greenfield feature work (no infrastructure keywords)
-
-**Workflow**:
+### Infrastructure/Deployment PRDs
 
 ```
-Step 0: PM Analyzes Product Need
-└─ Same as infrastructure workflow
+Step 1: Architect Provides Baseline (before drafting)
+├─ Read: architecture docs and code
+├─ Document: What exists? In which environment? What is missing?
+└─ Output: specs/{feature-id}/architect-baseline.md
 
-Step 1: PM Drafts PRD (via /aod.define)
-├─ Define product requirements
-├─ Mark timeline as "TBD"
-└─ Output: Draft PRD
+Step 2: /aod.define Researches and Drafts
+├─ Research: knowledge base, codebase, architecture and product docs, web
+├─ Claims about current infrastructure come from the baseline
+└─ Output: research.md, PRD, spec.md
 
-Step 2: Parallel Reviews
-├─ [Architect] Technical feasibility review
-│   └─ Validate: Tech approach feasible, dependencies identified
-│
-└─ [Tech-Lead] Feasibility review
-    └─ Estimate: Timeline, agents, capacity
+Step 3: Parallel Review
+├─ [PM] Product alignment, user stories, success metrics, scope
+└─ [Architect] Claims about the existing system, against the baseline
 
-Step 3: PM Finalizes PRD
-├─ Incorporate: Both reviews in parallel
-└─ Output: Final PRD with dual validation
+Step 4: Owner Decision
+└─ Accept, request changes, or stop
 ```
 
-**Timeline**: ~1-2 hours for parallel Triad review
+### Feature PRDs
+
+```
+Step 1: /aod.define Researches and Drafts
+└─ Output: research.md, PRD, spec.md
+
+Step 2: Review
+├─ [PM] Product alignment, user stories, success metrics, scope
+└─ [Architect, Full tier only, in parallel] Claims about the existing system,
+   against the architecture docs and code
+
+Step 3: Owner Decision
+└─ Accept, request changes, or stop
+```
+
+### Review Rules
+
+- The PM review runs under every tier. The Tech-Lead does not review at Define.
+- The Architect's verdict at Define covers only claims about the existing system. Design, feasibility, and approach remarks are recorded as "carry to plan".
+- The Architect also reviews, for any PRD type and tier, when the PRD carries an Architect sign-off that is not approved.
+- When the PRD is already approved and only spec.md is missing, the PRD keeps its text and sign-offs, and the PM alone reviews spec.md against it.
+- The most severe verdict of a round counts. CHANGES_REQUESTED means revise and review again; three such rounds in a row stop the review, with nothing approved.
+- BLOCKED stops the review at once. The owner agrees a fix, overrides with a written justification (recorded as `BLOCKED_OVERRIDDEN`), or aborts. An autonomous run halts and never overrides.
+
+### Owner Decision and Tiers
+
+Once the PRD and spec.md are approved, the owner accepts the scope, requests changes (revise, review, and decide again), or stops and returns later with `/aod.define #NNN`. The acceptance is not a sign-off.
+
+| Tier | Define |
+|------|--------|
+| **Light** | PM review, no acceptance pause |
+| **Standard** (default) | PM review and acceptance pause |
+| **Full** | Standard plus the architect claims review for every PRD type |
+
+Infrastructure PRDs get the architect claims review in every tier. Autonomous runs do not pause for acceptance in any tier.
+
+### After Define
+
+`/aod.plan` starts from the approved PRD and spec.md. The timeline is estimated at Plan: `/aod.tasks` has the team-lead write `feasibility-check.md`. The PRD's Timeline section points to that file and holds a date only when the owner gave it.
 
 ---
 
@@ -170,17 +163,27 @@ Step 3: PM Finalizes PRD
 
 | Document | Location | Owner | When Created | Purpose |
 |----------|----------|-------|--------------|---------|
-| **Architect Baseline** | `specs/{feature-id}/architect-baseline.md` | Architect | Step 0.5 (infrastructure PRDs only) | Document current infrastructure state |
-| **Draft PRD** | `docs/product/02_PRD/{NNN}-{topic}-{date}.md` | PM | Step 1 | Product requirements (What & Why) |
-| **Feasibility Check** | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Step 2 | Timeline, agents, capacity validation |
-| **Architect Review** | `docs/agents/architect/{date}_{feature}_prd-review_ARCH.md` | Architect | Step 3 | Technical validation report |
-| **Final PRD** | `docs/product/02_PRD/{NNN}-{topic}-{date}.md` (updated) | PM | Step 4 | Approved PRD with Triad input |
+| **Architect Baseline** | `specs/{feature-id}/architect-baseline.md` | Architect | Define, before drafting (infrastructure PRDs only) | Document current infrastructure state |
+| **Research** | `specs/{feature-id}/research.md` | `/aod.define` | Define | Findings behind the PRD and spec.md. Plan adds its own section |
+| **PRD** | `docs/product/02_PRD/{NNN}-{topic}-{date}.md` | PM | Define | Product requirements (What & Why) |
+| **Spec** | `specs/{feature-id}/spec.md` | PM | Define | Testable requirements |
+| **Architect PRD Review** | PRD frontmatter, `triad.architect_signoff` | Architect | Define, when the Architect reviews | Verdict on claims about the existing system. The full review, `.aod/results/architect-{NNN}-define.md`, is a working file that is not committed |
+| **Feasibility Check** | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Plan (`/aod.tasks`) | Timeline estimate and feasibility review |
 
 ### Artifact Templates
 
 **Architect Baseline Template** (`specs/{feature-id}/architect-baseline.md`):
 
 ```markdown
+---
+artifact: architect-baseline
+feature_id: {NNN}
+owner: architect
+date: {YYYY-MM-DD}
+prd_number: {NNN}
+status: draft
+---
+
 # Architect Baseline Report: {Feature Name}
 
 **Feature**: {NNN-feature-name}
@@ -227,14 +230,26 @@ Step 3: PM Finalizes PRD
 
 ## Baseline Summary
 
-**Already Done**: [X% complete]
-**Remaining**: [Y% effort needed]
-**Timeline Impact**: [How current state affects timeline]
+**Already Done**: [what exists, X% complete]
+**Missing**: [what does not exist yet]
 ```
 
 **Feasibility Check Template** (`specs/{feature-id}/feasibility-check.md`):
 
 ```markdown
+---
+artifact: feasibility-check
+feature_id: {NNN}
+owner: team-lead
+date: {YYYY-MM-DD}
+prd_number: {NNN}
+status: draft
+estimate:
+  planning_days: {number}
+  floor_days: {number}      # floor_days ≤ planning_days ≤ ceiling_days
+  ceiling_days: {number}
+---
+
 # Feasibility Check: {Feature Name}
 
 **Feature**: {NNN-feature-name}
@@ -300,16 +315,16 @@ Step 3: PM Finalizes PRD
 ### When to Exercise Veto
 
 **Architect Veto**:
-- PRD claims "database doesn't exist" but baseline shows database operational
-- PRD proposes technology that violates architecture principles
-- PRD timeline assumes infrastructure doesn't exist when it's deployed
+- PRD or spec.md claims "database doesn't exist" but the database is operational (at Define for Infrastructure PRDs and under the Full tier; otherwise by rejecting the plan.md that builds on the claim)
+- plan.md is technically infeasible or violates architecture principles. When a spec.md requirement is the cause, it is changed first, with `/aod.define --revision`
 
 **Tech-Lead Veto**:
-- PRD estimates "2 weeks" but feasibility check shows "4 weeks minimum"
-- PRD ignores capacity constraints (all agents at 100% utilization)
-- PRD timeline doesn't account for dependencies or current state
+- tasks.md assumes "2 weeks" but the estimate shows "4 weeks minimum"
+- tasks.md ignores capacity constraints (all agents at 100% utilization)
+- tasks.md timeline doesn't account for dependencies or current completion state
 
 **PM Veto**:
+- PRD or spec.md changes feature priority against product vision, OKRs, or user needs
 - plan.md technical design doesn't solve user problem defined in PRD
 - tasks.md prioritizes technical elegance over user value delivery
 
@@ -328,23 +343,23 @@ Step 3: PM Finalizes PRD
 **Level 3: User Decision** (variable)
 - Present: PM position (business need for 2 weeks) vs Tech-Lead position (capacity allows 4 weeks)
 - Options: (A) Accept 4 weeks, (B) Reduce scope for 3 weeks, (C) Add resources for 2 weeks
-- User decides: Final call, documented in PRD with rationale
+- User decides: Final call, documented in PRD/spec with rationale
 
 ---
 
 ## Success Metrics
 
-**PRD Quality**:
-- Technical inaccuracies: <3 per PRD
-- Architect review time: <30 min for standard PRDs
+**PRD and Spec Quality**:
+- Wrong claims about the existing system: <3 (measured by the Architect review at Define, when it runs)
+- Architect review time at Define: <30 min, when that review runs
 - Infrastructure status accuracy: >95%
 
 **Timeline Accuracy**:
-- PRD estimate within 20% of actual delivery (measured post-implementation)
-- Example: PRD says "2-4 hours", actual delivery is 3 hours → 100% accuracy
+- Tech-Lead estimate (`feasibility-check.md`) within 20% of actual delivery (measured post-implementation)
+- Example: estimate says "2-4 hours", actual delivery is 3 hours → accurate
 
 **Triad Efficiency**:
-- Triad workflow cycle time: <2 hours for feature PRDs, <4 hours for infrastructure PRDs
+- The Define review adds <2 hours to Define cycle time, not counting the time the owner takes to decide
 - Review round-trips: <2 iterations to reach approval
 - Escalation rate: <10% of PRDs require user decision
 
@@ -354,76 +369,67 @@ Step 3: PM Finalizes PRD
 
 ### Pattern 1: Infrastructure Already Complete
 
-**Scenario**: PM proposes PRD for "deploying infrastructure" but Architect baseline shows infrastructure 100% operational.
+**Scenario**: The issue asks for "deploying infrastructure" but the Architect baseline shows infrastructure 100% operational.
 
 **Triad Response**:
 - Architect baseline: "Infrastructure complete [date]"
-- PM revises PRD: Scope from "multi-week infrastructure setup" → "deployment finalization"
-- Tech-Lead feasibility: "Devops agent, [X hours], high confidence"
+- PRD scope: from "multi-week infrastructure setup" → "deployment finalization"
+- Estimate at `/aod.tasks`: "Devops agent, [X hours], high confidence"
 - Result: Accurate PRD, no wasted effort
 
 ### Pattern 2: Timeline Misalignment
 
-**Scenario**: PM proposes "2-week deadline" but Tech-Lead feasibility shows "4 weeks minimum".
+**Scenario**: The owner gave a 2-week date, but the estimate at `/aod.tasks` shows "4 weeks minimum".
 
 **Triad Response**:
-- Tech-Lead feasibility: "4 weeks realistic, 6 weeks pessimistic"
-- PM evaluates: Business need vs capacity constraint
-- Options: (A) Accept 4 weeks, (B) Reduce scope for 3 weeks, (C) Add resources
-- Result: Realistic timeline in final PRD
+- Tech-Lead estimate: "4 weeks realistic, 6 weeks pessimistic"
+- Owner evaluates: Business need vs capacity constraint
+- Options: (A) Accept 4 weeks, (B) Reduce scope for 3 weeks: run `/aod.define #NNN --revision`, delete `plan.md` and `tasks.md`, which were approved for the old scope, then run `/aod.plan`, (C) Add resources
+- Result: Realistic timeline
 
 ### Pattern 3: Technical Infeasibility
 
-**Scenario**: PM proposes feature requiring real-time capabilities but Architect review identifies technical limitations.
+**Scenario**: The spec requires real-time capabilities, and the Architect review of plan.md identifies technical limitations.
 
 **Triad Response**:
 - Architect review: "Real-time feature not supported in current infrastructure"
 - Architect proposes: (A) Add support (4 weeks), (B) Use alternative approach (2 weeks, trade-offs)
 - PM decides: Accept alternative for MVP, add full support in later phase
-- Result: Technically feasible PRD with clear trade-offs
+- Result: spec.md is revised with `/aod.define --revision`, then planned with clear trade-offs
 
 ---
 
 ## Tools & Commands
 
-**Manual Triad Invocation**:
 ```bash
-# Request Architect baseline (infrastructure PRDs)
-# Use Agent tool to invoke architect agent
-
-# Request Tech-Lead feasibility
-# Use Agent tool to invoke team-lead agent
-
-# Request Architect review
-# Use Agent tool to invoke architect agent
+/aod.define <topic> #NNN    # PRD and spec.md in one pass, with review and owner acceptance
+/aod.define #NNN --revision # Change the scope; both files are reviewed and accepted again
+/aod.plan #NNN              # project-plan → tasks, with governance gates
 ```
 
-**Automated Triad (Future)**:
-```bash
-# Auto-invoke Triad for PRD creation
-/aod.define <topic>
-
-# What it does:
-# 1. Auto-detect infrastructure vs feature work
-# 2. Invoke Architect baseline if infrastructure
-# 3. PM drafts PRD
-# 4. Invoke Tech-Lead feasibility
-# 5. Invoke Architect review
-# 6. Present all reviews to PM for incorporation
-```
+`/aod.define` invokes the reviewers itself, and `/aod.tasks` invokes the team-lead for the estimate.
 
 ---
 
 ## FAQ
 
 **Q: Does every PRD need full Triad review?**
-A: Infrastructure PRDs (deploy, infrastructure, production keywords) require full Triad (baseline + feasibility + technical review). Feature PRDs use simplified Triad (feasibility + technical review, no baseline).
+A: No. At Define the PM reviews every PRD and spec.md. The Architect joins for Infrastructure PRDs and under the Full tier. The Tech-Lead does not review at Define. All three sign off on tasks.md.
 
-**Q: How long does Triad review add to PRD creation?**
-A: ~1-2 hours for feature PRDs (parallel reviews), ~2-4 hours for infrastructure PRDs (sequential with baseline). This prevents downstream errors that cost 10-20x more to fix.
+**Q: When is spec.md written?**
+A: In the same pass as the PRD, by `/aod.define`, from the same research.
 
-**Q: Can PM skip Triad review if timeline is urgent?**
-A: No. Constitution Principle XI mandates Triad review for all PRDs. Urgency doesn't override quality gates. However, PM can request expedited reviews (target <1 hour for simple PRDs).
+**Q: Where is the timeline estimate?**
+A: In `specs/{feature-id}/feasibility-check.md`, written at Plan by `/aod.tasks`.
+
+**Q: How much time does the review add?**
+A: The target is under 2 hours, not counting the time the owner takes to decide.
+
+**Q: Can the review be skipped if the timeline is urgent?**
+A: No. The PM review runs under every tier. The Light tier and autonomous runs skip only the acceptance pause.
+
+**Q: How do I change the scope after accepting it?**
+A: Run `/aod.define #NNN --revision`. It removes the acceptance, and the changed files are reviewed and accepted again. If plan.md and tasks.md are already approved, delete them after that and run `/aod.plan #NNN` again: they were approved for the old scope.
 
 **Q: What if Triad disagrees and can't reach consensus?**
 A: Use 3-level escalation: (1) Negotiate (~30 min), (2) Constitution arbitration (~15 min), (3) User decision (variable). Most disagreements resolve at Level 1 or 2.
@@ -441,6 +447,6 @@ A: Domain-specific: PM for product priorities, Architect for technical feasibili
 
 ---
 
-**Version**: 2.0
-**Last Updated**: 2026-01-31
+**Version**: 2.1
+**Last Updated**: 2026-12-21
 **Maintained By**: SDLC Triad (product-manager, architect, team-lead)

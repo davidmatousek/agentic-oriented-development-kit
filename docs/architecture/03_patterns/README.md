@@ -357,33 +357,35 @@ Cache governance verdicts (status, date, summary) in the state file under a `gov
 
 **Freshness check (Feature 178)**: explicit invalidation on regeneration is not enough — an artifact can be edited *without* a re-review, and a same-second edit-then-cache can otherwise serve a verdict that never saw the edit. A cached verdict is therefore valid only while it is strictly newer than the artifact it covers. `aod_state_cache_is_fresh <artifact_path> <cache_timestamp_iso>` enforces this by comparing the artifact's mtime against the cache timestamp. The boundary is **fail-safe toward re-review**: `artifact_mtime >= cache_timestamp` ⇒ **stale** (re-review), strictly older ⇒ fresh. The `>=` (not `>`) closes the same-second edit window — an edit and its cache write in the same wall-clock second invalidates. Any error (missing artifact, unparseable timestamp, `stat` failure) returns "stale" so an unverifiable verdict is never served.
 
+**Not used for Define (Feature 211)**: `/aod.run` reads the PRD and spec.md sign-offs from disk every time, for Define and for the `spec` substage. `/aod.define` can change them after a verdict was cached, so an approval cached before an owner's stop could hide a later rejection. The cache applies to plan.md and tasks.md.
+
 #### Example
 ```bash
 # From .aod/scripts/bash/run-state.sh
 
 # Cache a verdict after a governance review completes
-aod_state_cache_governance "spec" "pm" "APPROVED" "PM approved spec"
+aod_state_cache_governance "plan" "pm" "APPROVED" "PM approved plan"
 
 # Check cache before reading artifact (returns "APPROVED|2026-02-11|summary" or "null")
-aod_state_get_governance_cache "spec" "pm"
+aod_state_get_governance_cache "plan" "pm"
 
 # Confirm the cache is still fresh vs. the artifact's mtime before trusting it
 #   rc 0 = FRESH (use cache) · 1 = STALE (re-review) · 2 = error -> treat as STALE
 # Portable: BSD `stat -f %m` / GNU `stat -c %Y`; bash-3.2-safe under `set -euo pipefail`
-aod_state_cache_is_fresh ".aod/spec.md" "2026-02-11T14:30:00Z"
+aod_state_cache_is_fresh ".aod/plan.md" "2026-02-11T14:30:00Z"
 
 # Invalidate cache when artifact is regenerated
-aod_state_clear_governance_cache "spec"
+aod_state_clear_governance_cache "plan"
 ```
 
 ```json
 {
   "governance_cache": {
-    "spec": {
+    "plan": {
       "pm": {
         "status": "APPROVED",
         "date": "2026-02-11T14:30:00Z",
-        "summary": "PM approved spec"
+        "summary": "PM approved plan"
       }
     }
   }
@@ -469,7 +471,7 @@ Mutations explicitly suppressed during dry-run:
 **Added**: Feature 038 (Universal Session State Tracking)
 
 #### Problem
-Standalone lifecycle commands (`/aod.define`, `/aod.spec`, etc.) need to write state to `.aod/run-state.json`. However, the orchestrator (`/aod.run`) already manages state when it invokes these same commands as sub-stages. If a standalone command writes state entries while an active orchestrator is managing the state file, the two writers conflict -- potentially corrupting orchestrator loop context.
+Standalone lifecycle commands (`/aod.define`, `/aod.plan`, etc.) need to write state to `.aod/run-state.json`. However, the orchestrator (`/aod.run`) already manages state when it invokes these same commands as sub-stages. If a standalone command writes state entries while an active orchestrator is managing the state file, the two writers conflict -- potentially corrupting orchestrator loop context.
 
 #### Solution
 Before performing any state writes, each standalone command checks whether an active orchestrator owns the state file. The detection uses an implicit heuristic: read the `updated_at` timestamp and current stage status from the state file; if any stage is `in_progress` AND `updated_at` is within 5 minutes of the current time, an orchestrator is presumed active. In that case, the command skips state writes and defers to the orchestrator.
@@ -1077,10 +1079,8 @@ The rule: AOD commands design the system. Product commands operate the system. N
 #### Example
 ```
 # BUILD-TIME: Constructing the orchestration (AOD lifecycle)
-/aod.define "resume builder"    # Define command inventory, audience, content domains
-/aod.spec                       # Specify commands, agents, content architecture
-/aod.project-plan               # Plan orchestration: command flow, context loading
-/aod.tasks                      # Break down into: command files, agent personas, templates
+/aod.define "resume builder"    # PRD and spec: audience, content domains, commands, agents
+/aod.plan #NNN                  # Plan orchestration and break it down into tasks
 /aod.build                      # Author commands, build agents, configure context loading
 /aod.deliver                    # Validate end-to-end orchestration
 
@@ -2009,24 +2009,24 @@ Two additional content rules emerge:
 
 #### Example
 
-A command file (invocation-level — `.claude/commands/aod.spec.md`):
+A command file (invocation-level — `.claude/commands/{command}.md`):
 
 ```markdown
 ## Common Rationalizations
 
 | Rationalization | Reality |
 |---|---|
-| "I'll fill in the [NEEDS CLARIFICATION] markers later" | Markers fail validation at /aod.spec Step 3.4 Quality Validation (.claude/commands/aod.spec.md:177); spec is not ready if any remain. Resolve now or run /aod.clarify. |
+| "I'll fill in the [NEEDS CLARIFICATION] markers later" | `/aod.define` resolves every marker before review (Step 6 of `.claude/skills/aod-define/SKILL.md`); resolve it now. |
 | "I already know what to build, the spec is just paperwork" | Without a PM-signed spec, /aod.project-plan refuses to run; you'll re-author the spec under deadline pressure. |
 
 ## Red Flags
 
 - Agent generates spec content without reading the source PRD frontmatter.
-- Agent leaves [NEEDS CLARIFICATION] markers in the spec and proceeds to /aod.project-plan anyway.
+- Agent leaves [NEEDS CLARIFICATION] markers in the spec and proceeds to /aod.plan anyway.
 - Agent fabricates Acceptance Criteria without Given/When/Then structure.
 ```
 
-A peer skill file (execution-level — `.claude/skills/aod-spec/SKILL.md`) hosts complementary execution-level Rationalizations (e.g., "the spec already has these sections, I don't need to validate") — never verbatim duplicates of the command-layer entries.
+A peer skill file (execution-level — `.claude/skills/{skill}/SKILL.md`) hosts complementary execution-level Rationalizations (e.g., "the spec already has these sections, I don't need to validate") — never verbatim duplicates of the command-layer entries.
 
 #### Verification (POSIX-portable forward-CI contract)
 

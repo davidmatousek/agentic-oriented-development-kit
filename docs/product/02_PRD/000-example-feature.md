@@ -93,12 +93,9 @@
 
 ## Timeline
 
-**Estimated Effort**: [From Tech-Lead feasibility check]
-- Optimistic: [X days]
-- Realistic: [Y days]
-- Pessimistic: [Z days]
+Sized at Plan: see `specs/000-example-feature/feasibility-check.md`
 
-**Target Delivery**: [Quarter or date]
+**Target Delivery**: [Quarter or date, only when the owner gave one]
 
 ---
 
@@ -108,15 +105,13 @@
 - **Report**: `specs/000-example-feature/architect-baseline.md`
 - **Status**: ✅ Complete
 
-### Tech-Lead Feasibility
-- **Report**: `specs/000-example-feature/feasibility-check.md`
-- **Timeline Estimate**: [X days realistic]
-- **Confidence**: [High/Medium/Low]
-
-### Architect Technical Review
-- **Report**: `docs/agents/architect/{{DATE}}_000_prd-review_ARCH.md`
+### PM Review
+- **Scope**: This PRD and `specs/000-example-feature/spec.md`, reviewed together
 - **Verdict**: ✅ APPROVED
-- **Inaccuracies**: 0
+
+### Architect Claims Review (Infrastructure PRDs, or any PRD under the Full tier)
+- **Scope**: Claims about the existing system
+- **Verdict**: ✅ APPROVED
 
 ---
 
@@ -124,8 +119,8 @@
 
 **PM Approval**: ✅ Approved on {{CURRENT_DATE}}
 
-**Next Step**: Create spec with `/triad.specify`
+**Next Step**: Plan the feature with `/aod.plan #NNN`
 
 ---
 
-**Template Instructions**: This is an annotated example. Delete this PRD after creating your first real PRD. Use `/triad.prd <topic>` to generate a new PRD with automatic Triad validation.
+**Template Instructions**: This is an annotated example. Delete this PRD after creating your first real PRD. Use `/aod.define <topic>` to generate a new PRD and its spec.md with automatic Triad validation.
