@@ -490,7 +490,7 @@ When resuming with a GitHub Issue number in state, verify that the issue's `stag
        - The state file is from a different session
      ```
 
-     When `current_stage` is `define` because of an owner's stop at acceptance, the recommended choice is "Use state file".
+     When `current_stage` is `define` or `plan` because of an owner's stop at acceptance, the recommended choice is "Use state file".
 
      Use AskUserQuestion:
      - Question: "The state file says '{current_stage}' but GitHub says 'stage:{github_label_stage}'. Which source of truth should we use?"

@@ -11,8 +11,8 @@ Feature 209 moves AOD's governance rules from prose onto Claude Code's own mecha
 Read this list first. Each item is a change you may notice in a project that already runs AOD.
 
 - **(a) A Stop hook on all 13 AOD agents.** An agent must write its full output to `.aod/results/<agent>.md` and return 15 lines at most, ending in one `DETAILS: <path>` line. If the return is longer, or the file is missing, the hook blocks and the agent rewrites its return. Your own ad-hoc spawns of AOD agents must follow the same shape. AOD agents you have modified are checked too. Agents AOD did not ship are not hooked; copy the "Return Contract" section of `.claude/agents/_AGENT_BEST_PRACTICES.md` into them if you want the same shape.
-- **(b) Reviewers no longer author build tasks.** The four reviewers (product-manager, architect, team-lead, code-reviewer) cannot edit files. `/aod.tasks` marks every reviewer task `[RO]` (read-only). In a tasks file with `[RO]` markers, `/aod.build` reroutes an unmarked reviewer task to a writer agent and prints a notice. In an older file with no markers, a reviewer task stays with the reviewer unless its first verb is an authoring verb such as Write, Add, Update or Create. If your `agent-assignments.md` is in flight, expect a reroute notice. `/execute` also never assigns authoring work to a reviewer.
-- **(c) The revision-file flow.** When a reviewer wants a document changed, it writes a revision file instead of editing. The main session shows you the diff and applies it only after your confirmation where a warning appeared. This affects `/aod.define`, `/aod.project-plan`, `/aod.tasks` and `/aod.deliver`. See [The revision-diff flow](#the-revision-diff-flow).
+- **(b) Reviewers no longer author build tasks.** The four reviewers (product-manager, architect, team-lead, code-reviewer) cannot edit files. `/aod.plan` marks every reviewer task `[RO]` (read-only). In a tasks file with `[RO]` markers, `/aod.build` reroutes an unmarked reviewer task to a writer agent and prints a notice. In an older file with no markers, a reviewer task stays with the reviewer unless its first verb is an authoring verb such as Write, Add, Update or Create. If your `agent-assignments.md` is in flight, expect a reroute notice. `/execute` also never assigns authoring work to a reviewer.
+- **(c) The revision-file flow.** When a reviewer wants a document changed, it writes a revision file instead of editing. The main session shows you the diff and applies it only after your confirmation where a warning appeared. This affects `/aod.define`, `/aod.plan` and `/aod.deliver`. See [The revision-diff flow](#the-revision-diff-flow).
 - **(d) Unconditional blocks on GraphQL and `curl` merges.** The heal-merge guard blocks a GraphQL `mergePullRequest` or `enablePullRequestAutoMerge` mutation, and a `curl` to a `/pulls/<n>/merge` URL, whatever the PR's labels. AOD never uses these forms. A human merges in the GitHub UI or in their own terminal.
 - **(e) `jq` is required.** Without it the reviewer guard blocks every reviewer tool call, reads included, so Triad reviews in `/aod.plan` and `/aod.build` stop. The heal-merge guard also blocks any Bash command that mentions `merge`, and once deploy patterns are configured, every Bash command is blocked. Each block says why. Install `jq` before you run `/aod.update`.
 - **(f) Headless `/aod.run` needs a trusted workspace for reviewer enforcement.** The reviewer guard and the return check live in agent frontmatter, and Claude Code skips project-subagent hooks in a folder you have never trusted. See [Trust and headless runs](#trust-and-headless-runs).
@@ -99,7 +99,7 @@ It runs automatically as a non-blocking notice at the start of `/aod.plan`, `/ao
 
 ## The reviewer guard
 
-Each reviewer agent runs a guard on every tool call. It allows reading, and it allows writing only the reviewer's own results files (`.aod/results/<agent>[-<suffix>].md` and `.revision.md`). Bash goes through a read-only allowlist of commands and flags (`git log`, `git diff`, `grep`, `ls`, `jq`, `gh pr view` and similar). An unknown command or flag is blocked, and the message says what to do instead.
+Each reviewer agent runs a guard on every tool call. It allows reading, and it allows writing only the reviewer's own results files (`.aod/results/<agent>[-<suffix>].md` and `.revision.md`). It also allows `SubagentHandback`, the tool that returns the reviewer's report in auto mode. Bash goes through a read-only allowlist of commands and flags (`git log`, `git diff`, `grep`, `ls`, `jq`, `gh pr view` and similar). An unknown command or flag is blocked, and the message says what to do instead.
 
 Costs you will see in reviewer output:
 
@@ -219,8 +219,8 @@ A reviewer cannot run tests. When it needs evidence, it adds a section to its re
 Rules:
 
 - Up to 10 commands, one round per review.
-- Honored in `/aod.build` (the architect checkpoint and the final review), `/aod.project-plan` and `/aod.tasks`. Elsewhere the main session replies "REPRO REQUEST not honored".
-- The main session shows you every command. Only test runners (`bats <path>`, `bash <path>.test.sh`, `bash -n <path>`, and your project's detected test command) run without confirmation. A path under `.aod/results/` never runs, because a reviewer can write there. Anything else runs only after you confirm the exact command line, and only in scratch mode.
+- Honored in `/aod.build` (the architect checkpoint and the final review) and `/aod.plan`. Elsewhere the main session replies "REPRO REQUEST not honored".
+- The main session shows you every command. Only test runners (`bats <path>`, `bash <path>.test.sh`, `bash -n <path>`, and your project's detected test command) run without confirmation, and only on a file that git tracks and that has no uncommitted changes, without further arguments. A path under `.aod/results/` never runs that way, because a reviewer can write there. Anything else runs only after you confirm the exact command line, and only in scratch mode.
 - Under `--autonomous` nothing runs. The request is logged and the reviewer's verdict stands.
 - The main session then continues the same reviewer with each command's exit code and output tail.
 
@@ -232,14 +232,14 @@ Rules:
 
 ## The revision-diff flow
 
-Reviewers cannot edit your documents. To propose a change, a reviewer writes `.aod/results/<agent>.revision.md` with the full replacement content for each target file. The main session then:
+Reviewers cannot edit your documents. To propose a change, a reviewer writes `.aod/results/<agent>-<NNN>-<stage>.revision.md` with the full replacement content for each target file. The main session then:
 
 1. Runs `apply-revision.sh --dry-run --allow <globs> <file>` and shows you the diff for each target.
 2. Warns you, and in an interactive run asks you to confirm, if a target would shrink sharply or contains an elision marker such as "rest unchanged".
 3. Runs `apply-revision.sh --yes` to write the files.
 4. Re-runs the review that asked for the change.
 
-The calling command fixes which files may change. For example `/aod.tasks` may touch only `tasks.md` and `agent-assignments.md` for the feature. Some paths can never be targets whatever the command asks for: `.claude/**`, `scripts/**`, any `*.sh`, `.github/**`, `CLAUDE.md`, `Makefile`, `.env*` and similar. Paths with non-ASCII characters are refused, and so is content with hidden control or bidirectional characters. In `/aod.deliver` a failed apply is reported as a failure even under `--autonomous`.
+The calling command fixes which files may change. For example, `/aod.plan` lets the Team-Lead's revision file change only `tasks.md`, `agent-assignments.md` and `feasibility-check.md` for the feature, and the Architect's only `plan.md` and the design files beside it. Some paths can never be targets whatever the command asks for: `.claude/**`, `scripts/**`, any `*.sh`, `.github/**`, `CLAUDE.md`, `Makefile`, `.env*` and similar. Paths with non-ASCII characters are refused, and so is content with hidden control or bidirectional characters. In `/aod.deliver` a failed apply is reported as a failure even under `--autonomous`.
 
 ---
 

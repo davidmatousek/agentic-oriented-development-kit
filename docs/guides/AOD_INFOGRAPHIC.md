@@ -69,27 +69,22 @@
   STAGE 3: PLAN                                                  Command: /aod.plan
 ================================================================================================
 
-  /aod.plan #NNN (router — opens the feature branch, then runs the sub-steps)
-
-  SUB-STEP 1: Architecture Plan             /aod.project-plan (via /aod.plan)
+  /aod.plan #NNN (opens the feature branch)
   +-----------------------------------------------------------------------+
-  |  Architecture decisions, API contracts, data models                    |
-  |  Output: specs/{NNN}-{topic}/plan.md                                  |
+  |  Architecture decisions, API contracts, data models                   |
+  |  Task breakdown, agent assignments, parallel waves, timeline estimate |
+  |  Output: specs/{NNN}-{topic}/plan.md + tasks.md                       |
+  |          + agent-assignments.md + feasibility-check.md                |
   +-----------------------------------------------------------------------+
        +-----------------------------------------------------------------+
-       | Gate: [PM] [Architect] DUAL SIGN-OFF                            |
+       | Gate: [PM] [Architect] [Team-Lead] ONE REVIEW OF PLAN AND TASKS |
        +-----------------------------------------------------------------+
                                      |
                                      v
-  SUB-STEP 2: Task Breakdown               /aod.tasks (via /aod.plan)
   +-----------------------------------------------------------------------+
-  |  Task breakdown, agent assignments, parallel waves, timeline estimate |
-  |  Output: specs/{NNN}-{topic}/tasks.md + agent-assignments.md          |
-  |          + feasibility-check.md                                       |
+  |  Your decision: Accept / Request changes / Stop                       |
+  |  (Light tier and autonomous runs: accepted automatically)             |
   +-----------------------------------------------------------------------+
-       +-----------------------------------------------------------------+
-       | Gate: [PM] [Architect] [Team-Lead] TRIPLE SIGN-OFF              |
-       +-----------------------------------------------------------------+
                                      |
                                      v
 

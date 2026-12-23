@@ -10,16 +10,213 @@
 
 ---
 
+## Release Notes — One-pass Plan (#212)
+
+`/aod.plan` now writes `plan.md` and `tasks.md` together, has them reviewed once, and asks you once whether this is the plan to build. `/aod.project-plan` and `/aod.tasks` are retired. `/aod.update` brings the new command. It does not edit your constitution or your other own files, so [some edits are yours](#files-to-edit-yourself-one-pass-plan).
+
+If you skipped the previous release, read the note below this one too ([One-pass Define](#release-notes--one-pass-define-211)).
+
+### What changes in Plan
+
+| You used to run | Run this now |
+|---|---|
+| `/aod.project-plan` | `/aod.plan #NNN` |
+| `/aod.tasks` | `/aod.plan #NNN` |
+| either one with `--revision` | `/aod.plan #NNN --revision {what to change}` |
+
+`NNN` is the issue number of your feature. The text after a command says what you want, in your own words.
+
+- **One review.** The product manager, architect and team-lead review both files together. The team-lead now signs `plan.md` too, and writes the task assignments and the timeline estimate during the review.
+- **One question for you.** After the review you choose Accept, Request changes or Stop. Under the Light tier and with `--autonomous`, the acceptance is recorded without asking.
+- **Plans that are already approved stay approved.** They need no team-lead sign-off on `plan.md`, and `/aod.build` does not ask for your acceptance.
+
+### Features you are in the middle of
+
+Nothing is migrated. Your files are read as they are. Find your feature in the table. "Approved" for `plan.md` means approved by the product manager and the architect. For `tasks.md` it means all three roles. "Approved with concerns" counts as approved.
+
+| What you have | What to run | What happens |
+|---|---|---|
+| `plan.md` approved, no `tasks.md` | `/aod.plan #NNN` | It writes `tasks.md`, has it reviewed, and asks you once. Your `plan.md` stays, unless a problem that blocks approval can only be solved there. Then both files are reviewed. |
+| `plan.md` approved, `tasks.md` not approved | `/aod.plan #NNN` | The same, starting from the `tasks.md` you have. |
+| `plan.md` not approved, with or without `tasks.md` | `/aod.plan #NNN` | It keeps your drafts, works in the open review findings, writes what is missing, has both files reviewed, and asks you once. |
+| Both approved, not built yet | `/aod.build` | It builds. If you run `/aod.plan #NNN` first, it asks you once to accept the plan. Do that if Build says that `agent-assignments.md` is missing: the team-lead then writes it. |
+| Already in Build | `/aod.build` | It goes on with the unfinished tasks. Nothing changes for you. |
+| `tasks.md`, but no `plan.md` | See the next column | `/aod.plan` stops, because nothing says what the tasks were planned from. Put `plan.md` back, or move `tasks.md` out of the feature's `specs/` directory to plan again. Then run `/aod.plan #NNN`. |
+| An `/aod.run` saved at `tasks` | `/aod.run --resume` | If both files are approved, it asks you once to accept the plan, even when the run is autonomous. Under the Light tier it records the acceptance without asking. If they are not both approved, it runs `/aod.plan` for what is missing. |
+| An `/aod.run` saved at Build | `/aod.run --resume` | Nothing changes. It goes on with Build. |
+
+`/aod.run --status` shows where a saved run is.
+
+`/aod.plan` needs an approved PRD and `spec.md`. If they are not approved, it stops and names the command to run. It also stops if the branch and the feature's `specs/` directory have different names, and prints how to fix that.
+
+### If the spec changed after you planned
+
+**From now on**, `/aod.plan` notices when the text of the PRD or `spec.md` changed after planning. If the plan was already approved, it asks whether to revise the plan or keep it. With `--autonomous` it revises. You do not have to delete `plan.md` or `tasks.md`. Only `/aod.plan` checks this. `/aod.build` does not.
+
+**Plans written before this version** do not record which spec they were written for. If you changed the spec before you updated, `/aod.plan` cannot notice it. Tell it yourself, once the changed spec is approved:
+
+- **You have both `plan.md` and `tasks.md`:**
+
+  ```text
+  /aod.plan #NNN --revision The spec changed after this plan was written: {what changed}. Update the plan and tasks to match it.
+  ```
+
+  Both files are revised and reviewed again, and you decide again. Finished tasks keep their number and check mark. If you are in Build, wait for the new approval before you go on.
+
+- **You have only `plan.md`:** `--revision` has no effect here, so leave it out and say what changed:
+
+  ```text
+  /aod.plan #NNN The spec changed after this plan was written: {what changed}.
+  ```
+
+  If your `plan.md` is approved, the new tasks take your words into account, but `plan.md` is changed only if the check of the files or a reviewer finds a problem that must be solved there. If the summary at the end lists a change to `plan.md` as an open concern, choose **Request changes** and ask for it. Both files are then revised.
+
+Describe only what is already in the approved spec. To change what the feature delivers, run `/aod.define #NNN --revision` first. `/aod.plan` applies nothing from a request that would change that.
+
+### Two files the update removes
+
+- `.claude/commands/aod.project-plan.md`
+- `.claude/commands/aod.tasks.md`
+
+The update removes each one only if you never changed it, and only after you confirm or pass `--yes`. A copy you edited stays in your project and is listed under "needs your review" as `modified` (see [Removals](#removals)). If the preview does not list files that you still have, run `/aod.update` a second time: an old updater first installs the new one, and only the new one removes files.
+
+An edited copy still loads as a command and still runs the old, separate step. Save anything you want to keep in a file you own, then `git rm` the old file. A change you copy into `aod.plan.md` is overwritten by the next update.
+
+### Fixed: reviews that never arrived
+
+In Claude Code's auto mode, the verdicts of the product manager, architect, team-lead and code-reviewer did not arrive. The guard that keeps reviewers read-only also refused the tool that returns their report. If you saw reviewers "finish without delivering a report", that was the cause. The update brings the fix. You do not have to do anything.
+
+### Files to edit yourself (One-pass Plan)
+
+These can still describe the old steps. The preview does not list your `user` files at all, and it shows `merge` files only as skipped, so work from this table.
+
+| File | Category | What to change |
+|---|---|---|
+| `.aod/memory/constitution.md` | `user` | **The important one.** See [below](#update-your-constitution-one-pass-plan). |
+| `.claude/rules/commands.md` | `user` | Replace the `/aod.plan` line with the two under this table, and the `/aod.deliver` line with the one there. Delete the "Individual Plan sub-commands" block, which lists the two retired commands, and put the paragraph under this table in its place. |
+| `Makefile` | `merge` | Delete the `tasks` target and take `tasks` out of the `.PHONY` line. Change the `plan` and `review-plan` targets (below). |
+| `README.md` | `user` | If you kept the generated text, change four places (below). |
+| `CLAUDE.md` | `merge` | "`/aod.plan` (plan → tasks)" under Key Principles is still right. A project set up before Feature 210 also has the line "(`/aod.plan` chains: spec → project-plan → tasks automatically)". Change it to "(`/aod.plan` writes plan.md and tasks.md in one pass)". If your copy lists the two retired commands, delete them. |
+| `docs/architecture/README.md` | `user` | Two lines name `/aod.project-plan`. Use the two under this table. |
+| `docs/architecture/00_Tech_Stack/README.md` | `user` | If you kept the kit's record of Feature 158, change "The `/aod.build` and `/aod.project-plan` command files keep theirs." to "The `/aod.build` command file and the project-plan command file kept theirs at that time." |
+| `docs/architecture/03_patterns/README.md` | `user` | An example names `/aod.project-plan`, and `/aod.tasks` on the next line. Replace both lines with one for `/aod.plan #NNN`. If two more lines further down name `/aod.project-plan` ("refuses to run" and "proceeds to"), change the name to `/aod.plan`. Nothing runs these examples. |
+
+To find what is left, run this from your repo root. It only reads. Leave hits in old PRDs, ADRs, closed features and dated design records as they are: they are history.
+
+```bash
+git grep -nE 'aod\.(project-plan|tasks)([^a-z-]|$)|project-plan (→|->) tasks' -- CLAUDE.md Makefile README.md .aod/memory .claude docs/architecture docs/devops docs/product docs/standards/README.md
+```
+
+For `.claude/rules/commands.md`:
+
+```bash
+/aod.plan #NNN [--autonomous]             # Create plan.md and tasks.md from the approved PRD and spec.md: one review by PM, Architect and Team-Lead, one owner acceptance (on the feature branch, /aod.plan alone is enough)
+/aod.plan #NNN --revision [--autonomous]  # Change existing plan files; both are reviewed and accepted again
+/aod.deliver <NNN>          # Close feature with parallel doc updates and knowledge entries
+```
+
+```markdown
+`/aod.deliver` owns the knowledge entries in `docs/INSTITUTIONAL_KNOWLEDGE.md`: it writes them. `/aod.document` covers code quality and docs only. It checks the wording of those entries and never replaces `/aod.deliver`.
+```
+
+For `docs/architecture/README.md`:
+
+```markdown
+- `README.md` - System architecture overview (auto-scaffolded from plan.md by `/aod.plan` once the plan is approved)
+3. **Auto-Scaffold**: `01_system_design/README.md` is auto-generated from plan.md by `/aod.plan` once the plan is approved (Feature 089)
+```
+
+For your `Makefile` (recipe lines start with a tab):
+
+```make
+plan: ## Run /aod.plan
+	@echo "Use /aod.plan in Claude Code (produces plan.md and tasks.md)"
+
+review-plan: ## Review plan.md and tasks.md with PM + Architect + Team-Lead
+	@echo "Use product-manager + architect + team-lead agents or /aod.plan for auto-review"
+```
+
+For your `README.md`:
+
+1. In the quick start, the comment above `/aod.plan #NNN`:
+
+   ```text
+   # 3. Plan — plan.md and tasks.md, one review, one owner acceptance (use the issue number Define prints)
+   ```
+
+2. In the command table, the `/aod.plan` row:
+
+   ```markdown
+   | `/aod.plan #NNN` | Create plan.md and tasks.md, with one owner acceptance | PM + Architect + Team-Lead |
+   ```
+
+3. In the flow diagram, the two lines after `C["/aod.plan"]`:
+
+   ```text
+           C --> D["plan.md + tasks.md"]
+           D --> E{Review + Owner Acceptance}
+   ```
+
+4. In the sign-off table, this row replaces the `plan.md` row and the `tasks.md` row:
+
+   ```markdown
+   | `plan.md` and `tasks.md` | PM + Architect + Team-Lead, in one review | Technical soundness and execution readiness |
+   ```
+
+### Update your constitution (One-pass Plan)
+
+The change takes your constitution from the kit's version 1.1.0 to 1.2.0:
+
+- `plan.md` and `tasks.md` have one gate, signed by the product manager, architect and team-lead, in every tier.
+- One rule goes from Principle X, because both files are now written before the review: "ALWAYS get PM sign-off on plan.md before creating tasks.md".
+- Principle XI gets a new section, "Plan Review and Owner Decision".
+- The gate counts become 5 (Light), 6 (Standard) and 6 (Full), because the two Plan rows are now one. No tier loses a sign-off.
+
+Your tier setting does not change.
+
+1. **Check that you have the previous change.** Run this from your repo root, like the other commands here:
+
+   ```bash
+   grep -c "Owner Decision" .aod/memory/constitution.md
+   ```
+
+   If it prints `0`, first [apply the previous change](#update-your-constitution). Then come back.
+
+2. **Commit your work, then apply the change:**
+
+   ```bash
+   awk '/^## Appendix: constitution changes \(#212\)/{a=1} a && /^````diff$/{f=1;next} f && /^````$/{exit} f' docs/guides/DOWNSTREAM_UPDATE.md > /tmp/constitution-212.patch
+   git apply /tmp/constitution-212.patch
+   ```
+
+   No output means that every part was applied. If one part does not fit, for example because you changed that rule yourself, `git apply` prints an error and changes nothing. In that case:
+
+   ```bash
+   git apply --reject /tmp/constitution-212.patch
+   ```
+
+   This applies the parts that fit and writes the rest to `.aod/memory/constitution.md.rej`. It ends with an error, which is expected. Do the parts in that file by hand: the [appendix](#appendix-constitution-changes-212) has the old and new wording of every place, ready to paste. Keep your own rules where they differ. Do not replace your file with the kit's copy. Delete the `.rej` file when you are done.
+
+3. **Edit the version line by hand.** It is not in the patch, because your dates differ. Raise your own version by one MINOR step (1.1.0 becomes 1.2.0) and set Last Amended to today. Keep your Ratified date.
+
+4. Read `git diff .aod/memory/constitution.md`, and commit.
+
+If you do not apply it, `/aod.plan` still runs, and it still takes the tier from your constitution. But your agents read the constitution too. Against the old text they can report the new flow as a violation, for example that `tasks.md` was written before `plan.md` was signed.
+
+---
+
 ## Release Notes — One-pass Define (#211)
+
+> **Newer:** the release above changed `/aod.plan` again and retired `/aod.project-plan` and `/aod.tasks`. Where this note names them, or gives a line for `/aod.plan` in `commands.md`, `Makefile` or `README.md`, use [the newer note](#files-to-edit-yourself-one-pass-plan).
 
 `/aod.define` now produces the PRD and `spec.md` together, and `/aod.spec` is retired. `/aod.update` brings the new commands. It does not edit your constitution or your other own files, so [some edits are yours](#files-the-update-leaves-alone).
 
 ### What changes for you
 
-- **One command for the PRD and spec.** `/aod.define` writes both in one pass, has them reviewed together, and asks you once whether this is the right scope. Under the Light tier and with `--autonomous` it records the acceptance without asking. To change the scope later, run `/aod.define #NNN --revision`. If plan.md and tasks.md are already approved, delete them after that and run `/aod.plan #NNN` again: they were approved for the old scope.
+- **One command for the PRD and spec.** `/aod.define` writes both in one pass, has them reviewed together, and asks you once whether this is the right scope. Under the Light tier and with `--autonomous` it records the acceptance without asking. To change the scope later, run `/aod.define #NNN --revision`. If the feature already has `plan.md` or `tasks.md`, keep them, and bring them in line with `/aod.plan` after that: see [If the spec changed after you planned](#if-the-spec-changed-after-you-planned).
 - **`/aod.spec` is retired.** Use `/aod.define`.
 - **`/aod.plan #NNN` starts from that spec** and opens the feature branch. `/aod.define` stays on the branch you are on.
-- **Reviews at Define changed.** The product manager reviews in every tier, so Light projects now get a review here. The architect joins only for Infrastructure PRDs and under the Full tier, and checks claims about the existing system. The team-lead no longer reviews the PRD: `/aod.tasks` now writes the timeline estimate, to `specs/{NNN}-*/feasibility-check.md`.
+- **Reviews at Define changed.** The product manager reviews in every tier, so Light projects now get a review here. The architect joins only for Infrastructure PRDs and under the Full tier, and checks claims about the existing system. The team-lead no longer reviews the PRD. It writes the timeline estimate at Plan, to `specs/{NNN}-*/feasibility-check.md`.
 
 ### Features in flight
 
@@ -94,7 +291,7 @@ The full change is in the [appendix](#appendix-constitution-diff-211). It takes 
 1. Commit your work, then copy the diff into a patch file and apply what fits. Run from your repo root:
 
    ```bash
-   awk '/^````diff$/{f=1;next} /^````$/{f=0} f' docs/guides/DOWNSTREAM_UPDATE.md > /tmp/constitution-211.patch
+   awk '/^## Appendix: constitution diff \(#211\)/{a=1} a && /^````diff$/{f=1;next} f && /^````$/{exit} f' docs/guides/DOWNSTREAM_UPDATE.md > /tmp/constitution-211.patch
    git apply --reject /tmp/constitution-211.patch
    ```
 
@@ -1137,6 +1334,531 @@ index caf41db..23f480d 100644
  
  ---
  
+````
+
+</details>
+
+---
+
+## Appendix: constitution changes (#212)
+
+For the [One-pass Plan release note](#release-notes--one-pass-plan-212), which says how to apply them.
+
+<details>
+<summary>The patch: all changes, for <code>git apply</code></summary>
+
+````diff
+--- a/.aod/memory/constitution.md
++++ b/.aod/memory/constitution.md
+@@ -255,8 +255,9 @@
+ | Artifact | Required Sign-Offs |
+ |----------|--------------------|
+ | PRD and spec.md (Define) | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier |
+-| plan.md | PM + Architect |
+-| tasks.md | PM + Architect + Team-Lead |
++| plan.md and tasks.md (Plan) | PM + Architect + Team-Lead |
++
++One exception: an older plan.md that only the PM and Architect had to approve stays approved (see Validation Gates in Principle XI).
+ 
+ 1. **Product Manager (product-manager)** validates product alignment and user value
+ 2. **Architect** validates technical soundness and architectural consistency; at Define, only the claims about the existing system
+@@ -273,11 +274,9 @@
+ - ALWAYS validate spec.md aligns with product vision, OKRs, and user stories
+ - ALWAYS get PM sign-off on the PRD and spec.md at Define, under every tier, before creating plan.md
+ - ALWAYS get Architect sign-off on the PRD at Define for Infrastructure PRDs and under the Full tier
+-- ALWAYS get Architect review on plan.md for technical decisions and architecture alignment
+-- ALWAYS get PM sign-off on plan.md before creating tasks.md
+-- ALWAYS get Architect review on tasks.md for implementation approach
+-- ALWAYS get PM sign-off on tasks.md before implementation begins
+-- ALWAYS get Team-Lead sign-off on tasks.md for timeline and capacity before implementation begins
++- ALWAYS get PM sign-off on plan.md and tasks.md before implementation begins
++- ALWAYS get Architect sign-off on plan.md and tasks.md, for technical decisions, architecture alignment, and implementation approach, before implementation begins
++- ALWAYS get Team-Lead sign-off on plan.md and tasks.md, for timeline and capacity, before implementation begins (one exception for an older plan.md: see Validation Gates in Principle XI)
+ - NEVER implement features without documented product context
+ - NEVER implement technical designs that violate project architecture
+ 
+@@ -479,7 +478,7 @@
+ - **product-manager agent**: Product Manager with alignment validation expertise
+ - **architect agent**: Architect with technical design and review expertise
+ - **/aod.define**: Create the PRD and spec.md in one pass, with one review and one owner acceptance
+-- **/aod.plan**: Plan stage orchestrator — checks Define's approved spec, then chains project-plan → tasks with governance gates
++- **/aod.plan**: Create plan.md and tasks.md in one pass from the approved PRD and spec.md, with one review by PM, Architect, and Team-Lead and one owner acceptance
+ - **/aod.analyze**: Validate consistency across artifacts
+ 
+ **Reference**: See `.claude/agents/product-manager.md` for PM responsibilities, `.claude/agents/architect.md` for Architect responsibilities, and `docs/standards/PRODUCT_SPEC_ALIGNMENT.md` for comprehensive alignment guide
+@@ -513,27 +512,27 @@
+ 1. **Architect**: Provide baseline report documenting current infrastructure state, before drafting starts
+ 2. **`/aod.define`**: Research the feature (knowledge base, codebase, architecture and product docs, web), then draft the PRD and spec.md, taking claims about current infrastructure from the baseline
+ 3. **[Parallel]** PM + Architect: PM reviews the PRD and spec.md for product alignment, user stories, success metrics, and scope; Architect checks their claims about the existing system against the baseline
+-4. **Owner**: Accept, request changes, or stop (see Owner Decision)
++4. **Owner**: Accept, request changes, or stop (see Owner Decision at Define)
+ 
+ **For Feature PRDs**:
+ 
+ 1. **`/aod.define`**: Research the feature, then draft the PRD and spec.md
+ 2. **PM**: Review the PRD and spec.md for product alignment, user stories, success metrics, and scope. Under the Full tier, Architect checks their claims about the existing system against the architecture docs and code, in parallel
+-3. **Owner**: Accept, request changes, or stop (see Owner Decision)
++3. **Owner**: Accept, request changes, or stop (see Owner Decision at Define)
+ 
+ **Review Rules**:
+-- The PM review runs under every tier. The Tech-Lead does not review at Define; the timeline is estimated at Plan, by `/aod.tasks`
++- The PM review runs under every tier. The Tech-Lead does not review at Define; it writes the timeline estimate at Plan, in the `/aod.plan` review
+ - The Architect gives a verdict at Define only on claims about the existing system. Design, feasibility, and approach remarks are recorded as "carry to plan" and do not affect the verdict
+ - The Architect also reviews, for any PRD type and tier, when the PRD carries an Architect sign-off that is not approved
+ - When the PRD is already approved and only spec.md is missing, the PRD keeps its text and its sign-offs, and the PM alone reviews spec.md against it
+ - The most severe verdict of a round counts. After CHANGES_REQUESTED, the PRD and spec.md are revised and reviewed again; after three CHANGES_REQUESTED rounds in a row, the review stops, the open findings go to the owner, and nothing is approved
+ - BLOCKED stops the review at once. The owner then agrees a fix, after which the files are reviewed again, or overrides the block with a written justification, or aborts. An override is recorded as `BLOCKED_OVERRIDDEN` and counts as approved. An autonomous run halts and never overrides
+ 
+-**Owner Decision**: once the PRD and spec.md are approved, `/aod.define` shows a summary with the open concerns and asks the owner whether this is the right scope to plan.
++**Owner Decision at Define**: once the PRD and spec.md are approved, `/aod.define` shows a summary with the open concerns and asks the owner whether this is the right scope to plan.
+ - **Accept**: recorded in spec.md as `owner_acceptance`, with the decision `accepted`. Plan is next
+ - **Request changes**: the PRD and spec.md are revised and reviewed again, and the owner decides again
+ - **Stop**: the files stay and nothing is recorded. `/aod.define #NNN` returns to this decision later
+-- Under the Light tier and in autonomous runs the owner is not asked, and `auto-accepted` is recorded
++- Under the Light tier and in autonomous runs the owner is not asked, and `auto-accepted` is recorded (one exception, for `/aod.run`: see Governance Tiers)
+ - To change the scope before planning, run `/aod.define #NNN --revision`. It removes the acceptance, and the changed files are reviewed and accepted again
+ - The acceptance is not a sign-off, and `/aod.plan` does not require it; `/aod.run` stops at Define until it is recorded
+ 
+@@ -541,6 +540,24 @@
+ PRD is classified as "Infrastructure/Deployment" if topic/description contains keywords: "deploy", "deployment", "infrastructure", "production", "staging", "vercel", "database provisioning", "environment setup"
+ 
+ A keyword counts only when it names what the feature delivers, not when it is mentioned in passing.
++
++#### Plan Review and Owner Decision
++
++`/aod.plan` writes two files from the approved PRD and spec.md: plan.md (how the feature is built) and tasks.md (the work, in order). The PM, Architect, and Tech-Lead review them as one scope, and the owner accepts the plan once.
++
++**Review Rules**:
++- All three roles review under every tier and for every PRD type, and each signs both files
++- The Tech-Lead writes the agent assignments (`agent-assignments.md`) and the timeline estimate (`feasibility-check.md`) during the review, before giving a verdict
++- When plan.md is already approved, tasks.md is not, and the PRD and spec.md have not changed since, plan.md keeps its text and its sign-offs, and the three roles review and sign only tasks.md, against that plan.md. If a finding that prevents approval can only be settled by changing plan.md, its approval is withdrawn and all three roles review both files
++- The rules at Define for the most severe verdict, the limit of three CHANGES_REQUESTED rounds, and BLOCKED apply here too, to plan.md and tasks.md. An override counts as approved at Plan, but `/aod.deliver` refuses to close the feature while it stands. To clear it, have the files reviewed again with `/aod.plan #NNN --revision`
++
++**Owner Decision at Plan**: once plan.md and tasks.md are approved, `/aod.plan` shows a summary with the estimate and the open concerns and asks the owner whether this is the plan to build.
++- **Accept**: recorded in plan.md as `owner_acceptance`, with the decision `accepted`. Build is next
++- **Request changes**: plan.md and tasks.md are revised and reviewed again, and the owner decides again. A request that changes what the feature delivers goes to `/aod.define #NNN --revision` first
++- **Stop**: the files stay and nothing is recorded. `/aod.plan #NNN` returns to this decision later
++- Under the Light tier and in autonomous runs the owner is not asked, and `auto-accepted` is recorded (one exception, for `/aod.run`: see Governance Tiers)
++- To change the plan later, run `/aod.plan #NNN --revision`. It removes the acceptance, and the files are reviewed and accepted again
++- The acceptance is not a sign-off, and `/aod.build` does not require it; `/aod.run` stops at Plan until it is recorded
+ 
+ #### Validation Gates
+ 
+@@ -554,7 +571,9 @@
+ 
+ Before Build starts, every feature MUST have:
+ - ✅ Every sign-off that Principle X requires on plan.md and tasks.md
+-- ✅ Tech-Lead feasibility check with timeline estimate, written and checked by `/aod.tasks`
++- ✅ Tech-Lead feasibility check with timeline estimate. The Tech-Lead writes it in the `/aod.plan` review; one written before Plan had a single review stays valid
++
++A plan.md that has PM and Architect approval but no Tech-Lead sign-off, because it was reviewed when plan.md needed only those two, stays approved. It is not reopened just to add the third sign-off. A Tech-Lead sign-off that is there must be approved, and tasks.md always needs all three.
+ 
+ #### Veto Authority Matrix
+ 
+@@ -564,7 +583,7 @@
+ | plan.md sets the technical approach, including one taken from the PRD or spec.md | **Architect** | Approach is technically infeasible or violates architectural principles. When a spec.md requirement is the cause, it is changed first, with `/aod.define --revision` |
+ | PRD or spec.md changes feature priority | **PM** | Misaligned with product vision, OKRs, or user needs |
+ | plan.md violates product requirements | **PM** | Technical design doesn't serve user needs or business goals |
+-| tasks.md timeline unrealistic | **Tech-Lead** | Timeline or task breakdown ignores dependencies, capacity constraints, or current completion state |
++| tasks.md timeline unrealistic | **Tech-Lead** (in the `/aod.plan` review, based on the estimate it writes there) | Timeline or task breakdown ignores dependencies, capacity constraints, or current completion state |
+ 
+ **Veto Process**:
+ 1. Agent invokes veto with clear rationale and supporting evidence
+@@ -583,7 +602,7 @@
+ **Level 2: Constitution Arbitration** (<15 minutes)
+ - If no consensus, check Constitution for governing principle
+ - Apply constitutional principle to resolve disagreement
+-- Example: PM wants 2-week timeline, Tech-Lead says 4 weeks → Apply Principle IX (realistic timelines), defer to Tech-Lead's capacity-based estimate
++- Example: PM wants 2-week timeline, Tech-Lead says 4 weeks → Apply Principle XI (Triad Boundaries: the Tech-Lead estimates timelines, the PM does not), defer to Tech-Lead's capacity-based estimate
+ 
+ **Level 3: User Decision** (variable time)
+ - If Constitution doesn't resolve, escalate to user
+@@ -611,7 +630,7 @@
+ |----------|----------|-------|---------|
+ | Architect Baseline | `specs/{feature-id}/architect-baseline.md` | Architect | Current infrastructure state for deployment PRDs, written before drafting |
+ | Research | `specs/{feature-id}/research.md` | `/aod.define` | Findings behind the PRD and spec.md. Plan adds its own section |
+-| Feasibility Check | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Timeline estimate and feasibility review, written at Plan by `/aod.tasks` |
++| Feasibility Check | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Timeline estimate and feasibility review, written in the `/aod.plan` review |
+ | Architect PRD Review | PRD frontmatter, `triad.architect_signoff` | Architect | Verdict and summary of the check of claims about the existing system, whenever the Architect reviews at Define. The full review is in `.aod/results/architect-{NNN}-define.md`, a working file that is not committed and that a later review overwrites |
+ 
+ **Reference**: See `docs/standards/TRIAD_COLLABORATION.md` for comprehensive Triad workflow guide, artifact templates, and practical examples
+@@ -635,7 +654,7 @@
+ 
+ | Stage | Purpose | Primary Command |
+ |-------|---------|-----------------|
+-| **Plan** | Create architecture plan and task breakdown from the approved spec | `/aod.plan` |
++| **Plan** | Create plan.md and tasks.md in one pass from the approved PRD and spec.md, with one review and one owner acceptance | `/aod.plan` |
+ | **Build** | Implement tasks with Architect checkpoints | `/aod.build` |
+ | **Deliver** | Validate against DoD, run retrospective, close feature | `/aod.deliver` |
+ 
+@@ -653,39 +672,37 @@
+ |---------------|------------|-----------|
+ | Discover exit | ICE score + PM validation | PM |
+ | Define exit | PRD and spec sign-off | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier |
+-| Plan: project-plan | Plan sign-off | PM + Architect |
+-| Plan: tasks | Triple sign-off | PM + Architect + Team-Lead |
++| Plan exit | Plan and tasks sign-off | PM + Architect + Team-Lead on plan.md and tasks.md |
+ | Build (continuous) | Architect checkpoints | Architect |
+ | Deliver exit | Definition of Done check | PM + Architect + Team-Lead |
+ | Document (per step) | Human approval | Human (accept/reject/skip per step) |
+ 
+-After the Define sign-off comes the owner's acceptance of the scope (see Owner Decision in Principle XI). It is a recorded decision, not a gate, so the gate counts below leave it out. The tiers table shows it because the tier decides whether Define pauses to ask the owner or records the acceptance without asking.
++After the Define sign-off comes the owner's acceptance of the scope, and after the Plan sign-off the owner's acceptance of the plan (see Owner Decision at Define and Owner Decision at Plan in Principle XI). Both are recorded decisions, not gates, so the gate counts below leave them out. The tiers table shows them because the tier decides whether Define and Plan pause to ask the owner or record the acceptance without asking.
+ 
+ **Invariants**:
+ - PM review of the PRD and spec.md applies to **all tiers**
+-- PM + Architect sign-off on plan.md applies to **all tiers**
+-- Triple sign-off (PM + Architect + Team-Lead on tasks.md) is the **minimum governance floor** for all tiers
++- The Plan gate (PM + Architect + Team-Lead sign-off on plan.md and tasks.md) is the **minimum governance floor** for all tiers
+ - DoD check applies to **all tiers**
+ - Architect build checkpoints apply to **all tiers**
+ - Document stage (human approval per step) applies to **all tiers**
+ 
+ ### Governance Tiers
+ 
+-Three tiers determine which gates are active. Tiers affect only the Discover and Define stages; all other gates are the same in every tier.
+-
+-| Tier | Discover Gate | Define Gate | Plan Gates | Build Gate | Deliver Gate | Document Gate |
++Three tiers determine which gates are active. Tiers affect only the Discover and Define gates and the owner's acceptance pauses at Define and Plan; all other gates are the same in every tier.
++
++| Tier | Discover Gate | Define Gate | Plan Gate | Build Gate | Deliver Gate | Document Gate |
+ |------|---------------|-------------|------------|------------|--------------|---------------|
+-| **Light** | Optional | PM review, no acceptance pause | PM+Arch plan + Triple | On | DoD | Human approval |
+-| **Standard** (default) | On | PM review and acceptance pause | PM+Arch plan + Triple | On | DoD | Human approval |
+-| **Full** | On | PM review, Architect claims review for every PRD type, and acceptance pause | PM+Arch plan + Triple | On | DoD | Human approval |
+-
+-For Infrastructure PRDs, the Architect claims review runs in every tier. Autonomous runs do not pause for acceptance in any tier.
++| **Light** | Optional | PM review, no acceptance pause | PM + Architect + Team-Lead review, no acceptance pause | On | DoD | Human approval |
++| **Standard** (default) | On | PM review and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | On | DoD | Human approval |
++| **Full** | On | PM review, Architect claims review for every PRD type, and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | On | DoD | Human approval |
++
++For Infrastructure PRDs, the Architect claims review runs in every tier. Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner when it resumes at Define with spec.md already written but not yet accepted, and when it is at Plan and finds plan.md and tasks.md approved but not yet accepted, because the owner may have chosen Stop earlier. Under the Light tier the acceptance is still recorded without asking.
+ 
+ **When to use each tier** (gate counts are rows of the Governance Gates table):
+ 
+-- **Light** (6 gates): Solo developers, prototypes, internal tools. Makes the Discover gate optional and drops the acceptance pause at Define. Every other gate stays on, including the PM review of the PRD and spec.md and the governance floor (Triple sign-off + DoD).
+-- **Standard** (7 gates, default): Team projects and production features. All gates active, with an acceptance pause at Define.
+-- **Full** (7 gates): Regulated industries, critical systems, high-risk deployments. Adds the Architect claims review at the Define gate for every PRD type.
++- **Light** (5 gates): Solo developers, prototypes, internal tools. Makes the Discover gate optional and drops the acceptance pauses at Define and Plan. Every other gate stays on, including the PM review of the PRD and spec.md and the governance floor (Plan gate + DoD).
++- **Standard** (6 gates, default): Team projects and production features. All gates active, with an acceptance pause at Define and at Plan.
++- **Full** (6 gates): Regulated industries, critical systems, high-risk deployments. Everything in Standard, plus the Architect claims review at the Define gate for every PRD type.
+ 
+ ### Governance Configuration
+ 
+````
+
+</details>
+
+<details>
+<summary>The same 19 places one by one, old and new wording, to paste by hand</summary>
+
+**1. Principle X. Product-Spec Alignment & Architecture Review**
+
+Old:
+
+````text
+| plan.md | PM + Architect |
+| tasks.md | PM + Architect + Team-Lead |
+````
+
+New:
+
+````text
+| plan.md and tasks.md (Plan) | PM + Architect + Team-Lead |
+
+One exception: an older plan.md that only the PM and Architect had to approve stays approved (see Validation Gates in Principle XI).
+````
+
+**2. Principle X. Product-Spec Alignment & Architecture Review**
+
+Old:
+
+````text
+- ALWAYS get Architect review on plan.md for technical decisions and architecture alignment
+- ALWAYS get PM sign-off on plan.md before creating tasks.md
+- ALWAYS get Architect review on tasks.md for implementation approach
+- ALWAYS get PM sign-off on tasks.md before implementation begins
+- ALWAYS get Team-Lead sign-off on tasks.md for timeline and capacity before implementation begins
+````
+
+New:
+
+````text
+- ALWAYS get PM sign-off on plan.md and tasks.md before implementation begins
+- ALWAYS get Architect sign-off on plan.md and tasks.md, for technical decisions, architecture alignment, and implementation approach, before implementation begins
+- ALWAYS get Team-Lead sign-off on plan.md and tasks.md, for timeline and capacity, before implementation begins (one exception for an older plan.md: see Validation Gates in Principle XI)
+````
+
+**3. Principle X. Product-Spec Alignment & Architecture Review**
+
+Old:
+
+````text
+- **/aod.plan**: Plan stage orchestrator — checks Define's approved spec, then chains project-plan → tasks with governance gates
+````
+
+New:
+
+````text
+- **/aod.plan**: Create plan.md and tasks.md in one pass from the approved PRD and spec.md, with one review by PM, Architect, and Team-Lead and one owner acceptance
+````
+
+**4. Principle XI. SDLC Triad Collaboration, "PRD and Spec Creation Workflow (Triad Collaboration)"**
+
+Old:
+
+````text
+4. **Owner**: Accept, request changes, or stop (see Owner Decision)
+````
+
+New:
+
+````text
+4. **Owner**: Accept, request changes, or stop (see Owner Decision at Define)
+````
+
+**5. Principle XI. SDLC Triad Collaboration, "PRD and Spec Creation Workflow (Triad Collaboration)"**
+
+Old:
+
+````text
+3. **Owner**: Accept, request changes, or stop (see Owner Decision)
+````
+
+New:
+
+````text
+3. **Owner**: Accept, request changes, or stop (see Owner Decision at Define)
+````
+
+**6. Principle XI. SDLC Triad Collaboration, "PRD and Spec Creation Workflow (Triad Collaboration)"**
+
+Old:
+
+````text
+- The PM review runs under every tier. The Tech-Lead does not review at Define; the timeline is estimated at Plan, by `/aod.tasks`
+````
+
+New:
+
+````text
+- The PM review runs under every tier. The Tech-Lead does not review at Define; it writes the timeline estimate at Plan, in the `/aod.plan` review
+````
+
+**7. Principle XI. SDLC Triad Collaboration, "PRD and Spec Creation Workflow (Triad Collaboration)"**
+
+Old:
+
+````text
+**Owner Decision**: once the PRD and spec.md are approved, `/aod.define` shows a summary with the open concerns and asks the owner whether this is the right scope to plan.
+````
+
+New:
+
+````text
+**Owner Decision at Define**: once the PRD and spec.md are approved, `/aod.define` shows a summary with the open concerns and asks the owner whether this is the right scope to plan.
+````
+
+**8. Principle XI. SDLC Triad Collaboration, "PRD and Spec Creation Workflow (Triad Collaboration)"**
+
+Old:
+
+````text
+- Under the Light tier and in autonomous runs the owner is not asked, and `auto-accepted` is recorded
+````
+
+New:
+
+````text
+- Under the Light tier and in autonomous runs the owner is not asked, and `auto-accepted` is recorded (one exception, for `/aod.run`: see Governance Tiers)
+````
+
+**9. Principle XI. SDLC Triad Collaboration, "PRD and Spec Creation Workflow (Triad Collaboration)"**
+
+Nothing is replaced here. Add this new part above the heading `#### Validation Gates`:
+
+````text
+#### Plan Review and Owner Decision
+
+`/aod.plan` writes two files from the approved PRD and spec.md: plan.md (how the feature is built) and tasks.md (the work, in order). The PM, Architect, and Tech-Lead review them as one scope, and the owner accepts the plan once.
+
+**Review Rules**:
+- All three roles review under every tier and for every PRD type, and each signs both files
+- The Tech-Lead writes the agent assignments (`agent-assignments.md`) and the timeline estimate (`feasibility-check.md`) during the review, before giving a verdict
+- When plan.md is already approved, tasks.md is not, and the PRD and spec.md have not changed since, plan.md keeps its text and its sign-offs, and the three roles review and sign only tasks.md, against that plan.md. If a finding that prevents approval can only be settled by changing plan.md, its approval is withdrawn and all three roles review both files
+- The rules at Define for the most severe verdict, the limit of three CHANGES_REQUESTED rounds, and BLOCKED apply here too, to plan.md and tasks.md. An override counts as approved at Plan, but `/aod.deliver` refuses to close the feature while it stands. To clear it, have the files reviewed again with `/aod.plan #NNN --revision`
+
+**Owner Decision at Plan**: once plan.md and tasks.md are approved, `/aod.plan` shows a summary with the estimate and the open concerns and asks the owner whether this is the plan to build.
+- **Accept**: recorded in plan.md as `owner_acceptance`, with the decision `accepted`. Build is next
+- **Request changes**: plan.md and tasks.md are revised and reviewed again, and the owner decides again. A request that changes what the feature delivers goes to `/aod.define #NNN --revision` first
+- **Stop**: the files stay and nothing is recorded. `/aod.plan #NNN` returns to this decision later
+- Under the Light tier and in autonomous runs the owner is not asked, and `auto-accepted` is recorded (one exception, for `/aod.run`: see Governance Tiers)
+- To change the plan later, run `/aod.plan #NNN --revision`. It removes the acceptance, and the files are reviewed and accepted again
+- The acceptance is not a sign-off, and `/aod.build` does not require it; `/aod.run` stops at Plan until it is recorded
+````
+
+**10. Principle XI. SDLC Triad Collaboration, "Validation Gates"**
+
+Old:
+
+````text
+- ✅ Tech-Lead feasibility check with timeline estimate, written and checked by `/aod.tasks`
+````
+
+New:
+
+````text
+- ✅ Tech-Lead feasibility check with timeline estimate. The Tech-Lead writes it in the `/aod.plan` review; one written before Plan had a single review stays valid
+
+A plan.md that has PM and Architect approval but no Tech-Lead sign-off, because it was reviewed when plan.md needed only those two, stays approved. It is not reopened just to add the third sign-off. A Tech-Lead sign-off that is there must be approved, and tasks.md always needs all three.
+````
+
+**11. Principle XI. SDLC Triad Collaboration, "Veto Authority Matrix"**
+
+Old:
+
+````text
+| tasks.md timeline unrealistic | **Tech-Lead** | Timeline or task breakdown ignores dependencies, capacity constraints, or current completion state |
+````
+
+New:
+
+````text
+| tasks.md timeline unrealistic | **Tech-Lead** (in the `/aod.plan` review, based on the estimate it writes there) | Timeline or task breakdown ignores dependencies, capacity constraints, or current completion state |
+````
+
+**12. Principle XI. SDLC Triad Collaboration, "Triad Disagreement Escalation"**
+
+Old:
+
+````text
+- Example: PM wants 2-week timeline, Tech-Lead says 4 weeks → Apply Principle IX (realistic timelines), defer to Tech-Lead's capacity-based estimate
+````
+
+New:
+
+````text
+- Example: PM wants 2-week timeline, Tech-Lead says 4 weeks → Apply Principle XI (Triad Boundaries: the Tech-Lead estimates timelines, the PM does not), defer to Tech-Lead's capacity-based estimate
+````
+
+**13. Principle XI. SDLC Triad Collaboration, "Document Storage Standards"**
+
+Old:
+
+````text
+| Feasibility Check | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Timeline estimate and feasibility review, written at Plan by `/aod.tasks` |
+````
+
+New:
+
+````text
+| Feasibility Check | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Timeline estimate and feasibility review, written in the `/aod.plan` review |
+````
+
+**14. Lifecycle Stages**
+
+Old:
+
+````text
+| **Plan** | Create architecture plan and task breakdown from the approved spec | `/aod.plan` |
+````
+
+New:
+
+````text
+| **Plan** | Create plan.md and tasks.md in one pass from the approved PRD and spec.md, with one review and one owner acceptance | `/aod.plan` |
+````
+
+**15. Governance Gates**
+
+Old:
+
+````text
+| Plan: project-plan | Plan sign-off | PM + Architect |
+| Plan: tasks | Triple sign-off | PM + Architect + Team-Lead |
+````
+
+New:
+
+````text
+| Plan exit | Plan and tasks sign-off | PM + Architect + Team-Lead on plan.md and tasks.md |
+````
+
+**16. Governance Gates**
+
+Old:
+
+````text
+After the Define sign-off comes the owner's acceptance of the scope (see Owner Decision in Principle XI). It is a recorded decision, not a gate, so the gate counts below leave it out. The tiers table shows it because the tier decides whether Define pauses to ask the owner or records the acceptance without asking.
+````
+
+New:
+
+````text
+After the Define sign-off comes the owner's acceptance of the scope, and after the Plan sign-off the owner's acceptance of the plan (see Owner Decision at Define and Owner Decision at Plan in Principle XI). Both are recorded decisions, not gates, so the gate counts below leave them out. The tiers table shows them because the tier decides whether Define and Plan pause to ask the owner or record the acceptance without asking.
+````
+
+**17. Governance Gates**
+
+Old:
+
+````text
+- PM + Architect sign-off on plan.md applies to **all tiers**
+- Triple sign-off (PM + Architect + Team-Lead on tasks.md) is the **minimum governance floor** for all tiers
+````
+
+New:
+
+````text
+- The Plan gate (PM + Architect + Team-Lead sign-off on plan.md and tasks.md) is the **minimum governance floor** for all tiers
+````
+
+**18. Governance Tiers**
+
+Old:
+
+````text
+Three tiers determine which gates are active. Tiers affect only the Discover and Define stages; all other gates are the same in every tier.
+
+| Tier | Discover Gate | Define Gate | Plan Gates | Build Gate | Deliver Gate | Document Gate |
+|------|---------------|-------------|------------|------------|--------------|---------------|
+| **Light** | Optional | PM review, no acceptance pause | PM+Arch plan + Triple | On | DoD | Human approval |
+| **Standard** (default) | On | PM review and acceptance pause | PM+Arch plan + Triple | On | DoD | Human approval |
+| **Full** | On | PM review, Architect claims review for every PRD type, and acceptance pause | PM+Arch plan + Triple | On | DoD | Human approval |
+
+For Infrastructure PRDs, the Architect claims review runs in every tier. Autonomous runs do not pause for acceptance in any tier.
+````
+
+New:
+
+````text
+Three tiers determine which gates are active. Tiers affect only the Discover and Define gates and the owner's acceptance pauses at Define and Plan; all other gates are the same in every tier.
+
+| Tier | Discover Gate | Define Gate | Plan Gate | Build Gate | Deliver Gate | Document Gate |
+|------|---------------|-------------|------------|------------|--------------|---------------|
+| **Light** | Optional | PM review, no acceptance pause | PM + Architect + Team-Lead review, no acceptance pause | On | DoD | Human approval |
+| **Standard** (default) | On | PM review and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | On | DoD | Human approval |
+| **Full** | On | PM review, Architect claims review for every PRD type, and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | On | DoD | Human approval |
+
+For Infrastructure PRDs, the Architect claims review runs in every tier. Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner when it resumes at Define with spec.md already written but not yet accepted, and when it is at Plan and finds plan.md and tasks.md approved but not yet accepted, because the owner may have chosen Stop earlier. Under the Light tier the acceptance is still recorded without asking.
+````
+
+**19. Governance Tiers**
+
+Old:
+
+````text
+- **Light** (6 gates): Solo developers, prototypes, internal tools. Makes the Discover gate optional and drops the acceptance pause at Define. Every other gate stays on, including the PM review of the PRD and spec.md and the governance floor (Triple sign-off + DoD).
+- **Standard** (7 gates, default): Team projects and production features. All gates active, with an acceptance pause at Define.
+- **Full** (7 gates): Regulated industries, critical systems, high-risk deployments. Adds the Architect claims review at the Define gate for every PRD type.
+````
+
+New:
+
+````text
+- **Light** (5 gates): Solo developers, prototypes, internal tools. Makes the Discover gate optional and drops the acceptance pauses at Define and Plan. Every other gate stays on, including the PM review of the PRD and spec.md and the governance floor (Plan gate + DoD).
+- **Standard** (6 gates, default): Team projects and production features. All gates active, with an acceptance pause at Define and at Plan.
+- **Full** (6 gates): Regulated industries, critical systems, high-risk deployments. Everything in Standard, plus the Architect claims review at the Define gate for every PRD type.
 ````
 
 </details>

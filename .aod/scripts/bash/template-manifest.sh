@@ -14,6 +14,8 @@
 #                                          Supports `**` and `*` semantics:
 #                                            `**` matches any sequence (incl. `/`)
 #                                            `*`  matches a single segment (no `/`)
+#   - aod_template_glob_regex              Compile a glob to that regex once, for
+#                                          callers that match many paths.
 #   - aod_template_category_for_path       Resolve a path to its winning category
 #                                          via precedence.
 #   - aod_template_resolve_precedence      Apply ignore > guard > user > scaffold
@@ -149,35 +151,13 @@ aod_template_parse_manifest() {
     return $rc
 }
 
-# -----------------------------------------------------------------------------
-# aod_template_glob_match <pattern> <path>
-# -----------------------------------------------------------------------------
-# Test whether a glob pattern matches a path. Anchored to the full path (no
-# implicit prefix match).
-#
-# Glob semantics (bash 3.2 compatible):
-#   - `**` matches any sequence of characters, including path separators.
-#   - `*`  matches any sequence WITHIN a single path segment (no `/`).
-#   - Literal characters match themselves.
-#
-# Implementation: translate the glob into an anchored extended regex and use
-# bash's `[[ =~ ]]` operator. Bash 3.2 supports `=~` in `[[ ]]` tests; no
-# globstar / extglob required.
-#
-# Arguments:
-#   $1 — glob pattern (relative, repo-rooted)
-#   $2 — path to test (relative, repo-rooted)
-# Return:
-#   0 on match
-#   1 on no match or invalid arguments
-# -----------------------------------------------------------------------------
-aod_template_glob_match() {
+# aod_template_glob_regex <pattern>
+#   Sets AOD_TEMPLATE_GLOB_REGEX to the anchored regex for <pattern>. Returns 1
+#   when <pattern> is empty. Use it to compile a pattern once and match many paths.
+aod_template_glob_regex() {
     local pattern="${1:-}"
-    local path="${2:-}"
-
-    if [ -z "$pattern" ] || [ -z "$path" ]; then
-        return 1
-    fi
+    AOD_TEMPLATE_GLOB_REGEX=""
+    [ -n "$pattern" ] || return 1
 
     # Build a regex from the glob. Process `**` before `*` by using a sentinel
     # for `**` that cannot clash with input (null bytes not representable in
@@ -234,10 +214,44 @@ aod_template_glob_match() {
     done
 
     # Anchor the regex to match the full path.
-    regex="^${regex}\$"
+    AOD_TEMPLATE_GLOB_REGEX="^${regex}\$"
+    return 0
+}
+
+# -----------------------------------------------------------------------------
+# aod_template_glob_match <pattern> <path>
+# -----------------------------------------------------------------------------
+# Test whether a glob pattern matches a path. Anchored to the full path (no
+# implicit prefix match).
+#
+# Glob semantics (bash 3.2 compatible):
+#   - `**` matches any sequence of characters, including path separators.
+#   - `*`  matches any sequence WITHIN a single path segment (no `/`).
+#   - Literal characters match themselves.
+#
+# Implementation: translate the glob into an anchored extended regex and use
+# bash's `[[ =~ ]]` operator. Bash 3.2 supports `=~` in `[[ ]]` tests; no
+# globstar / extglob required.
+#
+# Arguments:
+#   $1 — glob pattern (relative, repo-rooted)
+#   $2 — path to test (relative, repo-rooted)
+# Return:
+#   0 on match
+#   1 on no match or invalid arguments
+# -----------------------------------------------------------------------------
+aod_template_glob_match() {
+    local pattern="${1:-}"
+    local path="${2:-}"
+
+    if [ -z "$pattern" ] || [ -z "$path" ]; then
+        return 1
+    fi
+
+    aod_template_glob_regex "$pattern" || return 1
 
     # Use bash's [[ =~ ]] (available in bash 3.2).
-    if [[ "$path" =~ $regex ]]; then
+    if [[ "$path" =~ $AOD_TEMPLATE_GLOB_REGEX ]]; then
         return 0
     fi
     return 1

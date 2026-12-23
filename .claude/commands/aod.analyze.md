@@ -10,9 +10,11 @@ $ARGUMENTS
 
 Consider the user input before proceeding (if not empty).
 
+`--gate` is how `/aod.plan` calls this command before its review. It changes pass D and Steps 7 to 9 only.
+
 ## Goal
 
-Identify inconsistencies, duplications, ambiguities, and underspecified items across the three core artifacts (`spec.md`, `plan.md`, `tasks.md`) before implementation. This command runs only after `/aod.tasks` has successfully produced a complete `tasks.md`.
+Identify inconsistencies, duplications, ambiguities, and underspecified items across the three core artifacts (`spec.md`, `plan.md`, `tasks.md`) before implementation. This command runs only after `/aod.plan` has written a complete `tasks.md`.
 
 ## Operating Constraints
 
@@ -63,6 +65,10 @@ Load only the minimal necessary context from each artifact:
 
 - Load `.aod/memory/constitution.md` for principle validation
 
+**From the Team-Lead rubric:**
+
+- Section 5 "Delivery work" of `.aod/templates/rubrics/teamlead-review.md`
+
 ### 3. Build Semantic Models
 
 Create internal representations (do not include raw artifacts in output):
@@ -96,6 +102,7 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 
 - Any requirement or plan element conflicting with a MUST principle
 - Missing mandated sections or quality gates from constitution
+- With `--gate`, plan.md or tasks.md without sign-offs is not a finding: they are signed after this check
 
 #### E. Coverage Gaps
 
@@ -110,12 +117,17 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 - Task ordering contradictions (e.g., integration tasks before foundational setup tasks without dependency note)
 - Conflicting requirements (e.g., one requires Next.js while other specifies Vue)
 
+#### G. Delivery Work in Tasks
+
+- Report each checkbox task that does work listed in section 5 of the Team-Lead rubric, judged by the test given there. The recommendation names the command that owns the work. When the rubric names none, it says to list the work as a note under `## After Build`
+- Never report a note without a checkbox
+
 ### 5. Severity Assignment
 
 Use this heuristic to prioritize findings:
 
 - **CRITICAL**: Violates constitution MUST, missing core spec artifact, or requirement with zero coverage that blocks baseline functionality
-- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion
+- **HIGH**: Delivery work in a task (pass G), duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion
 - **MEDIUM**: Terminology drift, missing non-functional task coverage, underspecified edge case
 - **LOW**: Style/wording improvements, minor redundancy not affecting execution order
 
@@ -151,13 +163,17 @@ Output a Markdown report (no file writes) with the following structure:
 
 ### 7. Provide Next Actions
 
+With `--gate`, skip this step: `/aod.plan` acts on the findings itself.
+
 At end of report, output a concise Next Actions block:
 
 - If CRITICAL issues exist: Recommend resolving before `/aod.build`
 - If only LOW/MEDIUM: User may proceed, but provide improvement suggestions
-- Provide explicit command suggestions: e.g., "Run `/aod.clarify` to refine the spec", "Run `/aod.project-plan` to adjust architecture", "Manually edit tasks.md to add coverage for 'performance-metrics'"
+- Provide explicit command suggestions: e.g., "Run `/aod.clarify` to refine the spec", "Run `/aod.plan #NNN --revision` to adjust architecture", "Manually edit tasks.md to add coverage for 'performance-metrics'"
 
 ### 8. Offer Remediation
+
+With `--gate`, skip this step: ask nothing and go to Step 9.
 
 Ask the user: "Would you like me to suggest concrete remediation edits for the top N issues?" (Do NOT apply them automatically.)
 
@@ -173,7 +189,8 @@ ANALYZE_STATUS: <clean|non-clean> (CRITICAL=<n> HIGH=<n> MEDIUM=<n> LOW=<n>)
 - `clean` = zero CRITICAL and zero HIGH findings from Step 4
 - `non-clean` = one or more CRITICAL **or** HIGH findings from Step 4
 - `<n>` values are integer counts derived from the Step 6 "Metrics" block; MEDIUM count included for completeness
-- This line is the machine-readable gate token parsed by `/aod.tasks` Step 6.5 (PLAN-exit gate); it MUST be the last non-blank output line of the run
+- This line is the machine-readable gate token parsed by `/aod.plan` (PLAN-exit gate); it MUST be the last non-blank line of the report
+- With `--gate`, the report is not the end of the run, because `/aod.plan` is still running: do not end your turn here. A message without a tool call ends it, so send the report in the same message as the first tool call of what `/aod.plan` does next
 - If Step 1 aborts (missing artifact), emit: `ANALYZE_STATUS: non-clean (CRITICAL=1 HIGH=0 MEDIUM=0 LOW=0)` and stop
 
 ## Operating Principles

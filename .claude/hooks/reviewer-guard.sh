@@ -14,6 +14,7 @@
 #   1  jq missing                                   -> 2
 #   2  input unreadable / tool_name empty           -> 2
 #   3  read-only session tools                      -> 0
+#      SubagentHandback too: it only delivers the reviewer's own report (Claude Code auto mode)
 #   3a Skill kb-query | aod-lens                    -> 0     3b other Skill -> 2
 #   4  mcp__<server>__<get|list|read|search|view|describe>[_-...] (after the LAST "__") -> 0
 #   5  Edit | NotebookEdit | Agent                  -> 2
@@ -876,7 +877,7 @@ if [ -z "$RG_TOOL" ]; then
 fi
 
 case "$RG_TOOL" in
-    Read|Glob|Grep|ToolSearch|WebFetch|WebSearch|ListAgents|TodoWrite|TaskCreate|TaskUpdate|TaskList|TaskGet)
+    Read|Glob|Grep|ToolSearch|WebFetch|WebSearch|ListAgents|TodoWrite|TaskCreate|TaskUpdate|TaskList|TaskGet|SubagentHandback)
         exit 0
         ;;
     Skill)
@@ -902,7 +903,7 @@ case "$RG_TOOL" in
         ;;
     Edit|NotebookEdit|Agent)
         aod_hook_block "$RG_TOOL is not available to reviewers" \
-            "propose changes in .aod/results/$(rg_agent_label).revision.md"
+            "propose changes in the revision file your prompt names (.aod/results/$(rg_agent_label)[-<suffix>].revision.md)"
         ;;
     Write)
         rg_identity_and_root

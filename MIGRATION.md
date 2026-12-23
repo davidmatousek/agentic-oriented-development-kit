@@ -127,8 +127,7 @@ Copy the "Governance Workflow (MANDATORY)" and "SDLC Triad Workflow" sections to
 | Artifact | Required Sign-offs | Agents to Invoke |
 |----------|-------------------|------------------|
 | PRD and spec.md (Define) | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier | product-manager, architect |
-| plan.md | PM + Architect | product-manager, architect |
-| tasks.md | PM + Architect + Team-Lead | product-manager, architect, team-lead |
+| plan.md and tasks.md (Plan) | PM + Architect + Team-Lead | product-manager, architect, team-lead |
 
 [... rest of governance content ...]
 

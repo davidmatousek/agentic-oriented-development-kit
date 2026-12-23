@@ -226,8 +226,7 @@ After seeding, run the Triad workflow for each feature starting with F-001. Star
 ### Governance Verification
 
 - [ ] `specs/NNN-feature-name/spec.md` contains PM sign-off block
-- [ ] `specs/NNN-feature-name/plan.md` contains PM + Architect sign-off blocks
-- [ ] `specs/NNN-feature-name/tasks.md` contains PM + Architect + Team-Lead sign-off blocks
+- [ ] `specs/NNN-feature-name/plan.md` and `tasks.md` each contain PM + Architect + Team-Lead sign-off blocks
 - [ ] Feature branch follows `NNN-feature-name` format
 - [ ] Each governance gate required approval before proceeding
 ```

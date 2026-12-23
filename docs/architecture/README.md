@@ -20,7 +20,7 @@ Technology choices and justifications
 
 ### 01_system_design/
 High-level system design and component diagrams
-- `README.md` - System architecture overview (auto-scaffolded from plan.md by `/aod.project-plan` after Architect sign-off)
+- `README.md` - System architecture overview (auto-scaffolded from plan.md by `/aod.plan` once the plan is approved)
 - `upstream-sync-architecture.md` - Maintainer-side `user → PLSK` extraction pipeline: directory allow-list, five-layer defense, classification snapshot CI gate (Feature 128); retired-path list maintenance and Step 2b shipping (Feature 225)
 - `downstream-update-architecture.md` - Adopter-side update flow: manifest model, atomicity contract, concurrency model (Feature 129); personalize phase and model settings preview (Feature 208); retired-path removals, quarantine and case renames (Feature 225)
 - Component interaction diagrams
@@ -64,7 +64,7 @@ Environment-specific configurations and documentation
 
 1. **Document Decisions**: Use ADRs for significant technical choices
 2. **Keep Current**: Update docs alongside code changes
-3. **Auto-Scaffold**: `01_system_design/README.md` is auto-generated from plan.md during `/aod.project-plan` approval (Feature 089)
+3. **Auto-Scaffold**: `01_system_design/README.md` is auto-generated from plan.md by `/aod.plan` once the plan is approved (Feature 089)
 4. **Template Variables**: Use `{{TEMPLATE_VARIABLES}}` for project-specific values
 5. **Version Control**: All architecture docs in git
 

@@ -329,7 +329,7 @@ See [downstream-update-architecture.md](../01_system_design/downstream-update-ar
 
 **Purpose**: 18 in-scope AOD command/skill files (11 commands at `.claude/commands/aod.{spec,plan,project-plan,tasks,build,deliver,document,clarify,analyze,define,discover}.md` + 7 skills at `.claude/skills/~aod-{spec,plan,project-plan,build,deliver,define,discover}/SKILL.md`) ship two new H2 sections — `## Common Rationalizations` (2-column markdown table) and `## Red Flags` (markdown bullet list) — that prime the loaded command/skill at invocation time with file-specific shortcut narratives, concrete consequences, and observable-behavior reviewer audit checklists.
 
-**Post-F219 scope** (2026-11-28): Feature 219 deleted the dead `~aod-build` and `~aod-project-plan` skills, so 17 files carried the sections: 12 commands plus 5 skill files (4 `SKILL.md` files and `.claude/skills/aod-deliver/references/edge-cases.md`). The `/aod.build` and `/aod.project-plan` command files keep theirs. The original 18-file set above is kept as the F158 delivery record.
+**Post-F219 scope** (2026-11-28): Feature 219 deleted the dead `~aod-build` and `~aod-project-plan` skills, so 17 files carried the sections: 12 commands plus 5 skill files (4 `SKILL.md` files and `.claude/skills/aod-deliver/references/edge-cases.md`). The `/aod.build` command file and the project-plan command file kept theirs at that time. The original 18-file set above is kept as the F158 delivery record.
 
 **Content-only delta — no new dependencies, no new scripts, no new exit codes**: F158 is strictly additive markdown. Every verification check uses pre-existing POSIX `grep` + `awk` (already hard kit dependencies for AOD scripts). The 4 forward-CI audits documented in [retro.md](../../../specs/158-anti-rationalization-tables/retro.md) use only POSIX BRE + portable `awk` one-liners (NO `-P`, NO `-z`, NO PCRE) — confirmed working on BSD grep (macOS), GNU grep (Linux/CI), and BusyBox per AD-003 / SC-003.
 
@@ -512,7 +512,7 @@ Tools that ship via stack pack `scaffold/` directories (adopter-side), not as te
 
 | Reference File | Purpose | Loaded When |
 |----------------|---------|-------------|
-| `references/governance.md` | Governance gate detection, tiers, rejection handling | Governance cache miss |
+| `references/governance.md` | Governance gate detection, tiers, rejection handling | After each stage skill returns, before its gate is checked |
 | `references/entry-modes.md` | New-idea, issue, resume, status entry handlers | Mode routing |
 | `references/dry-run.md` | Read-only preview handler | `--dry-run` flag |
 | `references/error-recovery.md` | Corrupted state and lifecycle complete handlers | Error or completion |
@@ -526,7 +526,7 @@ Tools that ship via stack pack `scaffold/` directories (adopter-side), not as te
 - Format: JSON (managed via `jq`)
 - Atomicity: Write-then-rename pattern (`write to .tmp`, then `mv`) for crash safety
 - Schema version: `1.0`
-- Governance cache: Verdicts stored in `governance_cache` object to eliminate redundant artifact reads (Feature 030)
+- Governance cache: Verdicts stored in `governance_cache` object (Feature 030). Still written and cleared, but no gate reads it since Feature 212: sign-offs are read from the files
 - Compound helpers: `aod_state_get_multi`, `aod_state_get_loop_context`, `aod_state_get_governance_cache` for incremental reads (Feature 030)
 - Sign-off presence gate: `aod_state_signoff_present` verifies role-tagged `APPROVED` + DoD acknowledgment across spec/plan/tasks at Deliver close (0/1/2 fail-closed; Feature 180, [ADR-015](../02_ADRs/ADR-015-canonical-dod-source.md))
 - See ADR-001 for the design decision behind atomic state management

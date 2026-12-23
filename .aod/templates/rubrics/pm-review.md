@@ -20,7 +20,7 @@ You are the Product Manager reviewing a specification or plan for product alignm
    - Do metrics align with business goals?
 
 4. **Assess Scope and Constraints**
-   - Is the scope small enough to deliver as one feature? (The timeline is estimated later, by /aod.tasks)
+   - Is the scope small enough to deliver as one feature? (The timeline is estimated later, by /aod.plan)
    - Are constraints clearly documented?
    - Are out-of-scope items explicitly listed?
 

@@ -72,7 +72,7 @@ If the current git branch matches a feature pattern (`NNN-*`), display the activ
 ```
 Active Feature: {NNN}-{name}
   spec.md:  {PM approved / not approved / missing}
-  plan.md:  {dual approved / not approved / missing}
+  plan.md:  {approved / not approved / missing}
   tasks.md: {triple approved / not approved / missing}
 ```
 

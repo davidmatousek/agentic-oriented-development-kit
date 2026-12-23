@@ -386,4 +386,20 @@ The **Consolidate Define** feature (PR #263, branch `211-consolidate-define`) fo
 
 ---
 
+## Feature 212 Additions (2026-12-22)
+
+The **Consolidate Plan** feature (PR #273, branch `212-consolidate-plan`) folds the two separate Plan steps into `/aod.plan`, which now writes plan.md and tasks.md, has them reviewed once by PM, Architect and Team-Lead, and asks the owner once. It is mostly prompt text, with small guard changes and **no deployment surface**:
+
+- **Retired files**: `.claude/commands/aod.project-plan.md` and `.claude/commands/aod.tasks.md` are removed and listed in `.aod/retired-paths.txt`. `/aod.update` removes unchanged copies from adopter projects and keeps edited ones for review (Feature 225).
+- **Script changes**: `.aod/scripts/bash/setup-plan.sh` now keeps an existing plan.md instead of copying the template over it, so a resumed run does not lose it. `.aod/scripts/bash/check-prerequisites.sh` error messages name `/aod.plan`.
+- **Makefile**: the `tasks` target is gone, and `plan` and `review-plan` name the new flow. `Makefile` is `merge`, so `/aod.update` does not overwrite it; adopters make this edit by hand.
+- **Hook change**: `.claude/hooks/reviewer-guard.sh` now allows `SubagentHandback`, the tool that returns a reviewer's report in Claude Code auto mode. Before, the guard refused it and the report did not arrive. Not yet seen live: whether `return-check.sh` checks a report that arrives this way.
+- **CI changes (`manifest-coverage.yml`)**: the `enforcement-tests-bash32` job runs one more suite (`tests/unit/plan_scope.test.sh`), 14 in all. No new job or package. Two suites that the job already runs changed (`tests/unit/reviewer-guard.test.sh`, `tests/unit/delivery-cost.test.sh`). The other changed suites (`define_governance_artifacts.test.sh`, `producer_rubric_preload.test.sh`, `revision_iteration_cap.test.sh`, `signoff_present.bats`, `analyze_gate.bats`) are not run by any workflow, so run them locally.
+- **Known limit**: when plan.md and tasks.md share a review, the delivery cost row counts each Plan review round twice (#265).
+- **No new prerequisites, secrets, environment variables, services, Docker or deployment-environment changes.** `01_Local`, `02_Staging` and `03_Production` READMEs were intentionally left unchanged.
+
+**Adopter action**: run `/aod.update` (twice if the installed updater predates Feature 225), then make the hand edits, including the constitution, listed in `docs/guides/DOWNSTREAM_UPDATE.md` -> "Release Notes — One-pass Plan (#212)". PRD: `docs/product/02_PRD/212-consolidate-plan-2026-12-22.md`. Spec and evidence: `specs/212-consolidate-plan/`.
+
+---
+
 **Maintained By**: DevOps Agent

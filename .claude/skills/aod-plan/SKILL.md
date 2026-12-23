@@ -1,47 +1,43 @@
 ---
 name: aod-plan
-description: "Plan stage orchestrator that checks Define's approved spec, then runs the Plan sub-steps (project-plan → tasks) in sequence with governance gates. Stops on rejection, continues through approvals. Use this skill when you need to run the full Plan stage, navigate planning sub-steps, or resume after a rejection."
+description: "Internal skill invoked by /aod.plan to open the feature branch and to draft or revise plan.md, its design files and tasks.md. Do NOT invoke directly — use /aod.plan instead, which chooses the path and handles review, sign-offs and owner acceptance."
 user-invocable: false
 ---
 
-# Plan Stage Orchestrator Skill
+# Plan: Branch and Drafting
 
-## Purpose
+Open the feature's branch, then write plan.md (how it is built) and tasks.md (the work, in order) from the approved PRD and spec.md.
 
-Orchestrates the full Plan stage: it checks that `/aod.define` left an approved spec, then runs project-plan → tasks in sequence. After each sub-step completes and its governance review passes (APPROVED), the orchestrator automatically advances to the next sub-step. If any review returns CHANGES_REQUESTED or BLOCKED, the orchestrator stops and reports the rejection so the user can fix and re-run `/aod.plan` to resume.
+`/aod.plan` calls this skill in the main session. It has already checked the PRD and spec.md and chosen the path. It also owns the review, the sign-offs and `owner_acceptance`. Leave those to it, except for withdrawing an approval in Step 2.
 
-With 1M context, all three artifacts and their reviews fit comfortably in a single session.
+**What the command passes**: the path, the issue number, the specs directory, the PRD path or `none`, which of the PRD and spec.md changed since the plan was written, their current fingerprints, the feedback, the owner's words, and whether `--autonomous` and `--orchestrated` were given. With `--autonomous`, ask nothing.
 
-## How It Works
+In this file `{number}` is the issue number without leading zeros, `{NNN}` is the same number padded to three digits, `{dir-name}` is the name of the specs directory, and `{specs_dir}` is `specs/{dir-name}`.
 
-### Step 1: Determine Feature Context
+## What each path does
 
-0. **Enforcement notice** (non-blocking, always exits 0; skip when the script is absent; skip when `/aod.plan` already printed it this run): `[ -f .aod/scripts/bash/enforcement-check.sh ] && bash .aod/scripts/bash/enforcement-check.sh --notice`. Show its output as is.
-1. **Resolve NNN**: get the branch (`git branch --show-current`). On a `{NNN}-*` branch, NNN comes from the branch, and an argument that names another number stops the run. Otherwise take it from the argument: `#NNN`, a bare number, or `PRD: NNN - topic`. Pad it to three digits (`#5` is `005`). With neither, stop and ask for `/aod.plan #NNN`.
-2. **Match the specs directory**: list `specs/{NNN}-*/`. `{dir-name}` below is the name of the single match, and the branch takes exactly that name. Feature branches are mandatory, so do not ask before creating one.
+Every path starts with Step 1. "Scope changed" means that the command named the PRD or spec.md as changed.
 
-   On `main` with one directory, first judge the pair (Step 4, Approval checks). When it is not approved, stop with the message given there; when spec.md is missing, stop as for 0 directories. Both come before any branch, push or label change.
+| Path | plan.md | tasks.md |
+|---|---|---|
+| Full plan (P4) | draft | draft |
+| Tasks only (P5) | leave unchanged, byte for byte; only an old `owner_acceptance` goes (Step 2), and a spec finding adds `planned_from` (4.6 of the command) | draft; when it exists, keep it and apply the feedback |
+| Tasks only (P5), scope changed | bring in line | bring in line; draft when missing |
+| Resume (P6) | keep it, apply the feedback, bring it in line when the scope changed; draft when it is still the empty template | the same; draft when missing |
+| Revise (P3, P7 Revise, Request changes) | apply the feedback, bring it in line when the scope changed | the same |
+| Keep (P7) | Step 1, then write the current `planned_from` to each of the two files that has the key. Change nothing else | |
+| Branch only (P8, P9) | Step 1 only | |
 
-   | On | Directories | Action |
-   |----|-------------|--------|
-   | `main` | 1 | `git checkout -b {dir-name}`; if that branch already exists, `git checkout {dir-name}` |
-   | `main` | 0 | Stop: `No spec for #NNN. Run /aod.define #NNN.` |
-   | `main` | 2+ | Stop and list them; create no branch |
-   | feature branch | 1, same name | Continue |
-   | feature branch | 1, other name | Stop, name both, and print the fix |
-   | feature branch | 2+ | Stop and list them |
-   | feature branch | 0 | Stop: run `/aod.define #NNN` |
+Work on plan.md first (Step 3), then on tasks.md (Step 4). A file that exists is revised (Step 5), never drafted over. When it cannot be read, stop, and name the file and the problem.
 
-   `main` here is the repository's default branch (`aod_default_branch` in `aod-config.sh`), and a feature branch is `{NNN}-*`. On any other branch or a detached HEAD, stop and create nothing: `Check out {default branch} or the feature's branch, then run /aod.plan #NNN again.`
+## Step 1: Open the branch
 
-   Before the `main`, 0 stop, look for an existing `{NNN}-*` branch (`git branch -a --list "{NNN}-*" "*/{NNN}-*"`). When there is one, the message names it first: `Branch <name> exists. Check it out and run /aod.plan again.` A feature whose files are committed on its branch has no directory on `main`, and `/aod.define` there would start it over.
+**With `--orchestrated`**: when on the default branch, check out `{dir-name}`, as in item 1 below. Do nothing else in this step: `/aod.run` has set the PR mode and takes care of the PR and the issue.
 
-   The fix for a name mismatch is a choice of two commands. Print both and run neither:
-   - rename the directory: `git mv specs/<dir> specs/<branch>` (`mv` when it is not committed yet)
-   - rename the branch: `git branch -m <dir>`
+**Otherwise**:
 
-   When the branch is already pushed, recommend renaming the directory: `git branch -m` renames neither the remote branch nor its PR.
-3. **Pin the PR mode, then open Draft PR**: After creating the branch, resolve and pin the `pr_per_cycle` mode (both modes write the pin), then push and open a draft PR so work is visible early:
+1. **Branch**: on the default branch, run `git checkout -b {dir-name}`, or `git checkout {dir-name}` when that branch exists, locally or on the remote. Feature branches are mandatory, so do not ask. When git refuses because of local changes, print its message, then `Commit or move the files git names, then run /aod.plan #{number} again.`, and stop.
+2. **PR mode and draft PR**: when this run created the branch, resolve and pin the `pr_per_cycle` mode (both modes write the pin), then push and open a draft PR so that work is visible early:
    ```bash
    source .aod/scripts/bash/aod-config.sh
    PR_MODE=$(aod_pr_mode "{dir-name}")   # single|split; rc 4 = invalid config (interactive: warns and uses split)
@@ -52,8 +48,8 @@ With 1M context, all three artifacts and their reviews fit comfortably in a sing
      --title "{NNN}: {Feature Name}" \
      --body "Draft PR for feature {NNN}. Opened automatically at plan stage."
    ```
-   If `gh` is unavailable, skip silently (graceful degradation). Store the PR number for later use.
-   If you are already on a feature branch (for example a re-run) and `.aod/pr-mode/{NNN}` is missing, resolve and write the pin there and commit it as `chore({NNN}): pin pr_per_cycle=<mode>` with the trailer `Co-Authored-By: Claude <noreply@anthropic.com>`. `aod_pr_mode` writes a pin only when HEAD is the `{NNN}-*` feature branch, never on `main` or an unrelated branch.
+   Without `gh`, leave out the PR.
+   When the branch existed already and `.aod/pr-mode/{NNN}` is missing, only resolve the mode as above, and commit the pin as `chore({NNN}): pin pr_per_cycle=<mode>` with the trailer `Co-Authored-By: Claude <noreply@anthropic.com>`. `aod_pr_mode` writes a pin only when HEAD is the `{NNN}-*` feature branch.
 <!-- pr_per_cycle:single -->
    #### Draft PR body (single mode)
 
@@ -67,9 +63,8 @@ With 1M context, all three artifacts and their reviews fit comfortably in a sing
 
    <!-- aod:pr_per_cycle=single -->"
    ```
-   Under `/aod.run` this step is not reached (aod-run invokes the sub-commands directly), so no plan-time PR exists. In single mode the PR is created by `/aod.deliver`.
 <!-- /pr_per_cycle:single -->
-4. **Move the stage**: read the issue's current label:
+3. **Move the stage**: read the issue's current label:
    ```bash
    gh issue view "$((10#{NNN}))" --json labels --jq '[.labels[].name | select(startswith("stage:"))][0] // ""'
    ```
@@ -79,146 +74,112 @@ With 1M context, all three artifacts and their reviews fit comfortably in a sing
    ```
    Otherwise leave the issue as it is. Without `gh`, skip silently.
 
-### Step 2: Read Artifact States
+## Step 2: Withdraw the approval
 
-For each artifact (spec.md, plan.md, tasks.md), determine its approval status:
+On every path except Keep and Branch only, right after Step 1 and also when nothing will change:
 
-1. **Check file existence** — if file cannot be read (missing, permissions, encoding), treat as "does not exist"
-2. **Parse YAML frontmatter** — extract the `triad:` block between `---` delimiters
-3. **Extract sign-off status** — read `triad.{role}_signoff.status` for the required reviewers
+1. Remove the `owner_acceptance` key from plan.md if it has one, also when plan.md will not be reviewed.
+2. In each file that will be reviewed, set the status of every approved sign-off (`APPROVED`, `APPROVED_WITH_CONCERNS`, `BLOCKED_OVERRIDDEN`) to `null`. Keep its other keys, `rounds` and `notes` included, and give each key its own line. Leave any other status, and a sign-off that is only `null`, as it is. Do tasks.md first: Build reads its sign-offs.
 
-### Step 3: Evaluate Frontmatter (with error handling)
+Both files will be reviewed, except on Tasks only without a changed scope: there it is tasks.md alone. If the run stops halfway, Build then finds the files not approved, and the next run reviews them.
 
-For each artifact file, apply these rules in order:
+## Step 3: Draft plan.md
 
-1. **File does not exist** → status = `missing`
-2. **File exists but has no `---` frontmatter delimiters** → status = `not_approved`, emit: "Note: {file} has no frontmatter. Running {sub-step} for review."
-3. **File has frontmatter but no `triad:` key** → status = `not_approved`, emit: "Note: {file} frontmatter missing triad block. Running {sub-step} for review."
-4. **`triad:` exists but required sign-off field is null or missing** → status = `not_approved`
-5. **Sign-off status is not a recognized value** → status = `not_approved`, emit: "Warning: Unexpected status '{value}' in {file}. Re-running {sub-step}."
-6. **YAML parse error** → status = `not_approved`, emit: "Warning: Could not parse frontmatter in {file}. Re-running {sub-step}."
+1. **Start**: when plan.md does not exist, run `bash .aod/scripts/bash/setup-plan.sh --json`. It copies the template to `IMPL_PLAN`. Never run it for a plan.md that exists.
+2. **Frontmatter**: put `planned_from` at the top with the first write ([below](#planned_from)).
+3. **Read** spec.md, the PRD, `{specs_dir}/research.md` and `.aod/memory/constitution.md`. Take the owner's words and the feedback into account.
+4. **Fill the template**: Technical Context (write `NEEDS CLARIFICATION` for what is open), Constitution Check, project structure with real paths.
+5. **Settle the open questions.** Answer small ones directly. Start research agents, in parallel, only for large questions that do not depend on each other. Write each answer as decision, rationale and alternatives considered under `## Plan research` in research.md. Leave the rest of that file unchanged. When the section exists, update only that section.
+6. **Write the design files that apply**, in `{specs_dir}`:
+   - `data-model.md` when the feature has data: entities, fields, relationships, validation rules, state changes.
+   - `contracts/` when the feature has interfaces, in the form that fits them.
+   - `quickstart.md`: how to try the finished feature.
+7. **Check the constitution again** against the design. Justify a violation in Complexity Tracking.
 
-For spec.md, these notes end with "Define has to review it." instead of their last sentence.
-
-**Recognized approved statuses**: `APPROVED`, `APPROVED_WITH_CONCERNS`, `BLOCKED_OVERRIDDEN`
-
-An `APPROVED_WITH_CONCERNS` artifact advances the loop, but its concerns must still be addressed before delivery.
-
-### Step 3b: Read Governance Tier
-
-Read `.aod/memory/constitution.md` and extract the governance tier:
-
-1. Look for the `## Governance Tiers` section
-2. Find the configuration block: `governance:` → `tier:` value
-3. Valid values: `light`, `standard`, `full`
-4. If not found or invalid: default to `standard`
-
-**Tier selects the Step 4 table.**
-
-### Step 4: Apply Decision Table
-
-Read the table from top to bottom. The first matching row wins.
-
-**Standard and Full tiers** (default behavior):
-
-| spec.md exists? | spec PM approved? | plan.md exists? | plan dual-approved? | tasks.md exists? | tasks triple-approved? | Action |
-|-----------------|-------------------|-----------------|---------------------|------------------|------------------------|--------|
-| No | — | — | — | — | — | Stop: run `/aod.define #NNN` |
-| Yes | No | — | — | — | — | Stop: run `/aod.define #NNN` |
-| Yes | Yes | No | — | — | — | Invoke `/aod.project-plan` |
-| Yes | Yes | Yes | No | — | — | Invoke `/aod.project-plan` (needs dual sign-off) |
-| Yes | Yes | Yes | Yes | No | — | Invoke `/aod.tasks` |
-| Yes | Yes | Yes | Yes | Yes | No | Invoke `/aod.tasks` (needs triple sign-off) |
-| Yes | Yes | Yes | Yes | Yes | Yes | Report "Plan stage complete" |
-
-**Light tier** (reduced gates):
-
-| spec.md exists? | plan.md exists? | plan dual-approved? | tasks.md exists? | tasks triple-approved? | Action |
-|-----------------|-----------------|---------------------|------------------|------------------------|--------|
-| No | — | — | — | — | Stop: run `/aod.define #NNN` |
-| Yes, not approved | — | — | — | — | Stop: run `/aod.define #NNN` |
-| Yes | No | — | — | — | Invoke `/aod.project-plan` |
-| Yes | Yes | No | — | — | Invoke `/aod.project-plan` (needs dual sign-off) |
-| Yes | Yes | Yes | No | — | Invoke `/aod.tasks` |
-| Yes | Yes | Yes | Yes | No | Invoke `/aod.tasks` (needs triple sign-off) |
-| Yes | Yes | Yes | Yes | Yes | Report "Plan stage complete" |
-
-**Full tier** uses the same table as Standard.
-
-**Approval checks per artifact**:
-- **spec.md** (all tiers): "spec PM approved?" and the Light table's `not approved` judge the pair, the PRD and spec.md together. `triad.pm_signoff.status` is approved in spec.md and in the PRD, and so is the PRD's `triad.architect_signoff.status` if it has one. The PRD is the file named in spec.md's `prd_reference`; when that key or file is missing, check spec.md alone. A `Stop:` for an unapproved pair says why before the command: `The PRD and spec of #NNN are not approved yet: {reviewer} {asked for changes | blocked it | has not reviewed the current text}. Run /aod.define #NNN, then /aod.plan.`
-- **plan.md**: `triad.pm_signoff.status` AND `triad.architect_signoff.status` are both approved
-- **tasks.md**: `triad.pm_signoff.status` AND `triad.architect_signoff.status` AND `triad.techlead_signoff.status` are all approved
-
-**Invariant**: Triple sign-off on tasks.md is the governance floor for ALL tiers, including Light.
-
-### Step 5: Execute Orchestration Loop
-
-Based on the decision table, determine the **starting sub-step** (the first one that needs work). Then run sub-steps in sequence, advancing automatically on approval.
-
-**Loop logic**:
-
-1. **Invoke the current sub-step** using the Skill tool (`aod.project-plan` or `aod.tasks`). A `Stop:` action invokes nothing: print it and end.
-2. **After the sub-step completes**, check the governance outcome:
-   - **APPROVED** (or APPROVED_WITH_CONCERNS): Display a brief progress line, then **re-read artifact states** (Step 2) and **re-apply the decision table** (Step 4) to determine the next sub-step. Continue the loop.
-   - **CHANGES_REQUESTED or BLOCKED**: **Stop the loop.** Display the rejection details. When the sub-step printed its own `Next:` and `Then:` lines (the `spec:` stop of `/aod.project-plan`), repeat those; otherwise instruct the user to fix the issues, then re-run `/aod.plan` to resume.
-3. **If the decision table returns "Plan stage complete"**: Exit the loop and display:
+**Spec findings.** In any step, a question or violation may be one that only the PRD or spec.md can settle: a requirement cannot be built, is scoped wrongly, or is wrong about the existing system. Then keep the drafts, stop, and return these findings to the command as spec findings. It ends the run (its 4.6). When any other violation cannot be justified, or another `NEEDS CLARIFICATION` is still open, stop before the review:
 
 ```
-PLAN STAGE COMPLETE
-
-All artifacts approved:
-- spec.md: PM sign-off ✓
-- plan.md: PM + Architect sign-off ✓
-- tasks.md: PM + Architect + Team-Lead sign-off ✓
-
-Next: Run /aod.build to start implementation.
+Stopped: {what}. The files are saved but not reviewed.
+Fix it in {file} and run /aod.plan #{number}, or answer here: /aod.plan #{number} {your answer}
 ```
 
-**Progress display between sub-steps**:
+**Rubric check.** Check plan.md against `.aod/templates/rubrics/architect-review.md`, sections 1 to 4, and fix what falls short before you draft tasks. Do NOT apply the Architect's strategic-veto authority (BLOCKED status decisions). That belongs to the reviewer.
 
-After each approved sub-step, display a brief status line before advancing:
+## Step 4: Draft tasks.md
 
+Read plan.md, spec.md and the design files that exist. Use `.aod/templates/tasks-template.md` as the structure and the owner's words as context. Do not take tasks or structure from the tasks.md of an earlier feature: some of those contain delivery work.
+
+Replace the template's frontmatter with `planned_from` ([below](#planned_from)). Keep the Definition of Done block and the `<!-- DOD-ACK -->` line as they are, and replace every sample task.
+
+### Structure
+
+Organize tasks by user story so each story can be implemented and tested independently. Every requirement and story of spec.md has a task, and no task adds scope.
+
+- **Phases**: Setup, then Foundational (what all stories need), then one phase for each user story in priority order, then Polish.
+- **A story phase** has its goal, how to test it on its own, and its tasks in the order tests, models, services, endpoints, integration. An entity or interface that serves several stories goes in the earliest of them, or in Setup or Foundational.
+- **Tests** only when the spec or the owner asks for them. Then the test for a contract comes before the code.
+- **After the phases**: the dependencies and order of the stories, examples of what can run in parallel, and an implementation strategy that starts with the smallest useful part.
+
+### Task format
+
+Build and its scripts read these lines:
+
+```text
+- [ ] {ID} [P] [RO] [US1] {what to do, with the exact file path}
 ```
-✓ spec.md — PM approved. Advancing to project-plan...
-```
-```
-✓ plan.md — PM + Architect approved. Advancing to tasks...
-```
 
-Re-read artifact states after each sub-step. Do NOT assume the next sub-step — the decision table handles edge cases (e.g., plan.md exists but lost dual approval).
+- **ID**: `T001`, `T002` and so on, in the order of execution.
+- **`[P]`**: only when the task can run in parallel. It changes other files than the tasks beside it and does not depend on an unfinished one.
+- **`[RO]`**: on every review, checkpoint, verification, diagnosis and test-run task. Its only output is a results file. Work for product-manager, architect, team-lead or code-reviewer is always `[RO]`. A task that changes any other file never is, and goes to another agent.
+- **`[US1]`**: the story, on every task in a story phase and nowhere else.
+- **Description**: one piece of work for one agent, clear enough to do without more context.
 
-## Edge Cases
-
-### No PRD exists
-If the feature has neither a PRD (no `docs/product/02_PRD/{NNN}-*.md`) nor a spec.md, warn:
-```
-No PRD and no spec found for this feature.
-
-The Plan stage requires both as input. Run /aod.define #NNN first to create them,
-then return to /aod.plan #NNN.
+```text
+Right: - [ ] T012 [P] [US1] Create the User model in src/models/user.py
+Right: - [ ] T020 [RO] [US1] Architect checkpoint: review the User model and service
+Wrong: - [ ] T012 [US1] Create the model     (no file path)
+Wrong: - [ ] [US1] T012 Create the User model in src/models/user.py     (label before the ID)
 ```
 
-### Direct sub-command invocation
-The orchestrator does not block direct invocation of `/aod.project-plan` or `/aod.tasks`. Those commands work independently — the orchestrator is a convenience layer, not a gatekeeper.
+### Where the tasks end
 
-### Re-run after rejection
-If a governance gate rejects (e.g., PM requests changes to plan.md), the user fixes issues and re-runs `/aod.plan`. The orchestrator detects the missing/rejected sign-off and re-invokes the correct sub-step, then continues the loop from there.
+Tasks end where Build ends. `.aod/templates/rubrics/teamlead-review.md`, section 5, lists the delivery work that no task may do and says how to judge it. Work after Build that no command does goes under `## After Build`, as notes without checkboxes. Do not list what a command does anyway, such as merging the PR. Leave the section out when there is nothing to list.
 
-### Mid-stage resume
-If the user previously completed spec.md and plan.md (both approved) and runs `/aod.plan`, the orchestrator skips directly to `/aod.tasks` — it only runs what's needed.
+### Checks
 
-## Integration
+1. **Format**: this prints nothing when every checkbox line has the right form:
+   ```bash
+   grep -nE '^[[:space:]]*- \[[ xX]\]' {specs_dir}/tasks.md | grep -vE '^[0-9]+:- \[[ xX]\] T[0-9]{3,}[a-z]? (\[P\] )?(\[RO\] )?(\[US[0-9]+\] )?[^[ ]'
+   ```
+   Then read the tasks once for missing file paths and story labels.
+2. **Rubric**: check tasks.md against `.aod/templates/rubrics/teamlead-review.md`, sections 1 to 5, and fix what falls short. There are no assignments yet, so for section 2 check that each task fits one agent. Do NOT apply the Team-Lead's strategic-veto authority (NOT_FEASIBLE or BLOCKED status decisions). That belongs to the reviewer.
 
-### Reads
-- `specs/{NNN}-*/spec.md` — check existence and PM sign-off
-- `specs/{NNN}-*/plan.md` — check existence and dual sign-off
-- `specs/{NNN}-*/tasks.md` — check existence and triple sign-off
-- `docs/product/02_PRD/{NNN}-*.md` — check PRD existence (edge case)
+## Step 5: Revise
 
-### Invokes (in sequence, advancing on approval)
-- `/aod.project-plan` — when plan needs creation or dual approval
-- `/aod.tasks` — when tasks need creation or triple approval
+This applies to every change to a file that exists, also when the command changes the files after a review round.
 
-### Updates
-- On the first run: the feature branch, `.aod/pr-mode/{NNN}`, the draft PR, the issue's stage label and BACKLOG.md (Step 1). The sub-commands write plan.md and tasks.md.
+- **Change only what is affected** by the feedback, the owner's words or the changed scope. Keep the rest as it is, sign-offs included.
+- **Feedback**: leave out what the text already answers, and what a line starting with `Owner decision:` settles. Only the owner writes such a line.
+- **Changed scope**: go through the PRD and spec.md requirement by requirement. Work in what is new or different, and take out what is gone.
+- **Keep the files in agreement.** A change to the approach, a design file or a requirement is made in plan.md, in the design file and in the tasks. An answer to a technical question goes under `## Plan research`.
+- **Finished tasks** (`[X]`) keep their ID, check mark and text. Rework gets a new task with the next free ID. Unfinished tasks that are no longer needed are removed. No ID is used twice, not even that of a removed task.
+- **Missing parts** of an unfinished draft are added by the rules of Steps 3 and 4.
+
+Then run the checks again for each file you changed: the constitution and rubric checks of Step 3 for plan.md, the checks of Step 4 for tasks.md. After a review round, the command handles a check that still fails, not the stop of Step 3.
+
+## `planned_from`
+
+Says which text the file was written for:
+
+```yaml
+planned_from: {prd: {fingerprint}, spec: {fingerprint}}
+```
+
+Take both values from the command. Write the key above `triad:` in each of the two files this run drafts or revises:
+
+- **Draft**: with the first write.
+- **Revision**: as the last edit, after you have compared the file with the current PRD and spec.md. If the run stops earlier, the old value shows that the file is behind.
+
+## Report
+
+Check that plan.md and tasks.md both exist. A missing file is an error: stop and name it. Then return to the command with one line for each change, naming the file, and any feedback you could not work in. On Tasks only, that includes feedback that needs a change to plan.md.

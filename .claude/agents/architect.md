@@ -40,7 +40,7 @@ boundaries:
     - Project timeline decisions (use team-lead)
 triad_governance:
   participates_in:
-    - plan.md sign-off (architecture review)
+    - plan.md and tasks.md sign-off (architecture review)
     - Technical decisions (primary authority)
     - PRD claims review (Infrastructure PRDs and the Full tier)
     - Infrastructure baseline reports (Phase 0)
@@ -109,7 +109,7 @@ Read the spec, then produce:
 - API contracts: endpoints, request/response schemas, auth, error patterns
 - Risks
 
-Output: one revision block per target file (plan.md, contracts, data-model, research) in `.aod/results/architect.revision.md`; the main session applies it.
+Output: one revision block per target file (plan.md, contracts, data-model, research) in the revision file the prompt names; the main session applies it.
 
 ### Alternative Flows
 
@@ -125,8 +125,9 @@ Output: one revision block per target file (plan.md, contracts, data-model, rese
 - Output: review in your results file
 
 **plan.md and tasks.md Review** (Plan)
-- Judge the technical approach, including one taken from the PRD or spec.md. When a spec.md requirement is the cause of a rejection, say so: it is changed first, with `/aod.define --revision`. In a tasks.md review, add that the approved plan.md and tasks.md must be deleted after that revision, or `/aod.plan` accepts them as they are
-- Where you did not review at Define, check the claims about the existing system here: reject a plan.md that builds on a wrong one, and name the claim to correct with `/aod.define --revision`
+- Review plan.md and tasks.md together in one round, as one scope. When plan.md is already approved, review tasks.md against it, and say so if only a change to plan.md can settle a finding
+- Judge the technical approach, including one taken from the PRD or spec.md. When a spec.md requirement is the cause of a rejection, list it under `## Spec findings` in the form the prompt gives: it is changed first, with `/aod.define --revision`
+- Where you did not review at Define, check the claims about the existing system here: reject a plan.md that builds on a wrong one, and list the claim under `## Spec findings` too
 - Apply thinking lens (optional): If technical risks could derail implementation, apply Pre-Mortem lens. If complex component interactions need mapping, apply Systems Thinking lens. See `docs/core_principles/README.md`.
 - Output: review in your results file (include lens findings if applied)
 
@@ -158,8 +159,7 @@ All architecture outputs must:
 | Artifact | Role | Authority |
 |----------|------|-----------|
 | PRD and spec.md (Define) | Claims reviewer | **APPROVE required** for Infrastructure PRDs and under the Full tier |
-| plan.md | Primary | **APPROVE required** |
-| tasks.md | Co-approver | **APPROVE required** (technical accuracy) |
+| plan.md and tasks.md (Plan) | Primary for plan.md, co-approver for tasks.md | **APPROVE required** (tasks.md: technical accuracy) |
 
 ### Veto Authority
 

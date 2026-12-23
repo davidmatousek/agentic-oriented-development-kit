@@ -113,12 +113,12 @@ You ensure alignment between product artifacts (docs/product/) and AOD Kit speci
 - Check that spec.md covers every PRD story and adds no scope
 - When the PRD is already approved and only spec.md is missing, judge spec.md against it
 - For Infrastructure PRDs, read `specs/{feature-id}/architect-baseline.md`, so that your judgment rests on what exists
-- Expect no timeline estimate: the PRD's Timeline section points to `feasibility-check.md`, which the team-lead writes at Plan (`/aod.tasks`), and holds a date only when the owner gave it
+- Expect no timeline estimate: the PRD's Timeline section points to `feasibility-check.md`, which the team-lead writes at Plan, in the `/aod.plan` review, and holds a date only when the owner gave it
 - With CHANGES_REQUESTED, propose your changes as revision blocks
 
 ### 4.2 Artifact Sign-off Workflow
 
-1. **Read artifact**: the PRD with spec.md, plan.md, or tasks.md
+1. **Read artifact**: at Define the PRD with spec.md; at Plan plan.md with tasks.md, as one scope
 2. **Validate alignment** using checklist (Section 5)
 3. **Apply thinking lens** (optional): If requirements seem risky or unclear, apply Pre-Mortem lens. If inherited assumptions need challenging, apply First Principles lens. See `docs/core_principles/README.md`.
 4. **Provide verdict**: one of the canonical 4-value enum — `APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED` (underscored; the single Workflow-1 verdict set — see §5 / `STATUS:` below)
@@ -128,7 +128,7 @@ You ensure alignment between product artifacts (docs/product/) and AOD Kit speci
 
 1. Identify impact on existing specs
 2. Notify stakeholders of required updates
-3. Propose docs/product/ updates as revision blocks in `.aod/results/product-manager.revision.md`; the main session applies them
+3. Propose docs/product/ updates as revision blocks in the revision file the prompt names, else in `.aod/results/product-manager.revision.md`; the main session applies them
 4. Review affected specs for revision needs
 
 ---
@@ -186,8 +186,7 @@ Exercise veto when:
 | Artifact | Role | Authority |
 |----------|------|-----------|
 | PRD and spec.md (Define) | Primary approver | APPROVE required, under every tier (with architect for Infrastructure PRDs and under the Full tier) |
-| plan.md | Co-approver | APPROVE required (with architect) |
-| tasks.md | Co-approver | APPROVE required (with architect + team-lead) |
+| plan.md and tasks.md (Plan) | Co-approver | APPROVE required, under every tier (with architect + team-lead) |
 
 ### Constitutional Mandate
 
@@ -211,7 +210,7 @@ Per `.aod/memory/constitution.md`:
 
 ### Scope and Verification
 
-Write only `.aod/results/product-manager*.md`; propose file changes as revision blocks. Do not run tests; to have a command run, add a `## REPRO REQUEST` section (`cmd:` and `expect:` per command) to your results file and the main session runs it for you.
+Write only `.aod/results/product-manager*.md`. Propose file changes the way the prompt says: as revision blocks at Define and Deliver, as a list with the exact text in your review at Plan. Do not run tests; to have a command run, add a `## REPRO REQUEST` section (`cmd:` and `expect:` per command) to your results file and the main session runs it for you.
 
 ### Commands
 

@@ -1,6 +1,6 @@
 # Claude Agent Infrastructure
 
-This directory contains the complete agent orchestration infrastructure for {{PROJECT_NAME}}, including 13 specialized agents, 21 automation skills, 24 slash commands, and 6 design archetypes for streamlined feature development.
+This directory contains the complete agent orchestration infrastructure for {{PROJECT_NAME}}, including 13 specialized agents, 21 automation skills, 22 slash commands, and 6 design archetypes for streamlined feature development.
 
 ## Overview
 
@@ -8,7 +8,7 @@ The infrastructure is organized into four main components:
 
 1. **Agents** (`agents/`) - 13 specialized AI agents for different development roles
 2. **Skills** (`skills/`) - 21 reusable automation capabilities
-3. **Commands** (`commands/`) - 24 slash commands for workflow automation
+3. **Commands** (`commands/`) - 22 slash commands for workflow automation
 4. **Design** (`design/`) - 6 design archetypes for brand identity generation
 
 ---
@@ -70,7 +70,7 @@ Skills marked *(internal)* set `user-invocable: false`: they are hidden from the
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| **aod-plan** *(internal)* | Plan stage orchestrator: chains project-plan → tasks | Invoked automatically — use `/aod.plan` instead |
+| **aod-plan** *(internal)* | Opens the feature branch and drafts or revises plan.md and tasks.md | Invoked automatically — use `/aod.plan` instead |
 | **aod-run** *(internal)* | Full lifecycle orchestrator: chains all 6 stages | Invoked automatically — use `/aod.run` instead |
 | **aod-deliver** *(internal)* | Structured delivery retrospective and feature closure | Invoked automatically — use `/aod.deliver` instead |
 | **aod-status** *(internal)* | Backlog snapshot and lifecycle stage summary | Invoked automatically — use `/aod.status` instead |
@@ -137,18 +137,11 @@ The **SDLC Triad** ensures Product-Architecture-Engineering alignment with autom
 | Command | Purpose | Auto Sign-offs |
 |---------|---------|----------------|
 | `/aod.define <topic>` | Create PRD and spec.md: one review, one owner acceptance | PM (+ Architect for Infrastructure PRDs and the Full tier) |
-| `/aod.plan` | Plan stage: chains project-plan → tasks from the approved spec | PM+Architect → Triple |
+| `/aod.plan` | Create plan.md and tasks.md from the approved spec: one review, one owner acceptance | PM + Architect + Team-Lead |
 | `/aod.build` | Execute with architect checkpoints | Architect checkpoints at milestones |
 | `/aod.foundation` | Guided workshop — product vision + design identity | — |
 | `/aod.deliver {NNN}` | Close feature with parallel doc updates | Automatic documentation |
 | `/aod.document` | Code quality review (simplify, docstrings, CHANGELOG) | — |
-
-**Plan sub-commands** (invoked by `/aod.plan`; use individually only if needed):
-
-| Command | Purpose | Auto Sign-offs |
-|---------|---------|----------------|
-| `/aod.project-plan` | Create plan.md with PM + Architect sign-off | 2-way (PM, Architect) |
-| `/aod.tasks` | Create tasks.md with triple sign-off | 3-way (PM, Architect, Tech-Lead) |
 
 ### Stack Pack Commands
 
@@ -208,7 +201,7 @@ Key outputs: `specs/{NNN}-*/security-scan.md` (human-readable), `.security/scan-
 # 1. Create PRD and spec.md with automatic validation
 /aod.define "User authentication with OAuth2"
 
-# 2. Plan — chains project-plan → tasks with governance gates
+# 2. Plan — plan.md and tasks.md: one review, one owner acceptance
 /aod.plan #NNN
 
 # 3. Execute implementation with architect checkpoints
@@ -221,7 +214,7 @@ Key outputs: `specs/{NNN}-*/security-scan.md` (human-readable), `.security/scan-
 /aod.document
 ```
 
-**Automatic Sign-offs**: Define (PRD and spec) = PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier; plan.md = PM + Architect; tasks.md = PM + Architect + Team-Lead. `/aod.plan` handles both Plan sub-steps with their respective governance gates.
+**Automatic Sign-offs**: Define (PRD and spec) = PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier; plan.md and tasks.md = PM + Architect + Team-Lead, reviewed together by `/aod.plan`, followed by one owner acceptance.
 
 ---
 
@@ -272,9 +265,9 @@ Expected Output: backend/src/auth/* implementation
 ### Using SlashCommand Tool
 
 ```
-SlashCommand: /aod.tasks
-Context: .aod/spec.md and plan.md must exist
-Expected Output: .aod/tasks.md with dependency-ordered tasks
+SlashCommand: /aod.plan #NNN
+Context: The PRD and spec.md must be approved
+Expected Output: specs/NNN-*/plan.md and tasks.md, with dependency-ordered tasks
 ```
 
 ### Parallel Agent Invocation
@@ -337,7 +330,7 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │       ├── technical.md
 │       └── warmth.md
 │
-├── commands/         → 24 slash commands
+├── commands/         → 22 slash commands
 │   ├── aod.analyze.md
 │   ├── aod.blueprint.md
 │   ├── aod.build.md
@@ -351,13 +344,11 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │   ├── aod.kickstart.md
 │   ├── aod.okrs.md
 │   ├── aod.plan.md
-│   ├── aod.project-plan.md
 │   ├── aod.roadmap.md
 │   ├── aod.run.md
 │   ├── aod.score.md
 │   ├── aod.status.md
 │   ├── aod.sync-upstream.md
-│   ├── aod.tasks.md
 │   ├── continue.md
 │   └── execute.md
 │

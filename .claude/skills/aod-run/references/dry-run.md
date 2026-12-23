@@ -172,8 +172,8 @@ For each stage in the lifecycle sequence, classify its predicted action:
 | Discover | — | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` |
 | Define | — | If inferred completed → `SKIP (already completed)`. Else if PRD artifact found → `SKIP (artifact found)`. Else → `EXECUTE` |
 | Plan | spec | If inferred completed → `SKIP (already completed)`. Else if spec.md found → `SKIP (artifact found)`. Else → `EXECUTE` |
-| Plan | project_plan | If inferred completed → `SKIP (already completed)`. Else if plan.md found → `SKIP (artifact found)`. Else → `EXECUTE` |
-| Plan | tasks | If inferred completed → `SKIP (already completed)`. Else if tasks.md found → `SKIP (artifact found)`. Else → `EXECUTE` |
+| Plan | project_plan | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` (`aod.plan`, which goes on from the files on disk) |
+| Plan | tasks | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` (the plan check) |
 | Build | — | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` |
 | Deliver | — | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` |
 
@@ -196,8 +196,8 @@ For each stage classified as `EXECUTE` in step (c), determine its governance gat
 | Discover | SKIP | Implicit (discover flow) | Check |
 | Define | SKIP | Check Triad review | Check |
 | Plan: spec | SKIP (PM not required) | PM sign-off | PM sign-off (separate) |
-| Plan: project_plan | Dual sign-off (PM + Architect) | Dual sign-off (PM + Architect) | Dual sign-off (PM + Architect) |
-| Plan: tasks | Triple sign-off (PM + Architect + Team-Lead) | Triple sign-off (PM + Architect + Team-Lead) | Triple sign-off (PM + Architect + Team-Lead) |
+| Plan: project_plan | Triple sign-off (PM + Architect + Team-Lead) on plan.md and tasks.md | Triple sign-off (PM + Architect + Team-Lead) on plan.md and tasks.md | Triple sign-off (PM + Architect + Team-Lead) on plan.md and tasks.md |
+| Plan: tasks | Plan check (SKILL.md) | Plan check (SKILL.md) | Plan check (SKILL.md) |
 | Build | Internal (aod.build checkpoints) | Internal (aod.build checkpoints) | Internal (aod.build checkpoints) |
 | Deliver | Internal (aod.deliver DoD) | Internal (aod.deliver DoD) | Internal (aod.deliver DoD) |
 
@@ -216,8 +216,8 @@ For each stage classified as `EXECUTE` in step (c), list the expected artifact p
 | Discover | — | GitHub Issue (URL) |
 | Define | — | `docs/product/02_PRD/{NNN}-*.md` |
 | Plan | spec | `specs/{NNN}-*/spec.md` |
-| Plan | project_plan | `specs/{NNN}-*/plan.md` |
-| Plan | tasks | `specs/{NNN}-*/tasks.md`, `specs/{NNN}-*/agent-assignments.md` |
+| Plan | project_plan | `specs/{NNN}-*/plan.md`, `tasks.md`, `agent-assignments.md`, `feasibility-check.md` |
+| Plan | tasks | None: a check of the two plan files |
 | Build | — | Implementation files (tracked via tasks.md) |
 | Deliver | — | Delivery summary, archived state |
 

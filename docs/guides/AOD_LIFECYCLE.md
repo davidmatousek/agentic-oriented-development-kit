@@ -51,9 +51,9 @@ Governance gates are Triad approval checkpoints that operate **between stages**,
         |                    |                   |                 |                 |                 |
         v                    v                   v                 v                 v                 v
    +---------+         +---------+     +------------------+  +---------+       +---------+       +---------+
-   |  GATE   |         |  GATE   |     |      GATES       |  |  GATE   |       |  GATE   |       |  GATE   |
-   | PM val. |         | PM      |     | PM+Arch plan     |  | Arch    |       | DoD     |       | Human   |
-   | (tier-  |         | review  |     | Triple sign-off  |  | check-  |       | check   |       | approval|
+   |  GATE   |         |  GATE   |     |       GATE       |  |  GATE   |       |  GATE   |       |  GATE   |
+   | PM val. |         | PM      |     | PM+Arch+Lead     |  | Arch    |       | DoD     |       | Human   |
+   | (tier-  |         | review  |     | on plan + tasks  |  | check-  |       | check   |       | approval|
    | depend.)|         | (+Arch) |     |                  |  | points  |       |         |       | per step|
    +---------+         +---------+     +------------------+  +---------+       +---------+       +---------+
 ```
@@ -102,24 +102,24 @@ Before entering the lifecycle, new projects should run `/aod.foundation` to esta
 
 ### 3. Plan (Delivery Phase)
 
-**Purpose**: Turn the approved spec into an architecture plan and task breakdown, in 2 sequential sub-steps managed by a single router command.
+**Purpose**: Turn the approved PRD and spec into `plan.md` (how the feature is built) and `tasks.md` (the work, in order) in one pass, with one review and one owner acceptance.
 
 | | |
 |---|---|
-| **Primary Command** | `/aod.plan #NNN` (router -- opens the feature branch, then runs the sub-steps) |
-| **Key Output** | `plan.md`, `tasks.md` in `specs/NNN-*/` |
-| **Governance Gates** | PM+Architect plan sign-off, Triple sign-off on tasks |
+| **Primary Command** | `/aod.plan #NNN` |
+| **Key Output** | Approved `plan.md` and `tasks.md`, with `agent-assignments.md` and `feasibility-check.md`, in `specs/NNN-*/` |
+| **Governance Gate** | PM, Architect, and Team-Lead sign-off on `plan.md` and `tasks.md` |
 
-On `main`, give the issue number (`/aod.plan #NNN`): the router checks that the spec is approved and opens the feature branch. On the feature branch, plain `/aod.plan` reads the number from the branch name.
+On `main`, give the issue number (`/aod.plan #NNN`): the command checks that the spec is approved and opens the feature branch. On the feature branch, plain `/aod.plan` reads the number from the branch name.
 
-**Sub-steps** (auto-detected by `/aod.plan`):
+**What happens**:
 
-| Sub-step | Command | Sign-off |
-|----------|---------|----------|
-| Architecture Plan | `/aod.project-plan` | PM + Architect sign-off |
-| Task Breakdown | `/aod.tasks` | PM + Architect + Team-Lead sign-off |
+1. `plan.md`, its design files and `tasks.md` are written
+2. The files are checked against each other, and problems found are fixed
+3. The PM, Architect, and Team-Lead review `plan.md` and `tasks.md` together. The Team-Lead also writes the agent assignments and the timeline estimate. If a reviewer asks for changes, the files are revised and reviewed again
+4. You see a summary with the estimate and the open concerns, and choose **Accept**, **Request changes**, or **Stop**. The Light tier and autonomous runs record the acceptance without asking. One exception: `/aod.run` asks you while it is at Plan and finds `plan.md` and `tasks.md` approved but not yet accepted, because you may have chosen Stop earlier (under the Light tier it still records the acceptance without asking)
 
-`/aod.tasks` also writes the timeline estimate, in `feasibility-check.md`.
+To change the plan later, run `/aod.plan #NNN --revision`. If what the feature delivers changes, change the spec first with `/aod.define #NNN --revision`, then run `/aod.plan #NNN`: it notices the change and offers to revise or keep the plan.
 
 ### 4. Build (Delivery Phase)
 
@@ -219,19 +219,19 @@ Governance gates are a **separate, configurable layer** on top of the lifecycle.
 
 | Tier | Gate Count | When to Use |
 |------|-----------|-------------|
-| **Light** | 6 | Solo developers, prototypes, internal tools, hackathons |
-| **Standard** (default) | 7 | Team projects, production features, most work |
-| **Full** | 7 | Regulated industries, critical systems, high-stakes launches |
+| **Light** | 5 | Solo developers, prototypes, internal tools, hackathons |
+| **Standard** (default) | 6 | Team projects, production features, most work |
+| **Full** | 6 | Regulated industries, critical systems, high-stakes launches |
 
 Gate counts are rows of the Governance Gates table in the constitution.
 
 ### Tier Descriptions
 
-**Light (6 gates)**: Minimal ceremony. The Discover gate is optional, and Define has no acceptance pause. The PM still reviews the PRD and spec, and every later gate stays on. For work where speed matters more than risk mitigation.
+**Light (5 gates)**: Minimal ceremony. The Discover gate is optional, and Define and Plan have no acceptance pause. The PM still reviews the PRD and spec, and every later gate stays on. For work where speed matters more than risk mitigation.
 
-**Standard (7 gates, default)**: Balanced governance. PM validation at Discover, PM review and an acceptance pause at Define, PM+Architect sign-off plus Triple sign-off at Plan, Architect checkpoints at Build, DoD at Deliver, human approval at Document. Appropriate for most production work.
+**Standard (6 gates, default)**: Balanced governance. PM validation at Discover, PM review and an acceptance pause at Define, PM, Architect, and Team-Lead sign-off and an acceptance pause at Plan, Architect checkpoints at Build, DoD at Deliver, human approval at Document. Appropriate for most production work.
 
-**Full (7 gates)**: Maximum rigor. Everything in Standard plus the Architect claims review at Define for every PRD type. For environments where audit trails and formal approval at every boundary are required.
+**Full (6 gates)**: Maximum rigor. Everything in Standard plus the Architect claims review at Define for every PRD type. For environments where audit trails and formal approval at every boundary are required.
 
 For Infrastructure PRDs, the Architect claims review runs in every tier.
 
@@ -247,11 +247,10 @@ governance:
 ### Rules
 
 - PM review of the PRD and spec applies to **all tiers**
-- PM + Architect sign-off on the plan applies to **all tiers**
-- Triple sign-off (PM + Architect + Team-Lead on tasks) is the **minimum governance floor** for all tiers
+- PM + Architect + Team-Lead sign-off on `plan.md` and `tasks.md` is the **minimum governance floor** for all tiers
 - DoD check and Architect build checkpoints apply to **all tiers**
 - Document stage (human approval per step) applies to **all tiers**
-- Tier affects only Discover and Define
+- Tier affects only the Discover and Define gates and the acceptance pauses at Define and Plan
 - Tier is configured per project, not per feature
 
 ---
@@ -262,11 +261,11 @@ Which gates activate at each stage, per tier.
 
 | Tier | Discover | Define | Plan | Build | Deliver | Document |
 |------|----------|--------|------|-------|---------|----------|
-| **Light** | Optional | PM review, no acceptance pause | PM+Arch + Triple | Architect checkpoints | DoD | Human approval |
-| **Standard** | PM validation | PM review and acceptance pause | PM+Arch + Triple | Architect checkpoints | DoD | Human approval |
-| **Full** | PM validation | PM review, Architect claims review for every PRD type, and acceptance pause | PM+Arch + Triple | Architect checkpoints | DoD | Human approval |
+| **Light** | Optional | PM review, no acceptance pause | PM + Architect + Team-Lead review, no acceptance pause | Architect checkpoints | DoD | Human approval |
+| **Standard** | PM validation | PM review and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | Architect checkpoints | DoD | Human approval |
+| **Full** | PM validation | PM review, Architect claims review for every PRD type, and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | Architect checkpoints | DoD | Human approval |
 
-**Reading the matrix**: "PM+Arch + Triple" means PM and Architect sign-off on the architecture plan, followed by PM + Architect + Team-Lead sign-off on the task breakdown. "Acceptance pause" means `/aod.define` asks you to accept the scope before planning. It is a recorded decision, not a gate.
+**Reading the matrix**: at Plan, all three roles review `plan.md` and `tasks.md` together and sign both. "Acceptance pause" means `/aod.define` asks you to accept the scope before planning, and `/aod.plan` asks you to accept the plan before building. Both are recorded decisions, not gates.
 
 ---
 
@@ -278,17 +277,10 @@ Which gates activate at each stage, per tier.
 |---------|-------|-------|-------------|
 | `/aod.discover` | Discover | Discovery | Capture idea, ICE score, evidence prompt, PM validation |
 | `/aod.define` | Define | Discovery | Research, then PRD and spec with one review and your acceptance |
-| `/aod.plan` | Plan | Delivery | Router: opens the branch, then `/aod.project-plan` → `/aod.tasks` |
+| `/aod.plan` | Plan | Delivery | Opens the branch, then plan and tasks with one review and your acceptance |
 | `/aod.build` | Build | Delivery | Execute tasks with architect checkpoints |
 | `/aod.deliver` | Deliver | Delivery | Close feature with DoD check and retrospective |
 | `/aod.document` | Document | Quality | Human-driven code simplification, docstrings, CHANGELOG, API sync |
-
-### Plan Sub-Commands (invoked by `/aod.plan` router)
-
-| Command | Plan Sub-Step | Output |
-|---------|--------------|--------|
-| `/aod.project-plan` | Architecture Plan | `plan.md` with PM + Architect sign-off |
-| `/aod.tasks` | Task Breakdown | `tasks.md` with Triple sign-off |
 
 ### Utility Commands (no governance gates)
 
@@ -329,7 +321,7 @@ Which gates activate at each stage, per tier.
 /aod.discover --> /aod.define --> /aod.plan --> /aod.build --> /aod.deliver --> /aod.document
 ```
 
-Six commands. `/aod.define` writes the PRD and spec. `/aod.plan` runs project-plan → tasks, advancing on approval; if a review asks for changes it stops, and you run it again to resume. On `main`, both take the issue number (`/aod.define <topic> #NNN`, `/aod.plan #NNN`). `/aod.document` runs separately after delivery for human-driven quality review.
+Six commands. `/aod.define` writes the PRD and spec. `/aod.plan` writes the plan and tasks, has them reviewed together, and asks you to accept the plan; if it stops before that, run it again to go on. On `main`, both take the issue number (`/aod.define <topic> #NNN`, `/aod.plan #NNN`). `/aod.document` runs separately after delivery for human-driven quality review.
 
 <!-- pr_per_cycle:single -->
 #### Command flow (single mode)
@@ -453,16 +445,16 @@ A dark-mode feature walked through all 6 stages.
 - PM agent reviews both: APPROVED
 - You read the summary and choose **Accept**
 
-### Step 3: Plan (2 sub-steps)
+### Step 3: Plan
 
 ```bash
-/aod.plan #21    # Opens branch 021-dark-mode-support, then plan.md → tasks.md
+/aod.plan #21    # Opens branch 021-dark-mode-support, then writes plan.md and tasks.md
 ```
 
 - GitHub Issue label updated to `stage:plan`
-- `plan.md` gets PM + Architect sign-off
-- `tasks.md` gets Triple sign-off, and the timeline estimate is written to `feasibility-check.md`
-- If a review asks for changes, fix them and run `/aod.plan` again
+- PM, Architect, and Team-Lead review `plan.md` and `tasks.md` together: APPROVED
+- The timeline estimate is written to `feasibility-check.md`
+- You read the summary and choose **Accept**
 
 ### Step 4: Build
 
@@ -499,6 +491,6 @@ Feature delivered and documented with full traceability from original idea to sh
 
 ---
 
-**Last Updated**: 2026-12-21
+**Last Updated**: 2026-12-22
 **Maintained By**: Product Manager (lifecycle governance)
 **Source**: Feature 010 -- AOD Lifecycle Formalization (consolidated with former AOD_LIFECYCLE_GUIDE.md on 2026-04-20)

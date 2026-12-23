@@ -14,17 +14,14 @@
 
 ```bash
 /aod.define <topic>         # Create PRD and spec.md: one review, one owner acceptance (includes optional vision workshop)
-/aod.plan #NNN              # Plan stage orchestrator: chains project-plan → tasks from the approved spec, with governance gates (on the feature branch, the number is optional)
+/aod.plan #NNN [--autonomous]             # Create plan.md and tasks.md from the approved PRD and spec.md: one review by PM, Architect and Team-Lead, one owner acceptance (on the feature branch, /aod.plan alone is enough)
+/aod.plan #NNN --revision [--autonomous]  # Change existing plan files; both are reviewed and accepted again
 /aod.build [--no-security] [--no-design-check] [--no-economy]  # Execute with auto architect checkpoints; --no-security skips Security Scan (Step 7); --no-design-check skips Design Quality Gate (Step 6); --no-economy skips Economy Gate (Step 8)
-/aod.deliver <NNN>          # Close feature with parallel doc updates
+/aod.deliver <NNN>          # Close feature with parallel doc updates and knowledge entries
 /aod.document [--autonomous]  # Quality review: code simplification, docstrings, CHANGELOG, API docs (--autonomous for orchestrator-driven runs)
 ```
 
-**Individual Plan sub-commands** (use `/aod.plan` unless you need to run steps separately):
-```bash
-/aod.project-plan           # Create plan.md with auto PM + Architect sign-off
-/aod.tasks                  # Create tasks.md with auto triple sign-off
-```
+`/aod.deliver` owns the knowledge entries in `docs/INSTITUTIONAL_KNOWLEDGE.md`: it writes them. `/aod.document` covers code quality and docs only. It checks the wording of those entries and never replaces `/aod.deliver`.
 
 ### Utility Commands
 

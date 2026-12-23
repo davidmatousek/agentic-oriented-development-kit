@@ -15,8 +15,7 @@ This file defines mandatory governance workflows for {{PROJECT_NAME}}. All agent
 | Artifact | Required Sign-offs | Agents to Invoke |
 |----------|-------------------|------------------|
 | PRD and spec.md (Define) | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier | product-manager; architect when required |
-| plan.md | PM + Architect | product-manager, architect |
-| tasks.md | PM + Architect + Team-Lead | product-manager, architect, team-lead |
+| plan.md and tasks.md (Plan) | PM + Architect + Team-Lead | product-manager, architect, team-lead |
 
 ### Define (`/aod.define`)
 
@@ -41,23 +40,30 @@ One pass produces the PRD and spec.md: research, drafting, one review, one owner
 
 **Tiers**: Light is PM review at Define with no acceptance pause; Standard is PM review and acceptance pause; Full is Standard plus the architect claims review for every PRD type.
 
-### After `/aod.project-plan` Completes:
-1. Invoke product-manager for PM review
-2. Invoke architect for technical review
-3. Require **both approvals** before declaring ready
+### Plan (`/aod.plan`)
 
-**Parallel Review**: Run the PM and Architect reviews in parallel: several Agent tool calls in one message. When verdicts differ, the most severe wins: BLOCKED > CHANGES_REQUESTED > APPROVED_WITH_CONCERNS > APPROVED.
+One pass produces plan.md and tasks.md from the approved PRD and spec.md: drafting, one review, one owner acceptance.
 
-### After `/aod.tasks` Completes:
-1. Invoke product-manager, architect, and team-lead
-2. Team-lead generates `agent-assignments.md` with parallel execution waves, and the timeline estimate in `feasibility-check.md`
-3. Require **all three approvals** before implementation
+**Review** (automatic, both files as one scope):
+1. Invoke product-manager, architect and team-lead in one message, under every tier and for every PRD type. Each signs both files
+2. The team-lead writes `agent-assignments.md`, with parallel execution waves, and the timeline estimate in `feasibility-check.md` during the review, before giving a verdict
+3. When plan.md is already approved, tasks.md is not, and the PRD and spec.md have not changed since, plan.md keeps its text and its sign-offs, and the three roles review and sign only tasks.md. If a finding that prevents approval can only be settled by changing plan.md, its approval is withdrawn and all three review both files
+4. If CHANGES_REQUESTED: revise both files as needed and re-submit
+5. Do NOT declare "ready for Build" until all three roles have approved. An older plan.md that only the PM and Architect had to approve stays approved
 
-**Triple Parallel Review**: Run all three reviews in parallel: several Agent tool calls in one message. The most severe verdict wins, in the order above.
+**Acceptance**: once the files are approved, the owner accepts the plan, requests changes (revise and review again), or stops. A request that changes what the feature delivers goes to `/aod.define #NNN --revision` first. The Light tier and autonomous runs record the acceptance without asking. It is not a sign-off, and `/aod.build` does not require it.
+
+**Tiers**: the review is the same in every tier. Light has no acceptance pause; Standard and Full have one.
+
+### Gate Counts and Autonomous Runs
+
+Gate counts are rows of the Governance Gates table in the constitution: Light 5, Standard 6, Full 6. Light makes the Discover gate optional. The owner's acceptances are not gates.
+
+Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner when it resumes at Define with spec.md already written but not yet accepted, and when it is at Plan and finds plan.md and tasks.md approved but not yet accepted, because the owner may have chosen Stop earlier. Under the Light tier the acceptance is still recorded without asking.
 
 ### Review Outcomes:
 - **APPROVED**: Proceed to next phase, document sign-off
-- **CHANGES REQUESTED**: Address issues and re-submit. Stop after **3 consecutive CHANGES_REQUESTED** verdicts on the same artifact (the initial review plus 2 revisions), escalate to the owner, and leave the artifact unapproved; never auto-approve. A round's verdict is the most severe of its reviewers' verdicts.
+- **CHANGES REQUESTED**: Address issues and re-submit. Stop after **3 consecutive CHANGES_REQUESTED** verdicts on the same artifact (the initial review plus 2 revisions), escalate to the owner, and leave the artifact unapproved; never auto-approve. A round's verdict is the most severe of its reviewers' verdicts: BLOCKED > CHANGES_REQUESTED > APPROVED_WITH_CONCERNS > APPROVED.
 - **BLOCKED**: Critical issues, escalate to user
 
 ### Thinking Lenses During Review (Optional Escalation)
@@ -95,4 +101,4 @@ The SDLC Triad ensures Product-Architecture-Engineering alignment:
 2. PM reviews; under the Full tier the architect checks claims about the existing system in parallel
 3. Owner accepts, requests changes, or stops
 
-The team-lead does not review at Define. `/aod.tasks` writes the timeline estimate.
+The team-lead does not review at Define. It writes the timeline estimate at Plan, in the `/aod.plan` review.

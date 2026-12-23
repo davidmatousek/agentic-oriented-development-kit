@@ -110,7 +110,7 @@ The consumer guide is your project roadmap. Work through it in order:
 
 /aod.discover    # Paste the feature block as the idea
 /aod.define #NNN # PRD and spec; you accept the scope (NNN = the issue discover created)
-/aod.plan #NNN   # Opens the branch, then project-plan → tasks (auto-advances)
+/aod.plan #NNN   # Opens the branch; plan and tasks; you accept the plan
 /aod.build       # Implement
 /aod.deliver     # Close and retrospect
 ```

@@ -81,7 +81,7 @@ Or run stories individually:
 \```
 {for each story, in dependency order:}
 /aod.define {story_title} #{issue_number}   # Create PRD and spec
-/aod.plan #{issue_number}                   # Generate plan → tasks
+/aod.plan #{issue_number}                   # Create plan.md and tasks.md
 /aod.build                                  # Implement with checkpoints
 /aod.deliver {issue_number}                 # Close and document
 \```

@@ -357,7 +357,7 @@ Cache governance verdicts (status, date, summary) in the state file under a `gov
 
 **Freshness check (Feature 178)**: explicit invalidation on regeneration is not enough — an artifact can be edited *without* a re-review, and a same-second edit-then-cache can otherwise serve a verdict that never saw the edit. A cached verdict is therefore valid only while it is strictly newer than the artifact it covers. `aod_state_cache_is_fresh <artifact_path> <cache_timestamp_iso>` enforces this by comparing the artifact's mtime against the cache timestamp. The boundary is **fail-safe toward re-review**: `artifact_mtime >= cache_timestamp` ⇒ **stale** (re-review), strictly older ⇒ fresh. The `>=` (not `>`) closes the same-second edit window — an edit and its cache write in the same wall-clock second invalidates. Any error (missing artifact, unparseable timestamp, `stat` failure) returns "stale" so an unverifiable verdict is never served.
 
-**Not used for Define (Feature 211)**: `/aod.run` reads the PRD and spec.md sign-offs from disk every time, for Define and for the `spec` substage. `/aod.define` can change them after a verdict was cached, so an approval cached before an owner's stop could hide a later rejection. The cache applies to plan.md and tasks.md.
+**No longer read (Features 211 and 212)**: `/aod.run` reads every sign-off from disk, for Define since #211 and for Plan since #212. `/aod.define` and `/aod.plan` can change or withdraw a sign-off after a verdict was cached, so a cached approval could hide a later rejection. They also record `owner_acceptance` in the file, so it has to be opened anyway. The orchestrator still writes and clears the cache, but no gate reads it; removing it is left to #214. Do not cache a verdict that another command can withdraw.
 
 #### Example
 ```bash
@@ -2017,7 +2017,7 @@ A command file (invocation-level — `.claude/commands/{command}.md`):
 | Rationalization | Reality |
 |---|---|
 | "I'll fill in the [NEEDS CLARIFICATION] markers later" | `/aod.define` resolves every marker before review (Step 6 of `.claude/skills/aod-define/SKILL.md`); resolve it now. |
-| "I already know what to build, the spec is just paperwork" | Without a PM-signed spec, /aod.project-plan refuses to run; you'll re-author the spec under deadline pressure. |
+| "I already know what to build, the spec is just paperwork" | Without a PM-signed spec, /aod.plan refuses to run; you'll re-author the spec under deadline pressure. |
 
 ## Red Flags
 

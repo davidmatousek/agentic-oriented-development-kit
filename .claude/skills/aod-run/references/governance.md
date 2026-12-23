@@ -16,49 +16,14 @@ After each stage skill returns, detect the governance gate result by reading the
    | Discover | (no artifact — Discover approval is implicit in ICE score + PM validation) | None (approval is part of the discover flow) |
    | Define | `docs/product/02_PRD/{NNN}-*.md` and `specs/{NNN}-*/spec.md` | PM on the PRD and PM on spec.md; plus Architect on the PRD when `prd.type` is `infrastructure` or the tier is `full` (see [Define gate](#define-gate)) |
    | Plan: spec | The same two files | The approved pair ([pair check](../SKILL.md#pair-check-spec-substage)) |
-   | Plan: project_plan | `specs/{NNN}-*/plan.md` | PM + Architect (`triad.pm_signoff.status`, `triad.architect_signoff.status`) |
-   | Plan: tasks | `specs/{NNN}-*/tasks.md` | PM + Architect + Team-Lead (all three `triad.*.status` fields) |
+   | Plan: project_plan | `specs/{NNN}-*/plan.md` and `tasks.md` | PM + Architect + Team-Lead on both (`triad.*.status`; an old plan.md: see the [plan check](../SKILL.md#plan-check-tasks-substage)) |
+   | Plan: tasks | The same two files | The same ([plan check](../SKILL.md#plan-check-tasks-substage)) |
    | Build | (no single artifact — Build approval via Architect checkpoints within `aod.build`) | None (checkpoints handled internally) |
    | Deliver | (no artifact — Deliver approval via DoD validation within `aod.deliver`) | None (DoD handled internally) |
 
-2. **Check governance verdict cache BEFORE reading artifact** (FR-009 through FR-012; `plan` and `tasks` only, because Define and `spec` are always read from disk):
+2. **No gate reads the verdict cache**: every sign-off is read from the file. `owner_acceptance` has to be read there anyway, and a cached approval could hide a withdrawn one.
 
-   Before reading the artifact file, check if a cached verdict exists for each required reviewer:
-
-   a. **For each required reviewer**, call the cache retrieval function:
-      ```bash
-      bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_get_governance_cache "{artifact_key}" "{reviewer}"'
-      ```
-      Where `{artifact_key}` is one of: `prd`, `spec`, `plan`, `tasks` (derived from artifact path).
-      Where `{reviewer}` is one of: `pm`, `architect`, `techlead`.
-
-   b. **Parse cache result**: The function returns `"status|timestamp|summary"` or `"null"` if not cached.
-      - If result is `"null"`: Cache miss — proceed to step 3 (read artifact frontmatter)
-      - If result contains a value: Cache hit — proceed to cache validation (step 2c)
-
-   c. **Validate cache freshness via mtime check** (cache invalidation):
-      Get the artifact file's modification timestamp:
-      ```bash
-      # macOS:
-      stat -f %m "{artifact_path}"
-      # Linux:
-      stat -c %Y "{artifact_path}"
-      ```
-      Compare artifact mtime (Unix epoch) against cache timestamp (ISO 8601 → epoch conversion).
-      The authoritative implementation of this rule is `aod_state_cache_is_fresh <artifact_path> <cache_ts>`
-      in `.aod/scripts/bash/run-state.sh` (returns 0 = FRESH / 1 = STALE / 2 = error → treat as STALE):
-      - If artifact mtime ≥ cache timestamp: Cache is stale — invalidate by proceeding to step 3
-      - If artifact mtime < cache timestamp: Cache is valid — use cached verdict (skip to step 4)
-
-      The `≥` boundary is deliberate: a same-second edit-then-cache (mtime == cache timestamp) is treated
-      as STALE so an edit can never ship under a verdict that never saw it. This may cost an occasional
-      benign extra re-review at the exact same-second boundary — the safe direction (never serves an
-      unverified verdict).
-
-   d. **Use cached verdict**: If cache is valid, extract status from cached result (first pipe-delimited field).
-      This avoids reading the full artifact frontmatter, saving 4-7K tokens per check.
-
-3. **Read the artifact file** (on a cache miss or stale cache, and always for Define and `spec`) using the Read tool. Extract the YAML frontmatter between `---` delimiters.
+3. **Read the artifact file** using the Read tool. Extract the YAML frontmatter between `---` delimiters.
 
 4. **Parse sign-off statuses**: For each required sign-off field, extract the `status` value from the `triad:` block.
 
@@ -68,7 +33,7 @@ After each stage skill returns, detect the governance gate result by reading the
    - **Any sign-off is BLOCKED_OVERRIDDEN**: Gate PASSED (override was user-authorized)
    - **Any sign-off is CHANGES_REQUESTED**: Gate REJECTED — record which reviewer requested changes and their notes
    - **Any sign-off is BLOCKED**: Gate BLOCKED — record which reviewer blocked and their notes
-   - **Sign-off field is null or missing**: Stage skill did not complete governance — treat as still in progress (not after `aod.define` has returned: the Return rule in SKILL.md step 10 applies)
+   - **Sign-off field is null or missing**: Stage skill did not complete governance — treat as still in progress (not after `aod.define` or `aod.plan` has returned: the Return rules in SKILL.md step 10 apply)
 
 6. **Record governance result and cache verdicts** (FR-009, FR-010):
 
@@ -82,7 +47,7 @@ After each stage skill returns, detect the governance gate result by reading the
       bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_cache_governance "{artifact_key}" "{reviewer}" "{status}" "{summary}"'
       ```
       Where:
-      - `{artifact_key}`: `prd`, `spec`, `plan`, or `tasks` (matches step 2a)
+      - `{artifact_key}`: `prd`, `spec`, `plan`, or `tasks`
       - `{reviewer}`: `pm`, `architect`, or `techlead`
       - `{status}`: The sign-off status (APPROVED, CHANGES_REQUESTED, BLOCKED, etc.)
       - `{summary}`: The reviewer's return summary lines (the lines between `STATUS:` and `DETAILS:`), joined with spaces, quotes escaped (truncate to 100 chars if needed). Read the `DETAILS:` file only when the full review is needed.
@@ -92,13 +57,13 @@ After each stage skill returns, detect the governance gate result by reading the
       bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_cache_governance "spec" "pm" "APPROVED" "Spec meets all requirements"'
       ```
 
-   This enables subsequent governance checks (e.g., a second look at plan.md approval) to use the cache instead of re-reading artifact frontmatter, saving 4-7K tokens per check.
+   No gate reads these entries back today (step 2).
 
 **Recognized approval statuses**: `APPROVED`, `APPROVED_WITH_CONCERNS`, `BLOCKED_OVERRIDDEN`
 **Recognized rejection statuses**: `CHANGES_REQUESTED`
 **Recognized blocker statuses**: `BLOCKED`
 
-**Re-grounding** (context-thrifty): After governance reviews that produce significant variable-length output (>50 lines of reviewer feedback, rejection details, override justifications), re-read this file (`references/governance.md`) before continuing the loop to prevent template drift (per KB Entry 9). Skip re-grounding when output is minimal (cache hits, short approvals). With parallel Triad reviews, re-ground **once after all reviewers return** — agent isolation prevents cross-reviewer drift.
+**Re-grounding** (context-thrifty): After governance reviews that produce significant variable-length output (>50 lines of reviewer feedback, rejection details, override justifications), re-read this file (`references/governance.md`) before continuing the loop to prevent template drift (per KB Entry 9). Skip re-grounding when output is minimal (short approvals). With parallel Triad reviews, re-ground **once after all reviewers return** — agent isolation prevents cross-reviewer drift.
 
 ### Define gate
 
@@ -110,7 +75,7 @@ Read both files from disk, never from the governance cache. The gate passes when
 
 ## Governance Tier
 
-The orchestrator reads the governance tier from the project constitution to determine which gates are active. This follows the same pattern as `aod-plan`.
+The orchestrator reads the governance tier from the project constitution to determine which gates are active.
 
 **How to read the tier**:
 
@@ -129,16 +94,16 @@ The orchestrator reads the governance tier from the project constitution to dete
 
 | Tier | Discover Gate | Define Gate | Plan: spec Gate | Plan: project_plan Gate | Plan: tasks Gate | Build Gate | Deliver Gate |
 |------|---------------|-------------|-----------------|------------------------|-----------------|------------|--------------|
-| **Light** | SKIP | SKIP | SKIP (PM sign-off not required) | Check dual sign-off | Check triple sign-off | Internal (aod.build) | Internal (aod.deliver) |
-| **Standard** | Check (implicit in discover flow) | Check Triad review | Check PM sign-off | Check dual sign-off | Check triple sign-off | Internal (aod.build) | Internal (aod.deliver) |
-| **Full** | Check | Check | Check PM sign-off (separate) | Check dual sign-off | Check triple sign-off | Internal (aod.build) | Internal (aod.deliver) |
+| **Light** | SKIP | SKIP | SKIP (PM sign-off not required) | Check triple sign-off | Check triple sign-off | Internal (aod.build) | Internal (aod.deliver) |
+| **Standard** | Check (implicit in discover flow) | Check Triad review | Check PM sign-off | Check triple sign-off | Check triple sign-off | Internal (aod.build) | Internal (aod.deliver) |
+| **Full** | Check | Check | Check PM sign-off (separate) | Check triple sign-off | Check triple sign-off | Internal (aod.build) | Internal (aod.deliver) |
 
 **Gate skip behavior** (Light tier):
 - When a gate is marked SKIP, the orchestrator marks the stage as completed without checking frontmatter sign-offs
 - The stage skill is still invoked (stages are never skipped — only gates are)
 - Display: `"Note: Light governance tier — {gate_name} gate skipped."`
 
-**Governance floor (FR-026)**: Triple sign-off on `tasks.md` MUST be enforced regardless of tier. This is the non-negotiable governance floor. Even in Light tier, the orchestrator checks that `tasks.md` has PM + Architect + Team-Lead sign-offs before allowing Build to proceed.
+**Governance floor (FR-026)**: Triple sign-off on `plan.md` and `tasks.md` MUST be enforced regardless of tier (an old plan.md: as the plan check says). This is the non-negotiable governance floor. Even in Light tier, the Plan stage completes only through the [plan check](../SKILL.md#plan-check-tasks-substage). A run that is already at Build or later does not repeat it.
 
 **When to read the tier**:
 - At orchestration startup (initial or resume)
@@ -156,7 +121,7 @@ When the governance tier changes between sessions (detected at Resume Entry step
    - Display: `"Note: Governance tier changed from {old_tier} to {new_tier}. New tier applied going forward."`
    - **Do NOT re-evaluate already-completed gates**: Stages that already passed governance review keep their status. The new tier only affects gates for stages that have not yet been evaluated.
    - **Example**: If Discover and Define passed under `standard` tier, then the user switches to `light` tier mid-orchestration — Discover and Define keep their approval status. The Light tier's gate-skip rules only apply to pending stages, and not to the `spec` pair check, which runs under every tier.
-4. **Governance floor preserved**: The triple sign-off on `tasks.md` is always enforced regardless of tier change (FR-026). Changing from `standard` to `light` cannot bypass the tasks.md triple sign-off.
+4. **Governance floor preserved**: The triple sign-off on the plan files is always enforced regardless of tier change (FR-026). Changing from `standard` to `light` cannot bypass it.
 
 ## Rejection Handling
 
@@ -217,9 +182,9 @@ The reviewer has requested changes before this stage can be approved.
 
         {full text of reviewer notes/required changes}
         ```
-     5. Re-invoke the stage skill via Skill tool with `--revision` flag appended to the original arguments (Define and `spec` artifacts both retry through `aod.define`; a retry from the `spec` substage has no original arguments: pass `#{feature_id} --revision`, with `--autonomous` first only when `autonomous_mode == true`; for Define and `spec`, SKILL.md step 8 "After an owner's stop" leaves it out of every retry)
-     6. After skill returns, re-check governance gate result (return to Core Loop step 9)
-     7. If approved: clean up `.aod/revision-context.md` (delete it), then continue with the normal completion flow (Define and `spec`: the Return rule in SKILL.md step 10)
+     5. Re-invoke the stage skill via Skill tool with `--revision` flag appended to the original arguments (Define and `spec` artifacts both retry through `aod.define`; a retry from the `spec` substage has no original arguments: pass `#{feature_id} --revision`, with `--autonomous` first only when `autonomous_mode == true`; for Define and `spec`, SKILL.md step 8 "After an owner's stop" leaves it out of every retry). plan.md and tasks.md both retry through `aod.plan`, with the arguments in SKILL.md Stage Skill Mapping
+     6. After skill returns, re-check governance gate result (return to Core Loop step 9; the Return rules in step 10 come first)
+     7. If approved: clean up `.aod/revision-context.md` (delete it), then continue with the normal completion flow
      8. If rejected again: return to this Rejection Handling flow (loop) — the next iteration will overwrite `.aod/revision-context.md` with fresh feedback
 
    - **"Pause orchestration"**:
@@ -319,7 +284,7 @@ After 3 consecutive rejections on the same governance gate, the orchestrator sto
      - Question: "Max retries reached on this governance gate. How would you like to proceed?"
      - Options:
        - "Pause and fix manually" — Save state with the stage marked as `failed`, exit. User fixes the artifact offline and resumes with `--resume`.
-       - "Override and continue" — User takes responsibility. Mark the gate as `BLOCKED_OVERRIDDEN` in state, record the override in `gate_rejections` with a note that the user overrode after max retries, and advance to the next stage.
+       - "Override and continue" — User takes responsibility. Mark the gate as `BLOCKED_OVERRIDDEN` in state, record the override in `gate_rejections` with a note that the user overrode after max retries, and advance to the next stage. `/aod.deliver` refuses to close the feature while the override stands.
 
    - **Handle "Pause and fix manually"**:
      1. Update stage status to `"failed"` in state
@@ -352,7 +317,7 @@ After 3 consecutive rejections on the same governance gate, the orchestrator sto
         }
         ```
      4. Write state atomically
-     5. Mark stage as completed and continue the Core Loop. For Define and `spec` artifacts, follow [Override](#override-define-and-spec-artifacts) instead.
+     5. Mark stage as completed and continue the Core Loop. For Define, `spec` and Plan artifacts, follow [Override](#override) instead.
 
 3. **If count < 3**: The circuit breaker does not fire. Return to Rejection Handling, which offers the normal "Address now" / "Pause orchestration" options.
 
@@ -394,7 +359,7 @@ from being approved. This is a hard block, not a request for changes.
    - Question: "A governance gate has been blocked. How would you like to proceed?"
    - Options:
      - "Resolve and re-submit" — Address the blocker in this session. The orchestrator will re-invoke the stage skill, then re-submit for governance review.
-     - "Override with justification" — Provide a written justification for overriding the blocker. The gate will be marked `BLOCKED_OVERRIDDEN` and orchestration will continue. Use this only when the blocker is understood and accepted.
+     - "Override with justification" — Provide a written justification for overriding the blocker. The gate will be marked `BLOCKED_OVERRIDDEN` and orchestration will continue. Use this only when the blocker is understood and accepted. `/aod.deliver` refuses to close the feature while the override stands.
      - "Abort orchestration" — Cancel the orchestration entirely. State is saved but the stage is marked as `failed`.
 
 5. **Handle user choice**:
@@ -404,9 +369,9 @@ from being approved. This is a hard block, not a request for changes.
      2. **Clear governance cache** for the artifact being re-invoked: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_clear_governance_cache "{artifact}"'`. This ensures fresh reviews are required after changes.
      3. Write updated state
      4. **Write revision context** to `.aod/revision-context.md` (same format as Rejection Handling step 4 — reviewer, attempt, artifact, stage, substage, and full blocker feedback)
-     5. Re-invoke the stage skill via Skill tool with `--revision` flag appended to the original arguments (Define and `spec` artifacts: `aod.define`, as in Rejection Handling step 4)
+     5. Re-invoke the stage skill via Skill tool with `--revision` flag appended to the original arguments (Define and `spec` artifacts: `aod.define`; plan.md and tasks.md: `aod.plan`; both as in Rejection Handling step 4)
      6. After skill returns, re-check governance gate (return to Core Loop step 9)
-     7. If now approved: clean up `.aod/revision-context.md`, then continue normally (Define and `spec`: the Return rule in SKILL.md step 10)
+     7. If now approved: clean up `.aod/revision-context.md`, then continue normally (Define, `spec` and Plan: the Return rules in SKILL.md step 10 come first)
      8. If blocked again: return to this Blocked Handling flow
      9. **Note**: The max-retry circuit breaker also applies to BLOCKED results. After 3 consecutive BLOCKED results on the same gate, the circuit breaker fires.
 
@@ -434,7 +399,7 @@ from being approved. This is a hard block, not a request for changes.
         }
         ```
      5. Write state atomically
-     6. Mark stage governance as passed and continue the Core Loop. For Define and `spec` artifacts, follow [Override](#override-define-and-spec-artifacts) instead.
+     6. Mark stage governance as passed and continue the Core Loop. For Define, `spec` and Plan artifacts, follow [Override](#override) instead.
 
    - **"Abort orchestration"**:
      1. Update stage status to `"failed"` in state
@@ -462,16 +427,18 @@ from being approved. This is a hard block, not a request for changes.
         ```
      5. STOP (exit without continuing)
 
-## Override (Define and `spec` artifacts)
+## Override
 
-Both override handlers above change only the run state. The pair check and `/aod.project-plan` Step 1 read the files, so a state-only override is rejected again at the next step. For Define and `spec` artifacts, once the handler has written the state:
+Both override handlers above change only the run state. The pair check, the plan check and `aod.plan` read the files, so a state-only override is rejected again at the next step. For Define, `spec` and Plan artifacts, once the handler has written the state:
 
-1. In the PRD and spec.md, edit each sign-off that is not approved. A `null` entry and a legacy `techlead_signoff` are not Define sign-offs.
+1. In the gate's two files (Define and `spec`: the PRD and spec.md; Plan: plan.md and tasks.md), edit each sign-off that has a verdict and is not approved. A `null` entry has no verdict (an old plan.md has an inline one for the Team-Lead), and a legacy `techlead_signoff` on a PRD is not a Define sign-off.
    - `status: BLOCKED_OVERRIDDEN`
    - `rounds`: unchanged
-   - `notes`: `Round {rounds+1}: BLOCKED_OVERRIDDEN. User override: {justification}`. `{rounds}` is 0 when the sign-off has no `rounds` field. After the circuit breaker, when the owner gave no justification, use `{count} consecutive rejections`. In the justification, write `pass <n>` for `round <n>` (`passes <a> to <b>` for `rounds <a>-<b>`), and never `status` followed by a colon.
+   - `notes`: `Round {rounds+1}: BLOCKED_OVERRIDDEN. User override: {justification}`. In plan.md and tasks.md, go on with `. Objection: {the reviewer's summary}`, and drop the summary's old `Round {n}: {STATUS}.` prefix, which `delivery-cost.sh` would count. `{rounds}` is 0 when the sign-off has no `rounds` field. After the circuit breaker, when the owner gave no justification, use `{count} consecutive rejections`. In the justification and the objection, write `pass <n>` for `round <n>` (`passes <a> to <b>` for `rounds <a>-<b>`), and never `status` followed by a colon.
 
-   Set `prd.status: Approved`, update the PRD's INDEX.md row (`aod.define.md` 7.4), and delete `.aod/revision-context.md`.
-2. Invoke `aod.define` (arguments as in SKILL.md Stage Skill Mapping), which opens at the acceptance step (S7). Then apply the Return rule in SKILL.md step 10. Nothing is marked completed before that.
+   For Define and `spec`, also set `prd.status: Approved` and update the PRD's INDEX.md row (`aod.define.md` 7.4). Delete `.aod/revision-context.md`.
+2. Invoke `aod.define` or `aod.plan` (arguments as in SKILL.md Stage Skill Mapping, without `--revision`), then apply its Return rule in SKILL.md step 10. Nothing is marked completed before that.
+   - `aod.define` opens at the acceptance step (S7).
+   - `aod.plan` opens at the acceptance (P8). It first has the Team-Lead write `agent-assignments.md` and `feasibility-check.md` again, also when the Team-Lead is the overridden role.
 
-This is the only place outside `aod.define.md` that writes a Define sign-off.
+Outside `aod.define.md` and `aod.plan.md`, this is the only place that writes a Define or Plan sign-off.

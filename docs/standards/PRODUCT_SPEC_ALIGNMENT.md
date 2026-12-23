@@ -3,7 +3,7 @@ File: PRODUCT_SPEC_ALIGNMENT.md
 Description: Product-Spec Alignment requirements and Product Manager sign-off procedures
 Author/Agent: product-manager
 Created: 2025-11-19
-Last Updated: 2026-12-21
+Last Updated: 2026-12-22
 Constitutional Reference: Constitution, Principle X
 -->
 
@@ -47,17 +47,13 @@ Per **Constitution, Principle X: Product-Spec Alignment (NON-NEGOTIABLE)**:
    └─ Owner accepts the scope (recorded without asking for autonomous runs
        and under the Light tier)
 
-2. /aod.plan #NNN                 → Plan stage (chains project-plan → tasks)
+2. /aod.plan #NNN                 → plan.md and tasks.md in one pass
    │
-   ├─ Step 2a: /aod.project-plan  → Create plan.md from spec
-   │   ├─ Architect creates technical plan
-   │   ├─ plan.md references product docs
-   │   └─ PM + Architect sign-off on plan.md
-   │
-   └─ Step 2b: /aod.tasks         → Create tasks.md from plan
-       ├─ Team Lead breaks down implementation
-       ├─ tasks.md prioritization considers user value
-       └─ PM + Architect + Team-Lead sign-off on tasks.md
+   ├─ plan.md (how the feature is built) references product docs
+   ├─ tasks.md (the work, in order) is prioritized by user value
+   ├─ PM, Architect and Team-Lead review both together and sign both
+   └─ Owner accepts the plan (recorded without asking for autonomous runs
+       and under the Light tier)
 
 3. /aod.build                     → Execute implementation
    │
@@ -113,7 +109,7 @@ Before approving spec.md, plan.md, or tasks.md, the Product Manager MUST validat
 - [ ] **Scope Boundaries**: Well-defined with clear in/out scope
   - Is MVP scope clearly defined?
   - Are out-of-scope items explicitly listed?
-  - Is the scope small enough to deliver as one feature? (The timeline is estimated later, by `/aod.tasks`)
+  - Is the scope small enough to deliver as one feature? (The Team-Lead estimates the timeline later, in the `/aod.plan` review)
 
 - [ ] **Dependencies**: Identified and documented
   - What must be complete before this work?
@@ -191,7 +187,7 @@ Product Manager adds this section to spec.md, plan.md, or tasks.md after validat
 
 **Status**: ✅ Approved for implementation
 
-**Next Step**: [/aod.plan (continues automatically) / /aod.build]
+**Next Step**: [/aod.plan / /aod.build]
 
 ---
 ```
@@ -361,7 +357,7 @@ Constitution, Principle X makes PM sign-off **NON-NEGOTIABLE**.
 ### 2. Workflow Integration
 
 Triad commands enforce PM sign-off:
-- `/aod.plan` requires the PRD and spec.md approved at Define (chains project-plan → tasks with governance gates at each step)
+- `/aod.plan` requires the PRD and spec.md approved at Define, and has PM, Architect and Team-Lead review plan.md and tasks.md together
 - `/aod.build` requires PM-approved tasks.md
 
 ### 3. Pull Request Requirements
@@ -403,7 +399,7 @@ Use `/aod.analyze` to validate product-spec consistency:
 
 **Commands**:
 - `/aod.define <topic> #NNN` - Create the PRD and spec.md
-- `/aod.plan #NNN` - Plan stage orchestrator (chains project-plan → tasks)
+- `/aod.plan #NNN` - Create plan.md and tasks.md, with one review and one owner acceptance
 - `/aod.analyze` - Validate product-spec consistency
 - `/aod.clarify` - Ask clarifying questions
 
