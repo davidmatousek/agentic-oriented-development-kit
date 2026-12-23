@@ -78,7 +78,7 @@ After the entry handler sets up state, all modes (except `status`) converge to t
 
 ### Step 1b: Autonomous Mode Consent
 
-Before entering the Core Loop, display the autonomous mode consent prompt and capture the user's choice. This is the **only** human interaction point in the entire autonomous run, except after a resume at Define or the `spec` substage (Core Loop step 8).
+Before entering the Core Loop, display the autonomous mode consent prompt and capture the user's choice. This is the **only** human interaction point in the entire autonomous run, except after a resume at Define or the `spec` substage (Core Loop step 8) and after [an owner's stop in Plan](#after-an-owners-stop-in-plan).
 
 **Display**:
 
@@ -92,6 +92,7 @@ This will run the full lifecycle autonomously:
 Autonomous mode will:
   - Auto-select defaults for all interactive prompts
   - Accept the scope at Define for you (recorded as automatic). After a resume at Define, you are asked instead
+  - Accept the plan for you (recorded as automatic), except after a stop at the plan decision, where you are asked
   - Auto-retry governance rejections (up to 3 attempts)
   - Halt on circuit breaker or BLOCKED (requires manual fix + resume)
   - Resume with `/aod.run --resume` if a run is interrupted
@@ -134,10 +135,10 @@ This is the central orchestration logic. It runs after any entry handler has est
 6. **Display stage map**: Show current progress (see [Stage Map Display](#stage-map-display))
 7. **Display transition message**: Show formatted header for the stage about to execute (see [Transition Messages](#transition-messages))
 7a. **Pre-Build transition**: Follow step 11a. The Build skill reads tasks.md, plan.md and agent-assignments.md from disk.
-8. **Invoke stage skill**: Use the Skill tool to invoke the appropriate stage skill (see [Stage Skill Mapping](#stage-skill-mapping)). Pass required context (idea text, issue number, artifact paths from prior stages). For the `spec` substage, run the [pair check](#pair-check-spec-substage) instead: it completes the substage (continue at step 11), follows Rejection or Blocked Handling, or invokes `aod.define` (continue at step 9). **After an owner's stop**: when a run is resumed at `define` or at the `spec` substage, and spec.md is already on disk, make this and every later `aod.define` call of the run without `--autonomous`, Rejection and Blocked Handling retries included, also when `autonomous_mode == true`. The files cannot show whether the owner had stopped, so the owner is asked. When such a call will open at the acceptance step (the pair is approved with no `owner_acceptance`), print `Resuming at your scope decision.` before it. The other stages follow the consent answer.
-9. **Detect governance result**: After the skill returns, read the verdicts. For Define and the `spec` substage, read the sign-offs from the files on disk. Do not use the governance cache: `/aod.define` may have changed them since a verdict was cached. For every other artifact, first check the governance cache via `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_get_governance_cache "{artifact}" "{reviewer}"'`. If the cache returns a verdict (not `"null"`), use the cached result. On a cache miss (`"null"`), and always for Define and `spec`: You MUST use the Read tool to load `references/governance.md` before proceeding with governance gate detection. Do NOT rely on memory of prior governance content. If the file cannot be read, display an error and STOP. Follow the Governance Gate Detection and Governance Tier instructions from that file. Apply tier-specific rules.
+8. **Invoke stage skill**: Use the Skill tool to invoke the appropriate stage skill (see [Stage Skill Mapping](#stage-skill-mapping)). Pass required context (idea text, issue number, artifact paths from prior stages). For the `spec` substage, run the [pair check](#pair-check-spec-substage) instead: it completes the substage (continue at step 11), follows Rejection or Blocked Handling, or invokes `aod.define` (continue at step 9). For the `project_plan` substage, invoke `aod.plan`. For the `tasks` substage, run the [plan check](#plan-check-tasks-substage) instead: it completes the substage (continue at step 11) or invokes `aod.plan` (continue at step 9). **After an owner's stop**: when a run is resumed at `define` or at the `spec` substage, and spec.md is already on disk, make this and every later `aod.define` call of the run without `--autonomous`, Rejection and Blocked Handling retries included, also when `autonomous_mode == true`. The files cannot show whether the owner had stopped, so the owner is asked. When such a call will open at the acceptance step (the pair is approved with no `owner_acceptance`), print `Resuming at your scope decision.` before it. Plan has [its own rule](#after-an-owners-stop-in-plan); the other stages follow the consent answer.
+9. **Detect governance result**: After the skill returns, read the verdicts from the sign-offs in the files on disk (for Plan, `owner_acceptance` too). Do not use the governance cache: the skill may have changed them since a verdict was cached, and a cached approval could hide a withdrawn one. You MUST use the Read tool to load `references/governance.md` before proceeding with governance gate detection. Do NOT rely on memory of prior governance content. If the file cannot be read, display an error and STOP. Follow the Governance Gate Detection and Governance Tier instructions from that file. Apply tier-specific rules.
 
-   **Parallel Triad Reviews**: When a governance gate requires multiple reviewers (e.g., plan.md requires PM + Architect, tasks.md requires PM + Architect + Team-Lead), execute reviews **in parallel** using multiple Agent tool calls in a single message:
+   **Parallel Triad Reviews**: Never for Define or Plan: those commands run their own reviews, and step 9 only reads the result. When a governance gate requires multiple reviewers, execute reviews **in parallel** using multiple Agent tool calls in a single message:
 
    1. **Parallel execution**: Run `mkdir -p .aod/results` first. Launch all required reviewers simultaneously via Agent tool calls in one message. Each reviewer runs in its own agent context, preventing cross-contamination. Each review prompt ends with the return shape: `Write your full review to .aod/results/{agent}-{NNN}-{stage}.md, then return: STATUS: [APPROVED | APPROVED_WITH_CONCERNS | CHANGES_REQUESTED | BLOCKED], a summary of up to 13 lines, then DETAILS: .aod/results/{agent}-{NNN}-{stage}.md` (canonical text: `.claude/agents/_AGENT_BEST_PRACTICES.md` § Return Contract). If a reviewer asks for a "REPRO REQUEST", reply "REPRO REQUEST not honored in /aod.run" and continue.
    2. **Cache all verdicts**: After all reviewers return, cache each verdict via `aod_state_cache_governance` before evaluating the aggregate result.
@@ -165,6 +166,32 @@ This is the central orchestration logic. It runs after any entry handler has est
        ```
     4. A required sign-off ([Define gate](references/governance.md#define-gate)) is missing or its status is `null`: as item 1, with `{sign-off} is missing in {file}` as the message. The rule that a missing sign-off means "still in progress" would loop here. The gate's legacy exception for a missing spec.md does not apply, because a finished `aod.define` run leaves a spec.md.
     5. Otherwise, when Define is the current stage, it completes (APPROVED bullet below). When the call came from the `spec` substage, run the pair check again; it completes the substage.
+
+    **Return rule (`aod.plan`), before the bullets.** Each time `aod.plan` has returned, apply these in order before anything is marked completed. Items 1 and 2 come before 3 because both leave rejected or withdrawn sign-offs behind. "Approved" and the required sign-offs are those of the [plan check](#plan-check-tasks-substage).
+
+    1. It ended in any other way than these: accepted or already accepted (`Next: /aod.build`), the owner's Stop at the acceptance, the cap message, the blocked message, `SPEC FINDINGS`, or a request that changes what the feature delivers. For example: P0 to P2, a number that differs from the branch's, an unreadable or empty PRD or spec.md, a checkout that git refused, `--revision` without feedback in an autonomous run, a draft that stopped before the review on an unjustified constitution violation or a question the owner can answer (one that only the spec can settle is item 2), `/aod.analyze` not clean, a revision that could not be applied, or Team-Lead files that still fail. Log a `stage_error` with its message, save the state, print the text below, and exit. Do not re-invoke, whatever sign-offs are on disk.
+       ```
+       Plan stopped: {aod.plan's message, with every command it names}
+       Fix that, then resume with: /aod.run --resume
+       ```
+       A shrink warning in an autonomous run stops there again on every resume. The way out is in the message: run `/aod.plan #{feature_id}` without `--autonomous`, then resume.
+    2. Spec finding (it printed `SPEC FINDINGS`, and `.aod/revision-context.md` names spec.md): log a `governance_rejection`, save the state with the substage unfinished, print the text below, and exit. No retry: the plan cannot fix the spec.
+       ```
+       Next: /aod.define #{feature_id} --revision
+       Then: /aod.run --resume
+       ```
+    2a. It printed `This changes what the feature delivers`: save as in item 4, print the text of item 2, and exit. This comes before item 3, because the same end can come while sign-offs are still rejected.
+    3. A sign-off in either plan file is BLOCKED or CHANGES_REQUESTED: Blocked or Rejection Handling (bullets below).
+    4. Approved, no `owner_acceptance` in plan.md: the owner stopped at acceptance. Save `current_stage: plan`, `current_substage: project_plan`, `stages.plan.status: in_progress`, `stages.plan.completed_at: null` and both substages (`project_plan`, `tasks`) as not completed, print the resume text, and exit.
+       ```
+       bash -c 'source .aod/scripts/bash/run-state.sh && s="$(aod_state_read | jq ".current_stage = \"plan\" | .current_substage = \"project_plan\" | .stages.plan.status = \"in_progress\" | .stages.plan.completed_at = null | .stages.plan.substages.project_plan.status = \"in_progress\" | .stages.plan.substages.tasks.status = \"pending\"")" && aod_state_write "$s"'
+       ```
+       ```
+       Stopped before you accepted the plan. State saved to .aod/run-state.json
+       Resume with: /aod.run --resume (it asks for your decision again)
+       ```
+    5. A required sign-off is missing or its status is `null`: as item 1, with `{sign-off} is missing in {file}` as the message. The rule that a missing sign-off means "still in progress" would loop here.
+    6. Otherwise the substage completes (APPROVED bullet below). After `project_plan`, the plan check completes `tasks` without a call.
 
     - **APPROVED / APPROVED_WITH_CONCERNS**: Mark stage completed in state, record artifacts, write checkpoint, continue loop
     - **CHANGES_REQUESTED**: Follow the Rejection Handling instructions in `references/governance.md` (re-read if not already loaded). This includes Retry Tracking and Max-Retry Circuit Breaker checks.
@@ -215,13 +242,13 @@ The Plan stage contains 3 substages executed in strict sequence. The orchestrato
 
 5. **Skill invocation per substage**:
    - `spec` substage → run the [pair check](#pair-check-spec-substage) below (the substage has no skill of its own)
-   - `project_plan` substage → invoke `aod.project-plan` skill
-   - `tasks` substage → invoke `aod.tasks` skill
+   - `project_plan` substage → invoke the `aod.plan` skill, which drafts and reviews plan.md and tasks.md together, then apply its Return rule (step 10)
+   - `tasks` substage → run the [plan check](#plan-check-tasks-substage) below
 
-6. **Governance per substage**: Each substage has its own governance gate. For `project_plan` and `tasks`, first check the governance cache via `aod_state_get_governance_cache` (see Core Loop step 9). If the cache returns `"null"`, fall back to reading the substage's artifact frontmatter (load `references/governance.md` for the detection algorithm):
-   - `spec`: pair approved, read from disk ([pair check](#pair-check-spec-substage))
-   - `project_plan`: Check `specs/{NNN}-*/plan.md` for PM + Architect sign-off
-   - `tasks`: Check `specs/{NNN}-*/tasks.md` for PM + Architect + Team-Lead sign-off
+6. **Governance per substage**: Each substage has its own governance gate, read from disk, never from the governance cache:
+   - `spec`: pair approved ([pair check](#pair-check-spec-substage))
+   - `project_plan`: the Return rule for `aod.plan` (step 10), which reads both plan files
+   - `tasks`: the [plan check](#plan-check-tasks-substage)
 
 7. **Display**: When displaying the stage map during Plan, show the active substage:
    ```
@@ -247,6 +274,19 @@ First match wins:
 
 When Blocked or Rejection Handling ends in a pause, halt or abort, add to its message: `After fixing the files, run /aod.define #{feature_id} for a new review, then /aod.run --resume.`
 
+#### Plan check (`tasks` substage)
+
+This is the substage's action, so it runs under every tier. Read `specs/{NNN}-*/plan.md` and `tasks.md` from disk.
+
+A sign-off is approved when its status is `APPROVED`, `APPROVED_WITH_CONCERNS` or `BLOCKED_OVERRIDDEN`. plan.md is approved when its `pm_signoff` and `architect_signoff` are approved, and its `techlead_signoff` too if it has one (an inline `null`, as in an old plan.md, is not one). tasks.md needs all three.
+
+- Both plan files are approved and plan.md has `owner_acceptance`: complete the substage and call nothing.
+- Otherwise: invoke `aod.plan`, then apply its Return rule (step 10).
+
+#### After an owner's stop in Plan
+
+Before the first `aod.plan` call of a run, read the two plan files. When both are approved and plan.md has no `owner_acceptance`, the plan still waits for the owner: print `Resuming at your plan decision.`, and make this and every later `aod.plan` call of the run without `--autonomous`, retries included, also when `autonomous_mode == true`. The rule looks at the files, not at how the run started, because `/aod.run #NNN` without a saved state is not a resume.
+
 ### Stage Skill Mapping
 
 Each lifecycle stage maps to an existing AOD skill invoked via the Skill tool. The orchestrator delegates all stage work — it never re-implements stage logic.
@@ -256,8 +296,8 @@ Each lifecycle stage maps to an existing AOD skill invoked via the Skill tool. T
 | Discover | — | Discovery flow | `aod.discover` | `--autonomous "{idea_text}"` (if autonomous_mode) or idea text only |
 | Define | — | PRD and spec creation | `aod.define` | `--autonomous #{feature_id} {feature_title}` (if autonomous_mode, unless Core Loop step 8 "After an owner's stop" applies) or `#{feature_id} {feature_title}` |
 | Plan | spec | Pair check | — (check); on a miss `aod.define` | On a miss, the same as Define |
-| Plan | project_plan | Architecture plan | `aod.project-plan` | `--autonomous` (if autonomous_mode) or no args |
-| Plan | tasks | Task breakdown | `aod.tasks` | `--autonomous` (if autonomous_mode) or no args |
+| Plan | project_plan | Plan, tasks and Triad review | `aod.plan` | `--autonomous #{feature_id} --orchestrated` (if autonomous_mode, unless [After an owner's stop in Plan](#after-an-owners-stop-in-plan) applies) or `#{feature_id} --orchestrated`; a retry adds `--revision` |
+| Plan | tasks | Plan check | — (check); on a miss `aod.plan` | On a miss, the same as `project_plan` |
 | Build | — | Implementation | `aod.build` | `--orchestrated --autonomous` (if autonomous_mode) or `--orchestrated` only |
 | Deliver | — | Delivery retrospective | `aod.deliver` | `--autonomous "FEATURE: {NNN} - {name}" {deliver_flags...}` (if autonomous_mode) or `"FEATURE: {NNN} - {name}" {deliver_flags...}` (interactive). `{deliver_flags...}` expands the per-feature flags forwarded from `/aod.orchestrate` via the Task description (e.g. `--no-tests="<reason>"`). When `/aod.run` is invoked standalone (not via `/aod.orchestrate`), `{deliver_flags...}` is empty. See aod-orchestrate SKILL.md Step 4.7 and Step 7.1.1 step 2.5 for the upstream contract. |
 | Document | — | Documentation review | `aod.document` | `--autonomous` (if autonomous_mode) or no args |
@@ -285,7 +325,7 @@ When `autonomous_mode == true`, prepend `--autonomous` to all skill args:
 
 - **Discover**: `args: "--autonomous {idea_text}"` — pass flag + raw idea description
 - **Define**: `args: "--autonomous #{feature_id} {feature_title}"` — flag, issue number, feature title/topic. The number comes before the title because a title can itself contain `#45`
-- **Plan stages** (`project_plan`, `tasks`): `args: "--autonomous"` — flag only; skills read context from branch. The `spec` substage, on a miss, passes Define's args
+- **Plan stages** (`project_plan`, and `tasks` on a miss): `args: "--autonomous #{feature_id} --orchestrated"` — the number is passed so that a wrong branch is noticed. The `spec` substage, on a miss, passes Define's args
 - **Build**: `args: "--orchestrated --autonomous"` — both flags enable orchestrated + autonomous modes
 - **Deliver**: `args: "--autonomous FEATURE: {NNN} - {feature_name} {deliver_flags...}"` — flag + feature info + optional per-feature deliver flags forwarded from `/aod.orchestrate` (e.g. `--no-tests="<reason>"`). When `/aod.run` is invoked standalone (not via orchestrator), `{deliver_flags...}` is empty. See `aod-orchestrate` SKILL.md Step 4.7 + 7.1.1 step 2.5 for the upstream contract.
 - **Document**: `args: "--autonomous"` — flag only; skill reads context from branch
@@ -294,7 +334,7 @@ When `autonomous_mode == false` (interactive), omit `--autonomous`:
 
 - **Discover**: `args: "{idea_text}"`
 - **Define**: `args: "#{feature_id} {feature_title}"`
-- **Plan stages** (`project_plan`, `tasks`): no args; the `spec` substage, on a miss, passes Define's args
+- **Plan stages** (`project_plan`, and `tasks` on a miss): `args: "#{feature_id} --orchestrated"`; the `spec` substage, on a miss, passes Define's args
 - **Build**: `args: "--orchestrated"`
 - **Deliver**: `args: "FEATURE: {NNN} - {feature_name} {deliver_flags...}"` — `{deliver_flags...}` expansion is empty unless forwarded from `/aod.orchestrate` (see Stage Skill Mapping table note)
 - **Document**: no args

@@ -778,8 +778,7 @@ Reusable patterns for common agent scenarios.
 | Artifact | This Agent's Role | Authority |
 |----------|-------------------|-----------|
 | spec.md | Reviewer | APPROVE required |
-| plan.md | Primary reviewer | APPROVE required |
-| tasks.md | Informed | INFORM only |
+| plan.md and tasks.md | Primary reviewer | APPROVE required |
 
 ### Sign-off Workflow
 

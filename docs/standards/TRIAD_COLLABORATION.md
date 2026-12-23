@@ -1,6 +1,6 @@
 # SDLC Triad Collaboration Guide
 
-**Version**: 2.1
+**Version**: 2.2
 **Effective**: 2025-11-22
 **Constitutional Authority**: Principle XI
 
@@ -21,8 +21,7 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 | Artifact | Required Sign-Offs |
 |----------|--------------------|
 | PRD and spec.md (Define) | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier |
-| plan.md | PM + Architect |
-| tasks.md | PM + Architect + Team-Lead |
+| plan.md and tasks.md (Plan) | PM + Architect + Team-Lead |
 
 ---
 
@@ -36,7 +35,7 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 - ✅ Prioritize features based on business impact
 - ✅ Own the product requirements in the PRD and spec.md
 - ✅ Validate product-market fit
-- ✅ Sign off on the PRD and spec.md at Define for product alignment
+- ✅ Sign off on the PRD and spec.md at Define, and on plan.md and tasks.md at Plan, for product alignment
 
 **MUST NOT Do**:
 - ❌ Make technical architecture decisions (database choice, tech stack)
@@ -56,7 +55,7 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 - ✅ Document current infrastructure state (production.md, staging.md)
 - ✅ Provide infrastructure baseline reports for deployment PRDs
 - ✅ Check claims about the existing system in the PRD and spec.md (Infrastructure PRDs and Full tier)
-- ✅ Validate technical feasibility of product requirements on plan.md
+- ✅ Validate technical feasibility of product requirements on plan.md and tasks.md
 
 **MUST NOT Do**:
 - ❌ Manage project timelines or resource allocation
@@ -75,7 +74,8 @@ The SDLC Triad is a structured collaboration framework ensuring Product, Archite
 - ✅ Assign specialized agents to tasks (backend, frontend, devops)
 - ✅ Optimize parallel execution and resource utilization
 - ✅ Validate capacity constraints and dependencies
-- ✅ Write the feasibility check and timeline estimate at Plan (`/aod.tasks`)
+- ✅ Write the agent assignments and the timeline estimate in the `/aod.plan` review, before giving a verdict
+- ✅ Sign off on plan.md and tasks.md for timeline and capacity
 - ✅ Orchestrate multi-agent implementation workflows
 
 **MUST NOT Do**:
@@ -143,17 +143,39 @@ Step 3: Owner Decision
 
 Once the PRD and spec.md are approved, the owner accepts the scope, requests changes (revise, review, and decide again), or stops and returns later with `/aod.define #NNN`. The acceptance is not a sign-off.
 
-| Tier | Define |
-|------|--------|
-| **Light** | PM review, no acceptance pause |
-| **Standard** (default) | PM review and acceptance pause |
-| **Full** | Standard plus the architect claims review for every PRD type |
+| Tier | Gates | Define | Plan |
+|------|-------|--------|------|
+| **Light** | 5 | PM review, no acceptance pause | PM + Architect + Team-Lead review, no acceptance pause |
+| **Standard** (default) | 6 | PM review and acceptance pause | PM + Architect + Team-Lead review and acceptance pause |
+| **Full** | 6 | Standard plus the architect claims review for every PRD type | As Standard |
 
-Infrastructure PRDs get the architect claims review in every tier. Autonomous runs do not pause for acceptance in any tier.
+Gate counts are rows of the Governance Gates table in the constitution. Infrastructure PRDs get the architect claims review in every tier. Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner when it resumes at Define with spec.md already written but not yet accepted, and when it is at Plan and finds plan.md and tasks.md approved but not yet accepted, because the owner may have chosen Stop earlier. Under the Light tier the acceptance is still recorded without asking.
 
-### After Define
+---
 
-`/aod.plan` starts from the approved PRD and spec.md. The timeline is estimated at Plan: `/aod.tasks` has the team-lead write `feasibility-check.md`. The PRD's Timeline section points to that file and holds a date only when the owner gave it.
+## Plan Review and Owner Decision
+
+`/aod.plan` writes two files from the approved PRD and spec.md: plan.md (how the feature is built) and tasks.md (the work, in order). The PM, Architect, and Tech-Lead review them as one scope, and the owner accepts the plan once.
+
+```
+Step 1: /aod.plan Drafts
+└─ Output: plan.md, its design files, tasks.md
+
+Step 2: Parallel Review (every tier, every PRD type)
+├─ [PM] Every requirement and story has a place in the plan and a task; nothing is added
+├─ [Architect] Approach, claims about the existing system, order of the tasks
+└─ [Tech-Lead] Task size, agents, timeline
+   └─ Output, before the verdict: agent-assignments.md, feasibility-check.md
+
+Step 3: Owner Decision
+└─ Accept, request changes, or stop
+```
+
+- Each role signs both files. The rules at Define for the most severe verdict, the limit of three CHANGES_REQUESTED rounds, and BLOCKED apply here too. An override counts as approved at Plan, but `/aod.deliver` refuses to close the feature while it stands. To clear it, have the files reviewed again with `/aod.plan #NNN --revision`.
+- When plan.md is already approved, tasks.md is not, and the PRD and spec.md have not changed since, plan.md keeps its text and its sign-offs, and the three roles review and sign only tasks.md. If a finding that prevents approval can only be settled by changing plan.md, its approval is withdrawn and all three roles review both files.
+- An older plan.md that only the PM and Architect had to approve stays approved.
+- The owner accepts the plan, requests changes (revise, review, and decide again), or stops and returns later with `/aod.plan #NNN`. A request that changes what the feature delivers goes to `/aod.define #NNN --revision` first. The acceptance is not a sign-off, and `/aod.build` does not require it.
+- The PRD's Timeline section points to `feasibility-check.md` and holds a date only when the owner gave it.
 
 ---
 
@@ -168,7 +190,8 @@ Infrastructure PRDs get the architect claims review in every tier. Autonomous ru
 | **PRD** | `docs/product/02_PRD/{NNN}-{topic}-{date}.md` | PM | Define | Product requirements (What & Why) |
 | **Spec** | `specs/{feature-id}/spec.md` | PM | Define | Testable requirements |
 | **Architect PRD Review** | PRD frontmatter, `triad.architect_signoff` | Architect | Define, when the Architect reviews | Verdict on claims about the existing system. The full review, `.aod/results/architect-{NNN}-define.md`, is a working file that is not committed |
-| **Feasibility Check** | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Plan (`/aod.tasks`) | Timeline estimate and feasibility review |
+| **Agent Assignments** | `specs/{feature-id}/agent-assignments.md` | Tech-Lead | Plan, in the `/aod.plan` review | Who does which task, and in which wave |
+| **Feasibility Check** | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Plan, in the `/aod.plan` review | Timeline estimate and feasibility review |
 
 ### Artifact Templates
 
@@ -234,79 +257,7 @@ status: draft
 **Missing**: [what does not exist yet]
 ```
 
-**Feasibility Check Template** (`specs/{feature-id}/feasibility-check.md`):
-
-```markdown
----
-artifact: feasibility-check
-feature_id: {NNN}
-owner: team-lead
-date: {YYYY-MM-DD}
-prd_number: {NNN}
-status: draft
-estimate:
-  planning_days: {number}
-  floor_days: {number}      # floor_days ≤ planning_days ≤ ceiling_days
-  ceiling_days: {number}
----
-
-# Feasibility Check: {Feature Name}
-
-**Feature**: {NNN-feature-name}
-**Date**: {YYYY-MM-DD}
-**Tech-Lead**: Claude (team-lead agent)
-
----
-
-## Effort Estimation
-
-**Work Streams**:
-1. {Stream 1}: [effort estimate in hours/days]
-2. {Stream 2}: [effort estimate]
-3. {Stream 3}: [effort estimate]
-
-**Total Effort**: [X hours/days]
-**Confidence Level**: [High/Medium/Low]
-
----
-
-## Agent Assignment Preview
-
-**Agents Required**:
-- {Agent 1 (e.g., devops)}: [X hours] - [tasks]
-- {Agent 2 (e.g., backend)}: [Y hours] - [tasks]
-- {Agent 3 (e.g., frontend)}: [Z hours] - [tasks]
-
-**Workload Distribution**: [Balanced / {Agent} overloaded]
-
----
-
-## Timeline Estimate
-
-**Critical Path**: {Path description}
-**Dependencies**: {Blocking dependencies}
-**Parallel Opportunities**: {Tasks that can run concurrently}
-
-**Realistic Timeline**:
-- **Optimistic**: [X days] (all parallel, no blockers)
-- **Realistic**: [Y days] (some serial, normal blockers)
-- **Pessimistic**: [Z days] (dependencies delay, capacity constraints)
-
-**Recommendation**: [Timeline range with confidence level]
-
----
-
-## Risk Assessment
-
-**Timeline Risks**:
-- {Risk 1}: [likelihood/impact/mitigation]
-
-**Capacity Risks**:
-- {Risk 1}: [likelihood/impact/mitigation]
-
-**Dependency Risks**:
-- {Risk 1}: [likelihood/impact/mitigation]
-```
+**Agent Assignments and Feasibility Check**: the format of both files is in `.claude/skills/aod-plan/references/team-lead-files.md`.
 
 ---
 
@@ -336,7 +287,7 @@ estimate:
 - Compromise: Identify scope reduction to hit 3-week timeline
 
 **Level 2: Constitution Arbitration** (~15 minutes)
-- Check: Constitution Principle IX (realistic timelines)
+- Check: Constitution Principle XI (Triad Boundaries: the Tech-Lead estimates timelines, the PM does not)
 - Ruling: Defer to Tech-Lead's capacity-based estimate (constitutional requirement)
 - Outcome: 4-week timeline accepted, or PM reduces scope
 
@@ -374,17 +325,17 @@ estimate:
 **Triad Response**:
 - Architect baseline: "Infrastructure complete [date]"
 - PRD scope: from "multi-week infrastructure setup" → "deployment finalization"
-- Estimate at `/aod.tasks`: "Devops agent, [X hours], high confidence"
+- Estimate at `/aod.plan`: "Devops agent, [X hours], high confidence"
 - Result: Accurate PRD, no wasted effort
 
 ### Pattern 2: Timeline Misalignment
 
-**Scenario**: The owner gave a 2-week date, but the estimate at `/aod.tasks` shows "4 weeks minimum".
+**Scenario**: The owner gave a 2-week date, but the estimate at `/aod.plan` shows "4 weeks minimum".
 
 **Triad Response**:
 - Tech-Lead estimate: "4 weeks realistic, 6 weeks pessimistic"
 - Owner evaluates: Business need vs capacity constraint
-- Options: (A) Accept 4 weeks, (B) Reduce scope for 3 weeks: run `/aod.define #NNN --revision`, delete `plan.md` and `tasks.md`, which were approved for the old scope, then run `/aod.plan`, (C) Add resources
+- Options: (A) Accept 4 weeks, (B) Reduce scope for 3 weeks: run `/aod.define #NNN --revision`, then `/aod.plan #NNN`, which brings `plan.md` and `tasks.md` in line with the new scope, (C) Add resources
 - Result: Realistic timeline
 
 ### Pattern 3: Technical Infeasibility
@@ -404,32 +355,36 @@ estimate:
 ```bash
 /aod.define <topic> #NNN    # PRD and spec.md in one pass, with review and owner acceptance
 /aod.define #NNN --revision # Change the scope; both files are reviewed and accepted again
-/aod.plan #NNN              # project-plan → tasks, with governance gates
+/aod.plan #NNN              # plan.md and tasks.md in one pass, with review and owner acceptance
+/aod.plan #NNN --revision   # Change the plan; both files are reviewed and accepted again
 ```
 
-`/aod.define` invokes the reviewers itself, and `/aod.tasks` invokes the team-lead for the estimate.
+Both commands invoke the reviewers themselves.
 
 ---
 
 ## FAQ
 
 **Q: Does every PRD need full Triad review?**
-A: No. At Define the PM reviews every PRD and spec.md. The Architect joins for Infrastructure PRDs and under the Full tier. The Tech-Lead does not review at Define. All three sign off on tasks.md.
+A: No. At Define the PM reviews every PRD and spec.md. The Architect joins for Infrastructure PRDs and under the Full tier. The Tech-Lead does not review at Define. At Plan all three review plan.md and tasks.md together, under every tier.
 
 **Q: When is spec.md written?**
 A: In the same pass as the PRD, by `/aod.define`, from the same research.
 
 **Q: Where is the timeline estimate?**
-A: In `specs/{feature-id}/feasibility-check.md`, written at Plan by `/aod.tasks`.
+A: In `specs/{feature-id}/feasibility-check.md`, written by the Tech-Lead in the `/aod.plan` review.
 
 **Q: How much time does the review add?**
 A: The target is under 2 hours, not counting the time the owner takes to decide.
 
 **Q: Can the review be skipped if the timeline is urgent?**
-A: No. The PM review runs under every tier. The Light tier and autonomous runs skip only the acceptance pause.
+A: No. The PM review at Define and the review by all three roles at Plan run under every tier. The Light tier and autonomous runs skip only the acceptance pause.
 
 **Q: How do I change the scope after accepting it?**
-A: Run `/aod.define #NNN --revision`. It removes the acceptance, and the changed files are reviewed and accepted again. If plan.md and tasks.md are already approved, delete them after that and run `/aod.plan #NNN` again: they were approved for the old scope.
+A: Run `/aod.define #NNN --revision`. It removes the acceptance, and the changed files are reviewed and accepted again. If the feature is already planned, run `/aod.plan #NNN` after that. When plan.md and tasks.md are approved, it asks whether to revise them for the new scope or keep them. A revision changes only what is affected, and the changed plan is reviewed and accepted again.
+
+**Q: How do I change the plan after accepting it?**
+A: Run `/aod.plan #NNN --revision`. It removes the acceptance, and the files are reviewed and accepted again.
 
 **Q: What if Triad disagrees and can't reach consensus?**
 A: Use 3-level escalation: (1) Negotiate (~30 min), (2) Constitution arbitration (~15 min), (3) User decision (variable). Most disagreements resolve at Level 1 or 2.
@@ -447,6 +402,6 @@ A: Domain-specific: PM for product priorities, Architect for technical feasibili
 
 ---
 
-**Version**: 2.1
-**Last Updated**: 2026-12-21
+**Version**: 2.2
+**Last Updated**: 2026-12-22
 **Maintained By**: SDLC Triad (product-manager, architect, team-lead)

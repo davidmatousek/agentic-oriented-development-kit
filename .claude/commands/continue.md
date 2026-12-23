@@ -30,8 +30,7 @@ If on feature branch, also check:
 | Files Present | Phase | Next Action |
 |---------------|-------|-------------|
 | No spec.md | define | Run /aod.define |
-| No plan.md | plan | Run /aod.project-plan |
-| No tasks.md | tasks | Run /aod.tasks |
+| No plan.md or no tasks.md | plan | Run /aod.plan |
 | All present | implement | Next pending task from tasks.md |
 
 ## Output Template
@@ -49,7 +48,7 @@ If on feature branch, also check:
 
 ## Current State
 
-- **Phase**: {define|plan|tasks|implement}
+- **Phase**: {define|plan|implement}
 - **Uncommitted**: {file count} files ({list} or "Clean - all committed")
 - **Tasks**: {X}/{Y} complete (if tasks.md exists)
 

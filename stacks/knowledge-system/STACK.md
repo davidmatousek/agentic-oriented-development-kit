@@ -14,7 +14,7 @@
 
 Knowledge systems operate at two distinct levels. Conflating them is the most common failure mode.
 
-**Build-time (AOD lifecycle)**: You use `/aod.define`, `/aod.project-plan`, `/aod.tasks`, `/aod.build`, and `/aod.deliver` to design and construct the orchestration itself — the commands, agent personas, content architecture, quality rubric, and context loading configuration. The product of build-time is a working orchestration system.
+**Build-time (AOD lifecycle)**: You use `/aod.define`, `/aod.plan`, `/aod.build`, and `/aod.deliver` to design and construct the orchestration itself — the commands, agent personas, content architecture, quality rubric, and context loading configuration. The product of build-time is a working orchestration system.
 
 **Run-time (domain orchestration)**: You use the commands YOU built (e.g., `/new`, `/draft`, `/review`, `/export`) to produce domain outputs — tailored resumes, edited chapters, lesson plans, consulting deliverables. The product of run-time is domain content.
 
@@ -210,8 +210,7 @@ When building a knowledge system through the AOD lifecycle, each stage has domai
 | AOD Stage | Knowledge System Focus |
 |-----------|----------------------|
 | `/aod.define` | Define command inventory, target audience, content domains, output types; specify each command's behavior, agent personas, content architecture schema, quality dimensions |
-| `/aod.project-plan` | Plan orchestration architecture: command flow, agent mapping, context loading design, content migration |
-| `/aod.tasks` | Break down into buildable tasks: command files, agent personas, content templates, rubric dimensions |
+| `/aod.plan` | Plan orchestration architecture (command flow, agent mapping, context loading design, content migration) and break it down into buildable tasks: command files, agent personas, content templates, rubric dimensions |
 | `/aod.build` | Author commands, build agent personas, populate content templates, configure context loading, define quality rubric |
 | `/aod.deliver` | Validate end-to-end: run each command, verify output quality against rubric, confirm voice consistency |
 

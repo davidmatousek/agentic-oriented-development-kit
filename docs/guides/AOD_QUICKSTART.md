@@ -47,13 +47,13 @@ The fastest path from idea to implementation:
 # Full flow: 6 commands covering 6 stages
 /aod.discover "Add dark mode support"     # Stage 1: Capture idea + ICE score + PM validation
 /aod.define dark-mode-support #21         # Stage 2: PRD + spec, one review, you accept the scope
-/aod.plan #21                             # Stage 3: Open branch, project-plan → tasks (auto-advances)
+/aod.plan #21                             # Stage 3: Plan + tasks, one review, you accept the plan
 /aod.build                                # Stage 4: Execute tasks with Architect checkpoints
 /aod.deliver                              # Stage 5: Close feature with retrospective
 /aod.document                             # Stage 6: Quality review (simplify, docs, CHANGELOG)
 ```
 
-Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define` writes the PRD and spec.md, has them reviewed, then shows a summary and asks you to **Accept**, **Request changes**, or **Stop**. `/aod.plan` runs project-plan → tasks, stopping only if a review asks for changes; run it again to resume. `/aod.document` runs separately after delivery (see [AOD_LIFECYCLE.md](AOD_LIFECYCLE.md) for details).
+Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define` writes the PRD and spec.md, has them reviewed, then shows a summary and asks you to **Accept**, **Request changes**, or **Stop**. `/aod.plan` writes plan.md and tasks.md, has the PM, Architect, and Team-Lead review them together, then asks you the same three choices about the plan; if it stops before that, run it again to go on. `/aod.document` runs separately after delivery (see [AOD_LIFECYCLE.md](AOD_LIFECYCLE.md) for details).
 
 ---
 
@@ -65,7 +65,7 @@ Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define
 |---------|-------|-------------|
 | `/aod.discover` | 1. Discover | Capture idea, ICE score, evidence prompt, PM validation |
 | `/aod.define` | 2. Define | Research, then PRD and spec with one review and your acceptance |
-| `/aod.plan` | 3. Plan | Router: opens the branch, then `/aod.project-plan` → `/aod.tasks` |
+| `/aod.plan` | 3. Plan | Opens the branch, then plan and tasks with one review and your acceptance |
 | `/aod.build` | 4. Build | Execute tasks with architect checkpoints |
 | `/aod.deliver` | 5. Deliver | Close feature with DoD check and retrospective |
 | `/aod.document` | 6. Document | Human-driven code simplification, docstrings, CHANGELOG, API sync |
@@ -137,11 +137,13 @@ Ideas scoring below 12 are automatically deferred (labeled `type:idea` on GitHub
 
 Governance gates are a configurable layer. Choose a tier that matches your risk level.
 
-| Tier | Gate Count | At Define | When to Use |
-|------|-----------|-----------|-------------|
-| **Light** | 6 | PM review, no acceptance pause | Solo developers, prototypes, internal tools |
-| **Standard** (default) | 7 | PM review and acceptance pause | Team projects, production features |
-| **Full** | 7 | Standard, plus the Architect claims review for every PRD type | Regulated industries, critical systems |
+| Tier | Gate Count | At Define and Plan | When to Use |
+|------|-----------|--------------------|-------------|
+| **Light** | 5 | PM review at Define; no acceptance pause at either | Solo developers, prototypes, internal tools |
+| **Standard** (default) | 6 | PM review at Define; an acceptance pause at both | Team projects, production features |
+| **Full** | 6 | Standard, plus the Architect claims review at Define for every PRD type | Regulated industries, critical systems |
+
+The PM, Architect, and Team-Lead review the plan in every tier.
 
 Configure in `.aod/memory/constitution.md`:
 ```yaml
@@ -166,13 +168,12 @@ governance:
 | Stage | Required Sign-offs | Command |
 |-------|-------------------|---------|
 | Define: PRD and spec | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier | `/aod.define` |
-| Plan: Architecture | PM + Architect | `/aod.project-plan` (via `/aod.plan`) |
-| Plan: Tasks | PM + Architect + Team-Lead | `/aod.tasks` (via `/aod.plan`) |
+| Plan: plan.md and tasks.md | PM + Architect + Team-Lead | `/aod.plan` |
 | Build | Architect checkpoints | `/aod.build` |
 | Deliver | DoD check | `/aod.deliver` |
 | Document | Human approval per step | `/aod.document` |
 
-Each step auto-validates before proceeding. If a reviewer returns **CHANGES REQUESTED**, the artifact is revised and reviewed again; after three such rounds in a row, the review stops and comes to you. After the Define review you also accept the scope (recorded automatically under Light and in autonomous runs).
+Each step auto-validates before proceeding. If a reviewer returns **CHANGES REQUESTED**, the artifact is revised and reviewed again; after three such rounds in a row, the review stops and comes to you. After the Define review you also accept the scope, and after the Plan review you accept the plan (both recorded automatically under Light and in autonomous runs).
 
 ---
 

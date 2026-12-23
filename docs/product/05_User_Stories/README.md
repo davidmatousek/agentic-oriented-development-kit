@@ -383,7 +383,7 @@ Each PRD should include relevant user stories:
 ### Feature 211: Consolidate Define
 
 **PRD**: [211-consolidate-define](../02_PRD/211-consolidate-define-2026-12-21.md)
-**Delivered**: 2026-12-22 (merge pending at document closeout) | **PR**: #263 (open in single-PR mode; merges at `/aod.document` closeout) | **Tasks**: 43/43 complete | **Stories**: 9/9 delivered
+**Delivered**: 2026-12-22 | **PR**: #263 (squash a53f157) | **Tasks**: 43/43 complete | **Stories**: 9/9 delivered
 **Usage guide**: [`docs/guides/AOD_LIFECYCLE.md`](../../guides/AOD_LIFECYCLE.md); adopters: [`docs/guides/DOWNSTREAM_UPDATE.md`](../../guides/DOWNSTREAM_UPDATE.md), "Release Notes — One-pass Define (#211)"
 
 > **AOD v4 Wave 2, loop 7.** Scope used to be reviewed four times before planning: three reviews on the PRD, then one on a spec that restated it. `/aod.define` now writes the PRD and spec.md in one pass, with one product manager review and one owner decision. `/aod.spec` is retired. Lagging, measured on #212: SC-001, SC-005, SC-008 and the second half of SC-004.
@@ -399,3 +399,23 @@ Each PRD should include relevant user stories:
 - **US-211-9** (P1): `/aod.run` keeps working - As the owner, run the orchestrator without the retired command until #214 realigns it. SC-009 met on nine paper traces, not run live.
 
 **Stories source of truth**: `specs/211-consolidate-define/spec.md`. Evidence: two smoke runs of the real command, 91 of 102 suites passing with the same 11 failures as before the change (SC-007), and a clean security scan. Follow-ups are written in `specs/211-consolidate-define/handoff.md` and are posted after the merge. See `specs/211-consolidate-define/delivery.md`.
+
+### Feature 212: Consolidate Plan
+
+**PRD**: [212-consolidate-plan](../02_PRD/212-consolidate-plan-2026-12-22.md)
+**Delivered**: 2026-12-22 (merge pending at document closeout) | **PR**: #273 (open in single-PR mode; merges at `/aod.document` closeout) | **Tasks**: 47/47 complete | **Stories**: 9/9 delivered
+**Usage guide**: [`docs/guides/AOD_LIFECYCLE.md`](../../guides/AOD_LIFECYCLE.md); adopters: [`docs/guides/DOWNSTREAM_UPDATE.md`](../../guides/DOWNSTREAM_UPDATE.md), "Release Notes — One-pass Plan (#212)"
+
+> **AOD v4 Wave 2, loop 8.** Planning used to take two commands and two reviews. `/aod.plan` now writes plan.md and tasks.md in one pass, with one review by the PM, Architect and Team-Lead and one owner decision. `/aod.project-plan` and `/aod.tasks` are retired. Lagging, measured on #213: SC-003 and part of SC-005.
+
+- **US-212-1** (P1): One Plan pass with one Triad review - As the owner, run `/aod.plan #NNN` once and get the plan, the tasks, the assignments and the estimate, so the same technical decisions are not reviewed three times. SC-001 met: 3 reviewer runs instead of 6 when nothing is rejected.
+- **US-212-2** (P1): Owner acceptance before Build - As the owner, see a short summary and choose Accept, Request changes or Stop before Build spends effort. Light and autonomous runs accept automatically and say why.
+- **US-212-3** (P1): Tasks end where Build ends - As the owner, have delivery work kept out of tasks.md, so `/aod.deliver` runs as its own gate (settles #160). On a prepared list, `/aod.analyze` reported all 7 delivery tasks and none of the 5 that only mention one.
+- **US-212-4** (P1): No feature is stranded - As the owner of a partly planned feature, run `/aod.plan #NNN` and continue where it is: a stopped draft, only the missing tasks, or only the decision.
+- **US-212-5** (P1): A changed spec reaches the plan - As the owner, have a change to the PRD or spec.md noticed after planning, also on the same day, and choose to revise or keep the plan. Finished tasks keep their ID and check mark.
+- **US-212-6** (P1): Plan checks before it writes - As the owner, have a run that cannot go ahead stop before it changes anything. SC-008 met in four live cases.
+- **US-212-7** (P1): Retire the two commands everywhere - As an adopter or agent, find no live file that sends me to the old commands, and read a constitution (1.2.0), rules and guides that describe the new Plan. SC-004 met: the live-reference search prints nothing (170 lines before).
+- **US-212-8** (P1): `/aod.run` keeps working - As the owner, run the orchestrator without the retired commands until #214 realigns it. Checked on paper traces, not run live.
+- **US-212-9** (P2): Settle the deferred prompt-audit findings - As the maintainer, have the 20 findings and 4 remainders of group G-21 settled in the rewrite. SC-006 missed: 1,037 to 850 lines against a target of 675, and 19.5% more words.
+
+**Stories source of truth**: `specs/212-consolidate-plan/spec.md`. Evidence: live runs of the real command, 92 of 103 suites passing with the same 11 failures as before the change (SC-009), and a clean security scan. Open points for #213, #214 and #265 are in `specs/212-consolidate-plan/handover.md`.

@@ -101,4 +101,4 @@ Provide your review in this exact format:
 
 ## Usage
 
-Loaded by `aod.project-plan` Step 2e as the Architect review rubric.
+The `aod-plan` skill checks its draft against sections 1 to 4.

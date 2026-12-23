@@ -27,7 +27,7 @@ This section documents three reference CI workflows that the upstream template u
 
 | Workflow | Feature | Protects |
 |----------|---------|----------|
-| `.github/workflows/manifest-coverage.yml` | F129 (downstream template update); F225 added two steps; F209 added a step and a job; F215 added two suites to the F209 job | File-ownership invariant for `.aod/template-manifest.txt`; `.aod/retired-paths.txt` validity; the F225 `update.sh` bats suites; the F209 no-merge-heal invariant and enforcement test suites; the F215 delivery-cost and tracker-mark-done suites |
+| `.github/workflows/manifest-coverage.yml` | F129 (downstream template update); F225 added two steps; F209 added a step and a job; F215 added two suites to the F209 job; #212 added one | File-ownership invariant for `.aod/template-manifest.txt`; `.aod/retired-paths.txt` validity; the F225 `update.sh` bats suites; the F209 no-merge-heal invariant and enforcement test suites; the F215 delivery-cost and tracker-mark-done suites; the #212 plan-scope suite |
 | `.github/workflows/extract-coverage.yml` | F128 (directory-based extraction manifest) | Classification-snapshot invariant for `scripts/extract-classification.txt` |
 | `.github/workflows/stack-contract.yml` | F130 (Stack Pack Test Contract) | Test contract invariant for every `stacks/*/STACK.md` (excluding content-pack allowlist) |
 
@@ -42,7 +42,15 @@ All three workflows share the same CI pattern (bash:3.2 Docker, SHA-pinned check
 | Permissions | `contents: read` (principle of least privilege) |
 | Concurrency | `cancel-in-progress: true` on same ref (force-push safe) |
 | Action pinning | `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` (v4.2.2) pinned by SHA, NOT tag |
-| Trigger | `push` and `pull_request` against `main` (stack-contract adds a `paths:` filter — see F130 subsection) |
+| Trigger | `pull_request` against `main` once the PR is ready for review, `push` to `main`, and `workflow_dispatch` (stack-contract adds a `paths:` filter — see F130 subsection) |
+| Draft PRs | Every job is skipped, which uses no Actions minutes |
+
+**Draft PRs do not run CI (2026-12-22).** The repo is private, so each job is billed in whole minutes. In December 2026 about 93% of the PR runs on the last six feature PRs were on drafts. Now:
+
+- Marking the PR ready (`gh pr ready`) starts the first full run. Later pushes to the ready PR run it again.
+- `retired-paths-bats` and `enforcement-tests-bash32` do not repeat on `push` to `main`. The short checks do, because planning docs are pushed to `main` without a PR. A code change pushed straight to `main` is therefore not tested by those two jobs.
+- While a PR is a draft, run the checks locally (see "Running Validators Locally"), or start one run by hand: `gh workflow run manifest-coverage.yml --ref <branch>`.
+- A new workflow must keep the draft condition on every job and list `ready_for_review` in `types`. Without that type, a PR marked ready is not tested until its next push.
 
 ### Manifest Coverage Workflow (F129)
 
@@ -478,7 +486,7 @@ Adopter walkthrough: `docs/guides/NATIVE_ENFORCEMENT.md`. Design record: `docs/a
 
 **Added in Feature 215** (PR #262, delivery cost row). No new job: `.github/workflows/manifest-coverage.yml` changed inside the existing `enforcement-tests-bash32` job. Upstream template only: the workflow does not ship to adopters.
 
-- **Two suites added to the loop**: `tests/unit/delivery-cost.test.sh` and `tests/unit/tracker-mark-done.test.sh`. The job now runs 13 suites (the 11 listed under "Feature 209 Enforcement CI" plus these two). The "missing suite fails the job" rule applies to both.
+- **Two suites added to the loop**: `tests/unit/delivery-cost.test.sh` and `tests/unit/tracker-mark-done.test.sh`. With these the job ran 13 suites (the 11 listed under "Feature 209 Enforcement CI" plus these two). #212 added `tests/unit/plan_scope.test.sh`, so it now runs 14. The "missing suite fails the job" rule applies to both.
 - **New step in the container**: `[ -x /bin/bash ] || ln -s "$(command -v bash)" /bin/bash`. The two suites call `/bin/bash` by path, and the Alpine `bash:3.2` image keeps bash 3.2 only in `/usr/local/bin`. The symlink runs before the bash 3.2 version check, so the check still guards the shell the suites use.
 - **No new packages**: the existing `apk add jq git tar grep coreutils` covers both suites. `delivery-cost.sh` needs `jq`, and its tests stub `gh` on `PATH`, so CI needs no GitHub CLI.
 - **Busybox rules**: the `find`, `xargs`, `awk` and jq versions in the image decide how the script is written (no `find -newermt`, no `xargs` long options, no `awk \b`, jq 1.7.1 to 1.8.2). The T002 spike results are in `specs/215-delivery-cost-row/spike-ci.md`. Test transcripts are generated at run time under `mktemp -d`, so CI does not read any real `~/.claude/projects` data.

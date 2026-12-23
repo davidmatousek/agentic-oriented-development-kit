@@ -168,7 +168,7 @@ Then establish your product identity and start building:
 # 2. Define — write the PRD and spec, then accept the scope
 /aod.define user-authentication
 
-# 3. Plan — chains project-plan → tasks with governance gates (use the issue number Define prints)
+# 3. Plan — plan.md and tasks.md, one review, one owner acceptance (use the issue number Define prints)
 /aod.plan #NNN
 
 # 4. Build — execute with architect checkpoints
@@ -205,7 +205,7 @@ Full governance with automatic sign-offs at each stage.
 |---------|-------------|-----------|
 | `/aod.foundation` | Guided workshop — product vision + design identity | — |
 | `/aod.define <topic>` | Create the PRD and spec, with one owner acceptance | PM (+ Architect for Infrastructure PRDs or the Full tier) |
-| `/aod.plan #NNN` | Plan stage: chains project-plan → tasks | PM+Architect → Triple |
+| `/aod.plan #NNN` | Create plan.md and tasks.md, with one owner acceptance | PM + Architect + Team-Lead |
 | `/aod.build` | Execute with checkpoints + design quality gate | Architect gates |
 | `/aod.deliver` | Close with doc updates | — |
 | `/aod.document` | Code quality review (simplify, docstrings, CHANGELOG) | — |
@@ -229,8 +229,8 @@ flowchart LR
 
     subgraph "Plan"
         B --> C["/aod.plan"]
-        C --> D["project-plan → tasks"]
-        D --> E{Governance Gates}
+        C --> D["plan.md + tasks.md"]
+        D --> E{Review + Owner Acceptance}
     end
 
     subgraph "Build"
@@ -247,8 +247,7 @@ flowchart LR
 | Artifact | Required Approvals | Purpose |
 |----------|-------------------|---------|
 | PRD and `spec.md` | PM (+ Architect on the PRD for Infrastructure PRDs or the Full tier) | Product alignment |
-| `plan.md` | PM + Architect | Technical soundness |
-| `tasks.md` | PM + Architect + Team-Lead | Execution readiness |
+| `plan.md` and `tasks.md` | PM + Architect + Team-Lead, in one review | Technical soundness and execution readiness |
 
 ### Veto Authority
 

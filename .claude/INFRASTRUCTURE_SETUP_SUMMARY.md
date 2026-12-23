@@ -13,7 +13,7 @@ Successfully set up the complete agent orchestration infrastructure for the Agen
 **Total Deliverables**:
 - ✅ **12 Agents** - Templatized with 7 template variables
 - ✅ **5 Skills** - Domain-agnostic automation capabilities
-- ✅ **11 Commands** - Complete Triad + Utility + Orchestration workflows
+- ✅ **10 Commands** - Complete Triad + Utility + Orchestration workflows
 - ✅ **Documentation** - Comprehensive README with customization guide
 
 ---
@@ -32,7 +32,7 @@ Successfully set up the complete agent orchestration infrastructure for the Agen
 
 3. **team-lead.md** (Development Lead)
    - Multi-agent orchestration, parallel task coordination
-   - Tech-Lead sign-off on tasks.md (timeline feasibility)
+   - Tech-Lead sign-off on plan.md and tasks.md (timeline feasibility)
 
 4. **senior-backend-engineer.md** (Backend Developer)
    - API implementation, business logic, database design
@@ -130,9 +130,9 @@ All agents include 7 template variables for project customization:
 
 ---
 
-## Deliverable 3: Commands (11 Total)
+## Deliverable 3: Commands (10 Total)
 
-### AOD Commands (5) - Automatic Governance
+### AOD Commands (4) - Automatic Governance
 
 **RECOMMENDED for production features**
 
@@ -140,36 +140,32 @@ All agents include 7 template variables for project customization:
    - Create PRD and spec.md with PM review
    - Architect also reviews the PRD for Infrastructure PRDs and the Full tier
 
-2. **aod.project-plan.md**
-   - Create plan.md with PM + Architect sign-off
-   - 2-way validation (PM + Architect approval)
+2. **aod.plan.md**
+   - Create plan.md and tasks.md, reviewed together by PM, Architect and Tech-Lead
+   - One owner acceptance before Build
 
-3. **aod.tasks.md**
-   - Create tasks.md with triple sign-off
-   - 3-way validation (PM + Architect + Tech-Lead)
-
-4. **aod.build.md**
+3. **aod.build.md**
    - Execute with architect checkpoints at milestones
    - Continuous architecture validation
 
-5. **aod.deliver.md**
+4. **aod.deliver.md**
    - Close feature with parallel documentation updates
    - Automated cleanup and documentation
 
 ### Utility Commands (4)
 
-6. **aod.clarify.md** - Ask 5 clarification questions
-7. **aod.analyze.md** - Cross-artifact consistency check
-8. **aod.checklist.md** - Generate custom task checklist
-9. **aod.constitution.md** - Create/update project constitution
+5. **aod.clarify.md** - Ask 5 clarification questions
+6. **aod.analyze.md** - Cross-artifact consistency check
+7. **aod.checklist.md** - Generate custom task checklist
+8. **aod.constitution.md** - Create/update project constitution
 
 ### Orchestration Commands (2)
 
-10. **execute.md**
+9. **execute.md**
     - Execute any task with optimal agent orchestration
     - General-purpose task execution with quality gates
 
-11. **continue.md**
+10. **continue.md**
     - Generate session continuation prompt
     - Long features spanning multiple sessions
 
@@ -242,7 +238,7 @@ All agents include 7 template variables for project customization:
 ✅ **File Integrity**
 - All 12 agents copied successfully
 - All 5 skills copied with subdirectory structure intact
-- All 11 commands copied successfully
+- All 10 commands copied successfully
 
 ✅ **Templatization Accuracy**
 - 7 unique template variables found in agents
@@ -261,7 +257,7 @@ All agents include 7 template variables for project customization:
 .claude/
 ├── agents/           (12 files, ~7,885 lines)
 ├── skills/           (5 directories)
-├── commands/         (11 files, ~2,400 lines)
+├── commands/         (10 files, ~2,400 lines)
 ├── README.md         (~300 lines)
 └── INFRASTRUCTURE_SETUP_SUMMARY.md (this file)
 ```
@@ -372,7 +368,7 @@ Stream 2 (Agent & Skills Infrastructure) is **100% complete** with all deliverab
 
 ✅ **12 templatized agents** covering all development roles
 ✅ **5 domain-agnostic skills** for automation
-✅ **11 slash commands** for Triad + Utility + Orchestration workflows
+✅ **10 slash commands** for Triad + Utility + Orchestration workflows
 ✅ **Comprehensive documentation** for customization and usage
 
 The infrastructure is **technology-agnostic**, **production-ready**, and **fully documented** for distribution as a template.

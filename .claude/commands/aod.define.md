@@ -404,8 +404,8 @@ triad:
     status: {STATUS}
     rounds: {rounds}
     notes: "Round {rounds+1}: {STATUS}. {summary}"
-  architect_signoff: null  # Added by /aod.project-plan
-  techlead_signoff: null   # Added by /aod.tasks
+  architect_signoff: null  # Added by /aod.plan
+  techlead_signoff: null   # Added by /aod.plan
 ---
 ```
 

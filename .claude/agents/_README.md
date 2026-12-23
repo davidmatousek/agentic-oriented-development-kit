@@ -129,7 +129,7 @@ The SDLC Triad governs key artifacts. This matrix shows each agent's participati
 |-------|--------------------------|---------|----------|------|
 | product-manager | **APPROVE** | **APPROVE** | **APPROVE** | What & Why |
 | architect | **APPROVE** on the PRD for Infrastructure PRDs and under the Full tier (claims about the existing system only) | **APPROVE** | **APPROVE** | How |
-| team-lead | None | Review | **APPROVE** | When & Who |
+| team-lead | None | **APPROVE** | **APPROVE** | When & Who |
 
 ### Veto Authority
 
@@ -144,9 +144,9 @@ The SDLC Triad governs key artifacts. This matrix shows each agent's participati
 
 | Agent | Participates In | Authority Level |
 |-------|----------------|-----------------|
-| architect | plan.md review, technical decisions | Approve/Veto |
-| product-manager | PRD and spec.md review, scope | Approve/Veto |
-| team-lead | tasks.md review, assignments, capacity | Approve/Veto |
+| architect | plan.md and tasks.md review, technical decisions | Approve/Veto |
+| product-manager | PRD, spec.md, plan.md and tasks.md review, scope | Approve/Veto |
+| team-lead | plan.md and tasks.md review, assignments, capacity | Approve/Veto |
 | code-reviewer | PR reviews | Approve (code) |
 | security-analyst | Security reviews | Advisory |
 | tester | Quality validation | Advisory |
@@ -257,7 +257,7 @@ Unknown Technology
 **Expertise**: Project planning, resource management, governance, agent coordination
 
 **Key Responsibilities**:
-- Tasks.md sign-off
+- plan.md and tasks.md sign-off
 - Agent assignments
 - Feasibility validation
 - Capacity management

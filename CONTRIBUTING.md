@@ -66,7 +66,7 @@ See `docs/INSTITUTIONAL_KNOWLEDGE.md` KB Entry #6 for background and examples.
 
 ### Manifest Coverage Check (feature 129)
 
-Every tracked file in this repository must be categorized in `.aod/template-manifest.txt`. The CI workflow `.github/workflows/manifest-coverage.yml` validates 100% coverage on every push and pull request.
+Every tracked file in this repository must be categorized in `.aod/template-manifest.txt`. The CI workflow `.github/workflows/manifest-coverage.yml` validates 100% coverage on every pull request that is ready for review and on every push to `main`. It skips draft PRs, so run the check locally while a PR is a draft.
 
 **Run the check locally before pushing**:
 

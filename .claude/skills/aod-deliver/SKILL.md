@@ -154,10 +154,11 @@ GATE_RC=$?
   Missing element: {role_tag_or_dod_ack} in {artifact_path}
 
   Resolve the missing element and re-run /aod.deliver:
-    - Role sign-off absent: run the appropriate /aod.define, /aod.project-plan, or
-      /aod.tasks governance step to obtain the missing APPROVED tag.
+    - Role sign-off absent: run /aod.define #NNN or /aod.plan #NNN to obtain
+      the missing APPROVED tag. If the sign-off is BLOCKED_OVERRIDDEN, add
+      --revision: without it the command counts the file as approved.
     - DoD-ACK token absent: ensure tasks.md was generated with the canonical
-      3-step DoD block (from /aod.tasks; see tasks-template.md).
+      3-step DoD block (from /aod.plan; see tasks-template.md).
   ```
 
   **Halt**: do not proceed to the DoD quality verdict or Step 2.

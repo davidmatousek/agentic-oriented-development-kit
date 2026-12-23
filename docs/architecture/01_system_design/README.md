@@ -12,7 +12,7 @@ The AOD Kit comprises four core component types:
 |-----------|-------|----------|---------|
 | Agents | 13 | `.claude/agents/` | Specialized AI personas (PM, Architect, Team-Lead, etc.) |
 | Skills | 21 | `.claude/skills/` | Automation capabilities (12 public, 9 internal) |
-| Commands | 24 | `.claude/commands/` | User-invocable slash commands |
+| Commands | 22 | `.claude/commands/` | User-invocable slash commands |
 | Rules | 9 | `.claude/rules/` | Behavioral constraints and standards |
 
 ### Agent Tiers
@@ -1414,3 +1414,67 @@ flowchart TD
 **Adopter impact**: run `/aod.update`, then use `/aod.define` where `/aod.spec` was used. Features in flight need no migration. The constitution is not updated for adopters, so the release note carries the change to apply by hand: [DOWNSTREAM_UPDATE.md § One-pass Define](../../guides/DOWNSTREAM_UPDATE.md#release-notes--one-pass-define-211).
 
 See [plan.md](../../../specs/211-consolidate-define/plan.md) + [spec.md](../../../specs/211-consolidate-define/spec.md) + [data-model.md](../../../specs/211-consolidate-define/data-model.md) + [contracts/](../../../specs/211-consolidate-define/contracts/). No new ADR: spec D-1 to D-12 and the plan's "Decisions made in this plan" record the design choices, and the constitution's 1.1.0 Sync Impact Report records the governance change. No new pattern: the template file is another use of [On-Demand Reference File Segmentation](../03_patterns/README.md#pattern-on-demand-reference-file-segmentation) (ADR-002).
+
+### Feature 212: consolidate-plan
+
+**Delivered**: 2026-12-22 (PR #273, single-PR mode: `/aod.document` does the merge; 47/47 tasks). Plan signed 2026-12-22 (PM + Architect APPROVED_WITH_CONCERNS), tasks signed the same day by all three roles; architect final review APPROVED_WITH_CONCERNS. Mostly prompts and docs: no new shipped script, dependency or service.
+
+`/aod.plan` now produces plan.md and tasks.md in one pass, with one review by the PM, Architect and Team-Lead and one owner acceptance. `/aod.project-plan` and `/aod.tasks` are retired. Where the sections above name them or describe two Plan reviews (#209, #211), they describe the state at their own delivery.
+
+#### Components
+
+| Component | Path | Role |
+|---|---|---|
+| Plan command | `.claude/commands/aod.plan.md` | Rewritten. Chooses the path (P0 to P9), runs `/aod.analyze` before the review, and holds the review loop, sign-offs, summary and owner acceptance. |
+| Plan skill | `.claude/skills/aod-plan/SKILL.md` | Rewritten. Opens the branch and draft PR, withdraws approvals, drafts and revises plan.md, the design files and tasks.md. |
+| Team-Lead format | `.claude/skills/aod-plan/references/team-lead-files.md` | New. Format of agent-assignments.md and feasibility-check.md. Read by the Team-Lead only. |
+| Delivery-work check | `.aod/templates/rubrics/teamlead-review.md` section 5, `.claude/commands/aod.analyze.md` pass G | Tasks end where Build ends. A task that does the work of `/aod.deliver` or `/aod.document` is reported as HIGH. |
+| Orchestrator | `.claude/skills/aod-run/SKILL.md` and its `references/` | `project_plan` calls `aod.plan`. `tasks` is a check of both files, and calls `aod.plan` only when the check fails. A return rule covers every way Plan can end. |
+| Scripts | `.aod/scripts/bash/setup-plan.sh`, `check-prerequisites.sh` | `setup-plan.sh` keeps an existing plan.md; before, it overwrote it. Messages name `/aod.plan`. |
+| Reviewer rules | `.claude/hooks/reviewer-guard.sh`, REPRO REQUEST in `.claude/commands/aod.build.md` | The guard allows `SubagentHandback`, which delivers a reviewer's report in auto mode. A test file that a reviewer asks to run needs no confirmation only when it is tracked, unchanged and outside `.aod/results/`, and gets no further arguments. |
+| Governance text | `.aod/memory/constitution.md` 1.2.0, `.claude/rules/governance.md`, Triad agent files, `docs/standards/TRIAD_COLLABORATION.md` | One Plan gate, signed by all three roles on both files. Gate counts: Light 5, Standard 6, Full 6. |
+| Retired | `/aod.project-plan`, `/aod.tasks` | Removed, and listed in `.aod/retired-paths.txt`. |
+
+#### Data Flow
+
+```mermaid
+flowchart TD
+  A["/aod.plan #NNN"] --> R{"files on disk<br/>first match, P0 to P9"}
+  R -->|"P0 to P2: names differ, no approved spec, tasks without a plan"| X["Stop, nothing changed"]
+  R -->|"P3 to P6: revise, new, tasks only, resume"| D["aod-plan skill<br/>branch, plan.md, tasks.md"]
+  R -->|"P7: PRD or spec changed"| K{"Owner:<br/>revise or keep"}
+  R -->|"P8: approved, not accepted"| O
+  R -->|"P9: accepted"| N["Next: /aod.build"]
+  K -->|"revise, or automatic in autonomous runs"| D
+  K -->|"keep: approvals stay"| O
+  D --> G["/aod.analyze"]
+  G --> V["One review of both files<br/>PM, Architect, Team-Lead in parallel<br/>Team-Lead also writes assignments and estimate"]
+  V -->|"CHANGES_REQUESTED, 3 in a row at most"| D
+  V -->|"spec finding"| F["/aod.define #NNN --revision"]
+  V -->|"approved"| O{"Owner"}
+  O -->|"accept, or automatic in Light and autonomous runs"| N
+  O -->|"request changes"| D
+  O -->|"stop: nothing recorded"| Z["Next run asks again"]
+```
+
+On P5 (plan.md approved, tasks.md not) the review covers tasks.md only, and plan.md keeps its text and sign-offs, unless the PRD or spec.md changed or a finding needs a change to plan.md. On Keep, the owner is asked to accept only when plan.md has no acceptance yet.
+
+#### Delivered State
+
+- **State lives in the files.** The path is chosen from the frontmatter of the PRD, spec.md, plan.md and tasks.md before anything is written. A run stopped at P0 to P2 leaves no commit, branch, PR, label or file change. Before an approved file changes, the `status` of its sign-offs is set to `null` and `owner_acceptance` is removed; a run that stops halfway is then reviewed again, not built.
+- **A changed spec is noticed.** `planned_from` in both plan files holds a 12-character `git hash-object` fingerprint of the PRD and of spec.md, taken without their frontmatter. A new sign-off or acceptance does not change it, and an edit on the same day does. A file without the key counts as current, so older features need no migration.
+- **Frontmatter.** When both files were reviewed, they carry the same three sign-offs and the same `rounds`. `owner_acceptance` stands in plan.md only. It is a record, not a sign-off: `/aod.build` does not require it.
+- **Vetoes kept.** The Team-Lead now signs plan.md too, and writes the estimate before its verdict, so its timeline veto rests on it. Any role can return a spec finding, which goes to Define. An override passes the Plan review, but `/aod.deliver` refuses the feature until a fresh approval replaces it.
+- **Orchestrator reads Plan from disk.** No gate of `/aod.run` reads the governance cache any more. The cache is still written and cleared until #214. Substage names and the run-state schema are unchanged.
+- **Size.** The Plan prompts went from 1,037 to 850 lines (18.0% fewer) but from 8,200 to 9,799 words (19.5% more). The target of 675 lines is missed. A run without rejections uses 3 reviewer runs instead of 6.
+- **Verified.** Live runs on scratch features: new plan, stop and resume, Keep and Revise after a changed spec, tasks only on an old plan.md, autonomous, and the stops. 92 of 103 suites pass, and the same 11 fail on the same assertions as in the baseline taken before the change. New suite: `tests/unit/plan_scope.test.sh`, in the `enforcement-tests-bash32` CI job.
+
+**Known limits**:
+- Checked by paper traces only, not run live: `/aod.run` through the new Plan, BLOCKED and overrides, the three-round limit, and a spec finding from a reviewer. The reworded question after a changed spec was read, not run.
+- `/aod.build` does not notice that the PRD or spec.md changed after planning (suggested for #213).
+- `delivery-cost.sh` counts plan.md and tasks.md separately, so one rejected Plan round shows as two in the total (#265).
+- The open points for #213, #214 and #265 are in [handover.md](../../../specs/212-consolidate-plan/handover.md).
+
+**Adopter impact**: run `/aod.update`, then use `/aod.plan` where `/aod.project-plan` or `/aod.tasks` was used. A half-planned feature continues with `/aod.plan #NNN`. The constitution and a few other files are not updated for adopters, so the release note carries the changes to apply by hand: [DOWNSTREAM_UPDATE.md § One-pass Plan](../../guides/DOWNSTREAM_UPDATE.md#release-notes--one-pass-plan-212).
+
+See [plan.md](../../../specs/212-consolidate-plan/plan.md) + [spec.md](../../../specs/212-consolidate-plan/spec.md) + [data-model.md](../../../specs/212-consolidate-plan/data-model.md) + [contracts/](../../../specs/212-consolidate-plan/contracts/). No new ADR: the plan's "Decisions made in this plan" and the contracts record the design choices, and the constitution's 1.2.0 Sync Impact Report records the governance change. No new pattern: `planned_from` is the only use so far of a content fingerprint to notice a changed source document.

@@ -1,6 +1,6 @@
 # Agentic-Oriented-Development-Kit - Common Commands
 
-.PHONY: help init check update update-bootstrap spec plan tasks analyze review-spec review-plan models-sync models-check
+.PHONY: help init check update update-bootstrap spec plan analyze review-spec review-plan models-sync models-check
 
 help: ## Show this help message
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -28,10 +28,7 @@ spec: ## Run /aod.define
 	@echo "Use /aod.define in Claude Code (produces the PRD and spec.md)"
 
 plan: ## Run /aod.plan
-	@echo "Use /aod.plan in Claude Code (router — auto-advances project-plan -> tasks)"
-
-tasks: ## Run /aod.tasks
-	@echo "Use /aod.tasks in Claude Code (or /aod.plan router)"
+	@echo "Use /aod.plan in Claude Code (produces plan.md and tasks.md)"
 
 analyze: ## Run /aod.analyze
 	@echo "Use /aod.analyze in Claude Code"
@@ -40,8 +37,8 @@ analyze: ## Run /aod.analyze
 review-spec: ## Review spec.md with PM
 	@echo "Use product-manager agent or /aod.define for auto-review"
 
-review-plan: ## Review plan.md with PM + Architect
-	@echo "Use product-manager + architect agents or /aod.project-plan for auto-review"
+review-plan: ## Review plan.md and tasks.md with PM + Architect + Team-Lead
+	@echo "Use product-manager + architect + team-lead agents or /aod.plan for auto-review"
 
 # Extract-coverage validation (PRD 128)
 extract-check: ## Validate extract-classification.txt is in sync with MANIFEST_DIRS

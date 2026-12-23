@@ -51,7 +51,7 @@ Six governed stages, each with its gate. This is the Loop, the per-feature unit 
 
 - `/aod.discover` captures the idea and ICE-scores it.
 - `/aod.define` writes the PRD and spec in one pass, with one review and one owner acceptance.
-- `/aod.plan` generates the plan and tasks, each with its sign-offs.
+- `/aod.plan` writes the plan and tasks in one pass, with one review by all three roles and one owner acceptance.
 - `/aod.build` executes task waves with Architect checkpoints.
 - `/aod.deliver` validates Definition of Done and runs the retrospective.
 - `/aod.document` simplifies code, updates CHANGELOG, and writes API docs.
@@ -95,7 +95,7 @@ Requires [Claude Code](https://claude.ai/claude-code) v2.1.16+ and `git`. Other 
 | Capability | What it does |
 |---|---|
 | **Three Loops, One Triad** | Kickstart (run once), Blueprint (per cycle), and Loop (per feature). Each loop has its own commands and gates. The Triad signs off across all three. |
-| **SDLC Triad governance** | PM on the PRD and spec (plus Architect on the PRD for Infrastructure PRDs and under the Full tier), PM and Architect on the plan, all three on the tasks. Triple sign-off is the minimum governance floor. |
+| **SDLC Triad governance** | PM on the PRD and spec (plus Architect on the PRD for Infrastructure PRDs and under the Full tier), PM, Architect, and Team-Lead on the plan and tasks. That triple sign-off is the minimum governance floor. |
 | **Six-stage Loop** | Discover → Define → Plan → Build → Deliver → Document. The per-feature Loop, one revolution of the lifecycle. Each stage has its own commands, skills, and quality gates. |
 | **Product Discovery Lifecycle (PDL)** | Structured idea capture, ICE scoring, PM validation, and user story generation. Raw idea to backlog-ready in one flow. |
 | **Stack Packs** | Drop-in technology conventions for Next.js + Supabase, FastAPI + React, and more. Activate one with `/aod.stack use <pack>`. |
