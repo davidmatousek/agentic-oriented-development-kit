@@ -1,60 +1,51 @@
 <!--
   Sync Impact Report
   ==================
-  Version change: 1.1.0 -> 1.2.0 (MINOR), 2026-12-22, issue #212
+  Version change: 1.2.0 -> 1.3.0 (MINOR), 2026-12-23, issue #213
 
-  Reason: /aod.plan now produces plan.md and tasks.md in one pass, with one review by the PM,
-  Architect and Team-Lead and one owner acceptance. The two separate commands for the plan and the
-  tasks are retired.
+  Reason: /aod.build reviewed the same code several times. It now has one Architect checkpoint and
+  one final review of the whole branch.
 
   What changes in practice:
-  - Plan: the PM, Architect and Team-Lead review plan.md and tasks.md together, in every tier.
-    Before, the PM and Architect reviewed plan.md first, and all three reviewed tasks.md after it.
-  - Team-Lead: now signs plan.md too, and writes the timeline estimate during the review, before
-    giving a verdict. Before, the estimate came after the sign-off.
-  - Owner: now accepts the plan once, after the review. Before, the owner was not asked. The Light
-    tier and autonomous runs record the acceptance without asking.
-  - Governance floor, in every tier: was the sign-off of all three roles on tasks.md, beside the PM
-    and Architect sign-off on plan.md. It is now the sign-off of all three roles on both files. The
-    only sign-off added is the Team-Lead's on plan.md, named above.
-  - Removed from Principle X: "ALWAYS get PM sign-off on plan.md before creating tasks.md". Both
-    files are now written before the review. Remove this rule from your own constitution too.
-  - Plan files that are already approved stay valid. They need no Team-Lead sign-off on plan.md, and
-    no owner acceptance before /aod.build. If you run /aod.plan on such a feature, or /aod.run while
-    it is at Plan, you are asked for the acceptance once. The Light tier and /aod.plan --autonomous
-    record it without asking.
-  - Features still at Plan: run /aod.plan #NNN. It does what is missing, and keeps an approved
-    plan.md unless a finding can only be settled by changing it, or the PRD or spec.md has changed
-    since.
+  - Architect: has one checkpoint during Build, in every tier. Before, checkpoints came at several
+    waves, not all of them blocking, and the Architect also took part in the final review.
+  - Final review: the code-reviewer reviews the whole branch, whatever files changed. The
+    security-analyst joins for every security-relevant change: code, scripts, hooks, CI files,
+    dependency files, permissions or settings, auth or secrets handling, or prompt files. That is
+    most builds. Before, the code-reviewer came only for code files, and the security-analyst only
+    for changes to auth or secrets.
+  - Rejections: after three in a row, or when a reviewer blocks, the owner decides: fix, override
+    with a written reason, or stop. An autonomous run halts instead. Before, Build had no limit and
+    no override for its reviews.
+  - Removed from /aod.build: the Security Scan step and the Economy Gate. The final review covers
+    security, and code that is more than the task needs. /security stays for use on demand.
+  - Pull requests (Principle IX): was a passed security scan, is now a passed security review. For a
+    feature, that is the final review: approved, or overridden by the owner.
+  - Features in the middle of Build: run /aod.build. An approved Architect checkpoint of wave 2 or
+    later counts if its report is still in .aod/results/ and no later checkpoint was rejected.
+    Otherwise the checkpoint runs after wave 2, or at once when wave 2 is already done.
 
-  What only looks like a change:
-  - Gate counts for Light, Standard and Full were 6, 7 and 7. They are now 5, 6 and 6, because they
-    count the rows of the Governance Gates table, and the two Plan rows are now one. No tier loses a
-    sign-off.
-  - Autonomous runs: the text now names the one case in which /aod.run asks the owner anyway, at
-    Define and at Plan (see Governance Tiers). /aod.run already did this at Define; the text did not
-    say so.
-  - The arbitration example in XI cited Principle IX (Git Workflow) for timelines. It now cites
-    Principle XI (Triad Boundaries). The rule is the same.
+  What does not change: the sign-offs, the vetoes, the tiers, and the gate counts (Light 5,
+  Standard 6, Full 6). Build is still one gate, and it is on in every tier.
 
-  Vetoes: none removed, and none moved to another role. The Team-Lead's timeline veto is now used in
-  the /aod.plan review.
+  Modified. Search your own file for the old wording:
+  - IX, Pull Request Requirements: "Security scan passes (no vulnerabilities)". If your own CI runs
+    a security scanner, keep your line and add the new one
+  - X, Enforcement: "PRs without PM and Architect approval are blocked from merge". It now names the
+    sign-offs it means. None is added or dropped
+  - AOD Lifecycle Model, Delivery Phase table: "Implement tasks with Architect checkpoints"
+  - AOD Lifecycle Model, Governance Gates: "Gates are Triad approval checkpoints", and the table
+    row that starts with "Build (continuous)"
+  - AOD Lifecycle Model, Invariants: "Architect build checkpoints"
 
-  Modified:
-  - X. Product-Spec Alignment & Architecture Review: sign-offs per artifact, requirements, tools
-  - XI. SDLC Triad Collaboration: review rules, owner decision at Define (name, and a pointer to the
-    exception for /aod.run), validation gates, veto matrix, arbitration example (principle number
-    corrected), document storage
-  - AOD Lifecycle Model: Plan stage, governance gates, invariants, governance tiers
-
-  Added sections: Plan Review and Owner Decision (in XI)
+  Added: the paragraph "The Build gate", directly above the Invariants, and the row "Build Review" in
+  XI, Document Storage Standards
   Removed sections: none
 
   Applying this by hand to your own constitution: keep your governance tier setting, raise your own
   version by one MINOR step, and set Last Amended to the day you apply it. If you have not applied
-  the change from 1.0.0 to 1.1.0 (issue #211) yet, apply that one first. The release notes for #211
-  and #212 in docs/guides/DOWNSTREAM_UPDATE.md name the retired commands and say what to run for a
-  feature in progress.
+  the changes from 1.0.0 to 1.1.0 (issue #211) and from 1.1.0 to 1.2.0 (issue #212) yet, apply those
+  first, in this order. The release notes for all three are in docs/guides/DOWNSTREAM_UPDATE.md.
 -->
 
 <!--
@@ -249,7 +240,7 @@ ALL development work MUST use feature branches. Direct commits to main branch ar
 - All automated tests pass (CI/CD pipeline)
 - Code review approval required (minimum 1 reviewer)
 - Constitution compliance verified
-- Security scan passes (no vulnerabilities)
+- Security review passed. For a feature, this is the final review in `/aod.build` by the code-reviewer and, for a security-relevant change, the security-analyst: approved, or overridden by the owner with a written reason. For any other pull request, the code review covers security
 - Documentation updated if applicable
 
 **Branch Protection**:
@@ -483,7 +474,7 @@ Product Manager is responsible for maintaining alignment between:
 **Enforcement**:
 - Use `/aod.analyze` to validate product-spec-architecture consistency
 - Triad workflows enforce each artifact's required sign-offs before progression
-- PRs without PM and Architect approval are blocked from merge
+- PRs without the PM, Architect, and Team-Lead sign-offs that this principle requires on the PRD, spec.md, plan.md, and tasks.md are blocked from merge
 - Sign-offs are documented in artifact metadata
 
 **Tools & Skills**:
@@ -644,6 +635,7 @@ A plan.md that has PM and Architect approval but no Tech-Lead sign-off, because 
 | Research | `specs/{feature-id}/research.md` | `/aod.define` | Findings behind the PRD and spec.md. Plan adds its own section |
 | Feasibility Check | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Timeline estimate and feasibility review, written in the `/aod.plan` review |
 | Architect PRD Review | PRD frontmatter, `triad.architect_signoff` | Architect | Verdict and summary of the check of claims about the existing system, whenever the Architect reviews at Define. The full review is in `.aod/results/architect-{NNN}-define.md`, a working file that is not committed and that a later review overwrites |
+| Build Review | `specs/{feature-id}/build-review.md` | `/aod.build` | Verdicts and findings of the Architect checkpoint and the final review, and any override with its reason |
 
 **Reference**: See `docs/standards/TRIAD_COLLABORATION.md` for comprehensive Triad workflow guide, artifact templates, and practical examples
 
@@ -667,7 +659,7 @@ The AOD Lifecycle is a single, named sequence of **6 stages** organized into **3
 | Stage | Purpose | Primary Command |
 |-------|---------|-----------------|
 | **Plan** | Create plan.md and tasks.md in one pass from the approved PRD and spec.md, with one review and one owner acceptance | `/aod.plan` |
-| **Build** | Implement tasks with Architect checkpoints | `/aod.build` |
+| **Build** | Implement the tasks in waves, with one Architect checkpoint and one final review of the branch | `/aod.build` |
 | **Deliver** | Validate against DoD, run retrospective, close feature | `/aod.deliver` |
 
 **Quality Phase** (Is the quality where it needs to be):
@@ -678,24 +670,30 @@ The AOD Lifecycle is a single, named sequence of **6 stages** organized into **3
 
 ### Governance Gates
 
-Governance gates are a **separate layer** from lifecycle stages. Gates are Triad approval checkpoints that operate **at stage boundaries** -- they determine who approves, not what work is done.
+Governance gates are a **separate layer** from lifecycle stages. Gates are approval checkpoints, most of them **at stage boundaries** -- they determine who approves, not what work is done.
 
 | Gate Location | Checkpoint | Approvers |
 |---------------|------------|-----------|
 | Discover exit | ICE score + PM validation | PM |
 | Define exit | PRD and spec sign-off | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier |
 | Plan exit | Plan and tasks sign-off | PM + Architect + Team-Lead on plan.md and tasks.md |
-| Build (continuous) | Architect checkpoints | Architect |
+| Build (during, and at the end) | One Architect checkpoint, then one final review of the branch | Architect at the checkpoint; code-reviewer at the final review, plus security-analyst when the branch has a security-relevant change |
 | Deliver exit | Definition of Done check | PM + Architect + Team-Lead |
 | Document (per step) | Human approval | Human (accept/reject/skip per step) |
 
 After the Define sign-off comes the owner's acceptance of the scope, and after the Plan sign-off the owner's acceptance of the plan (see Owner Decision at Define and Owner Decision at Plan in Principle XI). Both are recorded decisions, not gates, so the gate counts below leave them out. The tiers table shows them because the tier decides whether Define and Plan pause to ask the owner or record the acceptance without asking.
 
+**The Build gate** has two reviews. Both block, in every tier:
+- **Architect checkpoint**: after wave 2, or after a later wave that the plan names with a reason. A build with fewer waves has it after the last one. A plan cannot drop it
+- **Final review**: after the last wave, the code-reviewer reviews the whole branch, whatever files changed: security, fit with spec.md and plan.md, and code quality, including code that is more than the task needs. When the branch has a security-relevant change (`/aod.build` defines it), the security-analyst reviews in the same round, and the more severe verdict counts
+- **After a rejection**: an implementer fixes the findings, and the same reviewers review again. After three CHANGES_REQUESTED verdicts in a row, or a BLOCKED, the owner decides: fix, override with a written reason of at least 20 characters, or stop. An override counts as approved and is recorded with its reason. An autonomous run halts and never overrides
+- **Completion**: Build is complete only when all tasks are done, the checkpoint is approved or overridden, and the final review of the current code is approved or overridden
+
 **Invariants**:
 - PM review of the PRD and spec.md applies to **all tiers**
 - The Plan gate (PM + Architect + Team-Lead sign-off on plan.md and tasks.md) is the **minimum governance floor** for all tiers
 - DoD check applies to **all tiers**
-- Architect build checkpoints apply to **all tiers**
+- The Build gate (one Architect checkpoint and one final review of the branch) applies to **all tiers**
 - Document stage (human approval per step) applies to **all tiers**
 
 ### Governance Tiers
@@ -824,7 +822,7 @@ The tier is configured **per project**, not per feature. The default tier is `st
 
 This constitution is a living document that evolves with the project. When principles conflict with practical needs, the constitution should be amended rather than ignored.
 
-**Version**: 1.2.0 | **Ratified**: {{RATIFICATION_DATE}} | **Last Amended**: {{RATIFICATION_DATE}}
+**Version**: 1.3.0 | **Ratified**: {{RATIFICATION_DATE}} | **Last Amended**: {{RATIFICATION_DATE}}
 
 ---
 

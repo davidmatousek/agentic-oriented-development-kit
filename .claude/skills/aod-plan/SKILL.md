@@ -136,10 +136,23 @@ Build and its scripts read these lines:
 
 ```text
 Right: - [ ] T012 [P] [US1] Create the User model in src/models/user.py
-Right: - [ ] T020 [RO] [US1] Architect checkpoint: review the User model and service
+Right: - [ ] T020 [RO] [US1] Architect threat review: input handling in scripts/import.sh
 Wrong: - [ ] T012 [US1] Create the model     (no file path)
 Wrong: - [ ] [US1] T012 Create the User model in src/models/user.py     (label before the ID)
 ```
+
+### Checkpoint and reviews
+
+Build runs one Architect checkpoint, by default when the second wave closes (a wave is a group of tasks that run at the same time), and one final review of the branch. So no task is the general checkpoint or the final review of the branch. A review of a narrower subject is allowed, and its task names the subject.
+
+Only when the core of the feature is finished after the second wave, add this line to the section on dependencies and order:
+
+```markdown
+**Checkpoint after**: T018. The import and its error handling are only complete here, and the owner tries it by hand from T019 on.
+```
+
+- One line, one task, with the reason. The task lies before any task in which the owner runs the feature by hand.
+- No line means the default. A plan cannot drop the checkpoint, and no line may say so.
 
 ### Where the tasks end
 

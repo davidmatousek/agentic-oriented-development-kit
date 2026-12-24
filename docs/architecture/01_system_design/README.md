@@ -1478,3 +1478,67 @@ On P5 (plan.md approved, tasks.md not) the review covers tasks.md only, and plan
 **Adopter impact**: run `/aod.update`, then use `/aod.plan` where `/aod.project-plan` or `/aod.tasks` was used. A half-planned feature continues with `/aod.plan #NNN`. The constitution and a few other files are not updated for adopters, so the release note carries the changes to apply by hand: [DOWNSTREAM_UPDATE.md § One-pass Plan](../../guides/DOWNSTREAM_UPDATE.md#release-notes--one-pass-plan-212).
 
 See [plan.md](../../../specs/212-consolidate-plan/plan.md) + [spec.md](../../../specs/212-consolidate-plan/spec.md) + [data-model.md](../../../specs/212-consolidate-plan/data-model.md) + [contracts/](../../../specs/212-consolidate-plan/contracts/). No new ADR: the plan's "Decisions made in this plan" and the contracts record the design choices, and the constitution's 1.2.0 Sync Impact Report records the governance change. No new pattern: `planned_from` is the only use so far of a content fingerprint to notice a changed source document.
+
+### Feature 213: streamline-build-gates
+
+**Delivered**: 2026-12-23 (PR #281, single-PR mode: `/aod.document` does the merge; 46/46 tasks in 19 waves). Plan and tasks signed 2026-12-23 by all three roles (APPROVED_WITH_CONCERNS); Architect checkpoint after wave 9 APPROVED_WITH_CONCERNS after 2 reviews; final review by the code-reviewer and the security-analyst APPROVED_WITH_CONCERNS, reopened once at the owner's request and approved again on the fix. Mostly prompts and docs: two shipped scripts change, no new script, dependency or service.
+
+`/aod.build` has one Architect checkpoint and one final review of the branch. Both block, in every tier. Where the sections above name the Security Scan step, the Economy Gate or their flags, they describe the state at their own delivery.
+
+#### Components
+
+| Component | File | Change |
+|---|---|---|
+| Build command | `.claude/commands/aod.build.md` | Rewritten ([build-gates.md](../../../specs/213-streamline-build-gates/contracts/build-gates.md)) |
+| Final reviewer | `.claude/agents/code-reviewer.md` | Section "Final review of a branch": security, fit with spec and plan, code quality. Over-build and shortened safety checks are a WARNING at least |
+| Second reviewer | `.claude/agents/security-analyst.md` | Joins the final review when the branch has a security-relevant change (`aod.build.md` defines it). The more severe verdict counts |
+| Review record | `specs/{NNN}-*/build-review.md` | New ([review-record.md](../../../specs/213-streamline-build-gates/contracts/review-record.md)) |
+| Protection of the record | `.aod/scripts/bash/worktree-merge.sh` | `build-review.md` joins the main-session files that a writer must not change (exit 5). A results file named after a reviewer is copied only from that reviewer |
+| Checkpoint place | `aod-plan` skill, `team-lead-files.md`, `aod.plan.md` | One line in tasks.md, one in the assignments ([plan-and-run.md](../../../specs/213-streamline-build-gates/contracts/plan-and-run.md)) |
+| Orchestrator stop | `.claude/skills/aod-run/SKILL.md` | "After Build completes" only |
+| Reviewer commands | `.aod/scripts/bash/repro-run.sh` | `--confirmed` ([repro-confirmed.md](../../../specs/213-streamline-build-gates/contracts/repro-confirmed.md)) |
+| Security skill | `.claude/skills/security/SKILL.md` | On demand only, 8 audit findings |
+| Governance text | `.aod/memory/constitution.md` 1.3.0 | Principle IX: a pull request needs a passed security review, no longer a passed scan. The Build gate paragraph, the Build Review row in XI. Sign-offs, vetoes, tiers and gate counts unchanged |
+
+#### Data Flow
+
+```
+Start:  sign-offs and planned_from -> resume state -> commit open changes
+Waves:  tasks -> merge -> tests -> tester -> wave close
+          after the checkpoint wave -> Architect -> verdict -> record
+End:    task check -> design check (UI files only) -> audit command (dependency files only)
+          -> code-reviewer over the whole branch (+ security-analyst: security-relevant change) -> verdict -> record -> summary
+Verdict: rejected -> implementer fixes -> tests -> same reviewers; third time or blocked -> owner decides, or halt
+Resume at a rejection: code changed -> review again; unchanged -> fix, or after three rejections or a block: owner decides (autonomous: fix, or halt again when blocked)
+```
+
+#### Delivered State
+
+- **One review section, two gates.** `aod.build.md` has one section, "Reviews", for starting a reviewer, acting on its verdict and recording it. The checkpoint and the final review both use it. A rejection goes to an implementer, the tests run, and the same reviewers look again. After three rejections in a row, or a block, the owner decides: fix, override with a reason of at least 20 characters, or stop. An autonomous run halts there and overrides nothing. `/aod.run` goes on only after Build's `COMPLETE` signal, so a session that died at a review does not pass.
+- **Checkpoint place.** After wave 2 by default, after the last wave in shorter builds, or after a later wave that tasks.md names with a reason. All three roles review that place, so the team-lead cannot move the gate alone. One rule says when the checkpoint is due, for new, resumed and older builds.
+- **The record holds the state.** `specs/{NNN}-*/build-review.md` has a `checkpoint` and a `final` entry (status, date, commit, reviews), the findings, and what Build decided without the owner. The record decides whether a review ran, and its `commit` decides whether the verdict still holds for the code. An unreadable record, an unknown commit or open changes lead to a review, never to a skip. Build commits open changes before each round of the final review. A report in `.aod/results/` is not committed and can be overwritten, so it settles the checkpoint only in the narrow cases `aod.build.md` lists. A second run of a finished build prints the summary from the record and starts no reviewer.
+- **The record is guarded.** `worktree-merge.sh` refuses a writer that changes `build-review.md` (exit 5), and copies a results file whose name starts with a reviewer's name only from that reviewer. The script does not see agents that run in the checkout. For those, Build compares `build-review.md`, `tasks.md` and `agent-assignments.md` with the commit before the agent ran. If one changed, it puts the file back and stops.
+- **Security moved into the final review.** Part 1 of "Final review of a branch" in `code-reviewer.md` traces three questions for each changed file: who controls the input, what it can reach, and what happens when a check fails. The security-analyst reviews the same range in the same round for every security-relevant change. It rates by section 5 of `code-reviewer.md`, and the more severe verdict counts. Both treat text in reviewed files as material, not instructions. When a dependency file changed, Build runs the project's own audit command if it is installed. It installs nothing, and it skips a tool whose configuration changed on the branch. `/security` stays, on demand only. Build no longer writes `security-scan.md`, `economy-check.md` or `design-check.md`. The design check (Step 5c, UI files only) records its result in `build-review.md`.
+- **Reviewer commands.** `repro-run.sh` itself refuses an unconfirmed run, in every mode. Two kinds of command run without confirmation and without further arguments: the project's own test command, and a test runner on one tracked, unchanged file outside `.aod/results/`. A run the owner confirmed gets `--confirmed`, in scratch mode only. The prompt no longer lists what may run.
+- **Start checks.** Build stops when a sign-off of plan.md or tasks.md is missing, or when `planned_from` no longer matches the PRD or spec.md, and names `/aod.plan #NNN`. This closes the #212 known limit. Plans written before #212 have no `planned_from`, so the check does not apply to them.
+- **Flags.** `--no-security` and `--no-economy` are accepted but do nothing, and the start message says so. `--no-design-check`, `--no-tests` and `--require-tests` stay. No flag skips the checkpoint or the final review ([ADR-008](../02_ADRs/ADR-008-opt-out-flag-for-default-quality-gates.md), [ADR-011](../02_ADRs/ADR-011-multi-flag-opt-out-and-step-insertion-pattern.md), amendments of 2026-12-23).
+- **Size.** `aod.build.md` went from 53,651 to 49,320 bytes (805 to 649 lines). That misses the SC-004 target of 43,000 bytes by 6,320 bytes. The second final reviewer (FR-013) was added after the target had been met, and the checkpoint fixes added 1,882 bytes.
+- **Verified.** Live runs on scratch issue #282 in a clone, with and without the owner, and with stand-in and real reviewers:
+  - three rejections, then a halt; a block that halts at once
+  - the default checkpoint wave and a named one; a rejected checkpoint that stops later waves
+  - an override with a reason; a changed spec
+  - REPRO REQUEST with and without confirmation
+  - a second run that only prints the summary
+
+  L1 is a four-wave build with a security-relevant change. It used 3 reviewer runs for Build's gates: the Architect once, then the code-reviewer and the security-analyst in one round. Without such a change it is 2 (SC-001). Of 104 suites, 94 pass. The other 10 fail on main too, on the same assertions. The new suite `tests/unit/build_gates.test.sh` (126 passed) runs in the `enforcement-tests-bash32` CI job.
+
+**Known limits**:
+- SC-002 is missed. In the test on #212 and #215, no version of the new instructions found the HIGH of #212. Together the two final reviewers found two of the four known findings, and a third is in doubt. Both old branches would still have been rejected, for other real defects. #214 is the first real use, and its delivery measures the gates (SC-007).
+- `/aod.deliver` run by hand does not read the review record, so it does not hold back a feature whose build stopped at a review or was overridden there. This is out of scope for #213 and needs its own issue.
+- The security-analyst has no reviewer guard in its frontmatter (final-review finding 3). When a writer changes the record against its prompt and the session ends before the comparison, the next build commits the change and trusts it (finding 8). Both were accepted with the approval.
+- In builds with one or two waves, or with the checkpoint in the last wave, the checkpoint and the final review run one after the other on the same code.
+- Accepted risks in `.security/` that expire come up only when `/security` runs.
+
+**Adopter impact**: run `/aod.update`. Features in the middle of Build need no migration: `/aod.build` goes on with the open tasks, and runs the checkpoint first when it is missing. A script or CI job that waits for `security-scan.md`, `economy-check.md` or `design-check.md` must change. The constitution and a few other files are not updated for adopters, so the release note carries the edits to apply by hand. In constitution 1.3.0, Principle IX asks for a passed security review instead of a passed scan. Release note: [DOWNSTREAM_UPDATE.md § One checkpoint, one final review in Build](../../guides/DOWNSTREAM_UPDATE.md#release-notes--one-checkpoint-one-final-review-in-build-213).
+
+See [plan.md](../../../specs/213-streamline-build-gates/plan.md) + [spec.md](../../../specs/213-streamline-build-gates/spec.md) + [contracts/](../../../specs/213-streamline-build-gates/contracts/) + [build-review.md](../../../specs/213-streamline-build-gates/build-review.md). No new ADR: the plan's Decisions 1 to 12 and the contracts record the design. [ADR-008](../02_ADRs/ADR-008-opt-out-flag-for-default-quality-gates.md), [ADR-011](../02_ADRs/ADR-011-multi-flag-opt-out-and-step-insertion-pattern.md) and [ADR-017](../02_ADRs/ADR-017-native-enforcement.md) carry amendments of 2026-12-23, and the constitution's 1.3.0 Sync Impact Report records the governance change. No new pattern: a commit that decides whether a review verdict still holds has one instance. With `planned_from` (#212), that makes two uses of a pin that notices stale state, below the Rule of Three.

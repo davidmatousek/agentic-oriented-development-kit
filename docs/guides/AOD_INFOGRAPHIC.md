@@ -95,13 +95,15 @@
   /aod.build
   +-----------------------------------------------------------------------+
   |  Wave 1: [Agent] [Agent] [Agent]   (parallel)                        |
-  |       +----- Architect checkpoint -----+                              |
   |  Wave 2: [Agent] [Agent]              (parallel)                      |
   |       +----- Architect checkpoint -----+                              |
   |  Wave 3: [Agent]                       (sequential)                   |
   +-----------------------------------------------------------------------+
        +-----------------------------------------------------------------+
-       | Gate: [Architect] checkpoints at wave boundaries                |
+       | Gate: [Architect] CHECKPOINT after wave 2, or after a later     |
+       |       wave that the plan names with a reason                    |
+       | Gate: [Code-Reviewer] FINAL REVIEW of the branch                |
+       |       (+[Security-Analyst]: security-relevant, see /aod.build)  |
        +-----------------------------------------------------------------+
                                      |
                                      v

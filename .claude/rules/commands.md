@@ -16,7 +16,7 @@
 /aod.define <topic>         # Create PRD and spec.md: one review, one owner acceptance (includes optional vision workshop)
 /aod.plan #NNN [--autonomous]             # Create plan.md and tasks.md from the approved PRD and spec.md: one review by PM, Architect and Team-Lead, one owner acceptance (on the feature branch, /aod.plan alone is enough)
 /aod.plan #NNN --revision [--autonomous]  # Change existing plan files; both are reviewed and accepted again
-/aod.build [--no-security] [--no-design-check] [--no-economy]  # Execute with auto architect checkpoints; --no-security skips Security Scan (Step 7); --no-design-check skips Design Quality Gate (Step 6); --no-economy skips Economy Gate (Step 8)
+/aod.build [--no-design-check]  # Execute the approved tasks in waves, with one Architect checkpoint and one final review; --no-design-check skips the design check (it runs only when a UI file changed)
 /aod.deliver <NNN>          # Close feature with parallel doc updates and knowledge entries
 /aod.document [--autonomous]  # Quality review: code simplification, docstrings, CHANGELOG, API docs (--autonomous for orchestrator-driven runs)
 ```

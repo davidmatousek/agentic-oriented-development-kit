@@ -85,7 +85,7 @@ To go on there: git checkout {dir}, then /aod.plan #{number}. Look at {branch} b
 
 ### 1.3 The four files
 
-Read the frontmatter of spec.md, plan.md, tasks.md and the PRD. The PRD is the file that spec.md names in `prd_reference`; without that key or file, go on without a PRD.
+Read the frontmatter of spec.md, plan.md, tasks.md and the PRD. The PRD is the file that spec.md names in `prd_reference`; without that key or file, go on without a PRD. The key counts only as `docs/product/02_PRD/` and a name of `A-Z a-z 0-9 . _ -` that ends in `.md`. With any other value stop, as for a file that is not readable: name the value, and never put it into a command.
 
 **Which copy counts.** On the feature's branch, and when no branch `{dir}` exists: the file on disk. On `main` with a branch `{dir}`: the file as it will be after the checkout. A path that `git status --porcelain -- {path}` lists is the one on disk, because Define and Plan do not commit their files. For any other path it is the one on the branch, `git show "{ref}:{path}"`, where `{ref}` is what `aod_feature_branch_ref {dir}` (also in `aod-config.sh`) prints. A path the branch does not have is missing.
 
@@ -104,10 +104,10 @@ Read the frontmatter of spec.md, plan.md, tasks.md and the PRD. The PRD is the f
 The fingerprint of the PRD and of spec.md is their text without the frontmatter:
 
 ```bash
-tr -d '\r' < {file} | sed '1,/^---$/d' | git hash-object --stdin | cut -c1-12
+tr -d '\r' < "{file}" | sed '1,/^---$/d' | git hash-object --stdin | cut -c1-12
 ```
 
-For a copy on the branch, `{file}` is `<(git show "{ref}:{path}")`. Without a PRD its value is `none`. `e69de29bb2d1` for an approved file means that it has no text: stop and name it.
+For a copy on the branch, put `git show "{ref}:{path}" |` in front and leave out `< "{file}"`. Without a PRD its value is `none`. `e69de29bb2d1` for an approved file means that it has no text: stop and name it.
 
 Compare both values with `planned_from` in plan.md and in tasks.md. The PRD or spec.md **has changed** when its value differs in either file: an interrupted revision can leave one of them behind. A plan file without the key is older than this check and counts as current.
 
@@ -245,11 +245,11 @@ DETAILS: .aod/results/{agent}-{NNN}-plan.md
 
 For the architect, the author of plan.md:
 
-> Check the approach, security and scale included, the claims about the existing system (against the code and the architecture docs), and the order and dependencies of the tasks. With CHANGES_REQUESTED or BLOCKED, also write your changes to plan.md, research.md, data-model.md, quickstart.md and contracts/ to .aod/results/architect-{NNN}-plan.revision.md. In research.md change only the section "## Plan research". List changes to tasks.md in your review. {block format}
+> Check the approach, security and scale included, the claims about the existing system (against the code and the architecture docs), and the order and dependencies of the tasks. When tasks.md has a `**Checkpoint after**:` line, check that the core is finished there and no part of it is built on unreviewed work without need. With CHANGES_REQUESTED or BLOCKED, also write your changes to plan.md, research.md, data-model.md, quickstart.md and contracts/ to .aod/results/architect-{NNN}-plan.revision.md. In research.md change only the section "## Plan research". List changes to tasks.md in your review. {block format}
 
 For the team-lead, the author of tasks.md:
 
-> Check the size of the tasks, the agents, the parallel work, the estimate, and delivery work (.aod/templates/rubrics/teamlead-review.md, section 5). Before you decide on a verdict, read .claude/skills/aod-plan/references/team-lead-files.md and write {specs directory}/agent-assignments.md and {specs directory}/feasibility-check.md to .aod/results/team-lead-{NNN}-plan.revision.md, whatever the verdict. They are for tasks.md as your verdict leaves it: with your own changes when you ask for changes. With CHANGES_REQUESTED or BLOCKED, add a block with the changed tasks.md, in which every finished task (`[X]`) keeps its ID, check mark and text, and list these changes in your review as well. With an approval, write no block for tasks.md: the whole file would be refused. When you want a reviewer on a task without `[RO]`, either ask for changes, or approve and ask for the tag in your summary ("[RO] for T012"). Give the task its reviewer in the matrix either way. {block format}
+> Check the size of the tasks, the agents, the parallel work, the estimate, and delivery work (.aod/templates/rubrics/teamlead-review.md, section 5). When tasks.md has a `**Checkpoint after**:` line, check that the checkpoint wave is right. Before you decide on a verdict, read .claude/skills/aod-plan/references/team-lead-files.md and write {specs directory}/agent-assignments.md and {specs directory}/feasibility-check.md to .aod/results/team-lead-{NNN}-plan.revision.md, whatever the verdict. They are for tasks.md as your verdict leaves it: with your own changes when you ask for changes. With CHANGES_REQUESTED or BLOCKED, add a block with the changed tasks.md, in which every finished task (`[X]`) keeps its ID, check mark and text, and list these changes in your review as well. With an approval, write no block for tasks.md: the whole file would be refused. When you want a reviewer on a task without `[RO]`, either ask for changes, or approve and ask for the tag in your summary ("[RO] for T012"). Give the task its reviewer in the matrix either way. {block format}
 
 `{block format}`:
 
@@ -263,7 +263,7 @@ Keep the frontmatter of plan.md and tasks.md as it is on disk.
 
 **Reading a return.** The verdict is the `STATUS:` line. When there is none, ask once with `SendMessage`; without an answer it counts as `BLOCKED`. The team-lead's return also needs its revision file with both of its files. When it is missing, ask once with `SendMessage`. Without it, an approval of the team-lead counts as `CHANGES_REQUESTED`. The sign-off note is the summary lines joined with spaces, quotes escaped, in the wording Step 5 sets. Read the results file for findings.
 
-**Commands for a reviewer.** When a results file has a `## REPRO REQUEST` section, read "REPRO REQUEST" under Review spawn rules in `.claude/commands/aod.build.md` and follow it, here for all three roles. No test command is detected at Plan, so only the runner forms listed there run without the owner's confirmation. The verdict that counts is the one after the request is settled.
+**Commands for a reviewer.** When a results file has a `## REPRO REQUEST` section, read "REPRO REQUEST" under Review spawn rules in `.claude/commands/aod.build.md` and follow it, here for all three roles. No test command is detected at Plan, so only what `repro-run.sh` accepts without `--confirmed` runs without the owner's confirmation. The verdict that counts is the one after the request is settled.
 
 ### 4.2 Apply a revision file
 
@@ -317,7 +317,7 @@ Take the first case that fits:
 2. Make the small edits that a reviewer asked for in its approval, but only those that no other reviewer's checklist covers, and none in plan.md or a design file on Tasks only. Any other is not made and becomes an open concern. In tasks.md, the only change allowed here is an `[RO]` tag that the team-lead asked for.
 3. When the team-lead wrote its files in this round or in item 1, apply them (4.2) without the flag for tasks.md. Otherwise they are applied already. A file that is not applied ends the loop stopped.
 4. Run `bash .aod/scripts/bash/ro-classify.sh --check specs/{dir}/tasks.md specs/{dir}/agent-assignments.md`. Exit 0 is good. Exit 1 names the tasks to correct. Exit 2 or 3 is a fault of the call or the script: report it, and the loop ends stopped.
-5. Compare the task IDs in the matrix with tasks.md, and the agent names with the roster in `.claude/agents/_README.md`. The script does not notice every difference.
+5. Compare the task IDs in the matrix with tasks.md, and the agent names with the roster in `.claude/agents/_README.md`. The script does not notice every difference. Check the checkpoint lines too: a `**Checkpoint wave**:` line in the assignments has a `**Checkpoint after**:` line in tasks.md, names the same task, and its number is that task's wave. A line in tasks.md has one in the assignments, unless its task is in wave 1 or 2.
 6. Check that `feasibility-check.md` exists with `floor_days ≤ planning_days ≤ ceiling_days`.
 
 What fails in items 4 to 6 goes back to the team-lead with `SendMessage`, to correct its own file or to ask for an `[RO]` tag. Apply the file and check again. When two corrections did not help, the loop ends stopped.
@@ -333,6 +333,7 @@ Each reviewer that asked for changes or blocked, unless it is overridden, and ea
 | approach, design files, a claim about the existing system | architect |
 | task order, or a dependency between tasks | architect, team-lead |
 | task size, agent, wave, `[P]` or `[RO]` | team-lead |
+| the checkpoint line | all three |
 
 ### 4.6 How the loop ends
 
@@ -508,6 +509,7 @@ What gets built: {two or three lines}
 How: {the main technical choices, one line each}
 Hard to reverse: {those choices that are; leave out when there are none}
 Work: {n} tasks{, {k} of them done,} in {m} waves (groups of tasks that run one after another)
+{only when the assignments have a checkpoint line: Architect checkpoint: after wave {n}, because {reason}}
 Estimate: {planning} calendar days from {now | when the branch is older: the start of the branch} to delivery, between {floor} and {ceiling}
 Changed in this run: {one line per change; leave out when both files are new or nothing changed}
 Reviews:

@@ -190,7 +190,7 @@ What you will see:
 - **Same-file edits merge when the hunks differ.** Two writers editing different parts of one file merge cleanly.
 - **A conflict halts the build.** The message names both tasks and the files. The earlier writer stays merged, the conflicting writer's worktree is kept for you, and nothing is resolved automatically. Re-run the failed task sequentially on top, or resolve by hand.
 - **A base drift falls back to sequencing.** If a worktree does not descend from the base, that task re-runs in the checkout after the other writers merge.
-- **A writer that touches `tasks.md`, `agent-assignments.md`, `.aod/run-state.json` or `.aod/pr-mode/` is refused.** The main session owns those files.
+- **A writer that touches `tasks.md`, `agent-assignments.md`, `build-review.md`, `.aod/run-state.json` or `.aod/pr-mode/` is refused.** The main session owns those files.
 - **The script refuses to run on `main`, `master` or a detached HEAD.**
 
 If you run several checkouts of one repository (linked worktrees), the agent worktrees still land in the **main** checkout's `.claude/worktrees/`. Merge-back works anyway, because it matches on the shared `git worktree list`.
@@ -220,7 +220,10 @@ Rules:
 
 - Up to 10 commands, one round per review.
 - Honored in `/aod.build` (the architect checkpoint and the final review) and `/aod.plan`. Elsewhere the main session replies "REPRO REQUEST not honored".
-- The main session shows you every command. Only test runners (`bats <path>`, `bash <path>.test.sh`, `bash -n <path>`, and your project's detected test command) run without confirmation, and only on a file that git tracks and that has no uncommitted changes, without further arguments. A path under `.aod/results/` never runs that way, because a reviewer can write there. Anything else runs only after you confirm the exact command line, and only in scratch mode.
+- The main session shows you every command. `repro-run.sh` decides what runs without your confirmation:
+  - your project's own test command (`npm test`, `make test`, `pytest`, or the `test_command` of the active stack pack), with no further argument;
+  - a test runner on one file (`bats <file>`, `bash <file>.test.sh`, `bash <file>.bats`, `bash -n <file>`, `pytest <file>`), when git tracks the file and it has no uncommitted changes. A file under `.aod/results/` never runs that way, because a reviewer can write there.
+- Anything else the script refuses (exit 4, nothing runs). The main session then asks you about the exact command line, and only after your yes runs it with `--confirmed`, in scratch mode. It also asks you first about a command that has anything but letters, digits, spaces and `_ . / : = @ -`, because the shell reads the line before the script does.
 - Under `--autonomous` nothing runs. The request is logged and the reviewer's verdict stands.
 - The main session then continues the same reviewer with each command's exit code and output tail.
 

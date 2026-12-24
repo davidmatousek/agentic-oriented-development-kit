@@ -196,6 +196,17 @@ fi
 # ---------------------------------------------------------------------------
 # Step 2: copy results (cmp, never cp -n)
 # ---------------------------------------------------------------------------
+# reviewer_of <results file name>: prints the reviewer whose name it starts with, else nothing.
+# Compared case-insensitively, like the forbidden paths below.
+reviewer_of() {
+    local lc r
+    lc="$(printf '%s' "$1" | tr 'A-Z' 'a-z')"
+    for r in architect code-reviewer security-analyst product-manager team-lead; do
+        case "$lc" in
+            "$r"-*) printf '%s' "$r"; return 0 ;;
+        esac
+    done
+}
 # Revision 2 (T032 L3): a symlinked .aod or .aod/results would copy files from anywhere.
 if [ -L "$WT/.aod" ] || [ -L "$WT/.aod/results" ]; then
     die 1 "worktree .aod/results is a symlink for $TASK: refusing to copy results from it"
@@ -208,6 +219,14 @@ if [ -d "$WT/.aod/results" ]; then
         fi
         name="${src##*/}"
         dest="$ROOT/.aod/results/$name"
+        # A report under a reviewer's name can settle a review: only that agent may leave one.
+        reviewer="$(reviewer_of "$name")"
+        if [ -n "$reviewer" ] && [ "$reviewer" != "$AGENT" ]; then
+            if ! cmp -s "$src" "$dest" 2>/dev/null; then
+                printf 'results not copied: %s has the name of a reviewer, and the writer is %s\n' "$name" "$AGENT"
+            fi
+            continue
+        fi
         if [ -L "$dest" ]; then
             die 1 "refusing to copy results over a symlink: .aod/results/$name"
         fi
@@ -288,7 +307,7 @@ FORBIDDEN=""
 exec 3<"$TMP_FILE" 4<"$TMP_LC"
 while IFS= read -r -d '' p <&3 && IFS= read -r -d '' lp <&4; do
     case "$lp" in
-        tasks.md|agent-assignments.md|*/tasks.md|*/agent-assignments.md|.aod/run-state.json|.aod/pr-mode/*)
+        tasks.md|agent-assignments.md|build-review.md|*/tasks.md|*/agent-assignments.md|*/build-review.md|.aod/run-state.json|.aod/pr-mode/*)
             case ", $FORBIDDEN, " in
                 *", $p, "*) ;;
                 *)

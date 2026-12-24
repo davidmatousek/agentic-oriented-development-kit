@@ -193,6 +193,8 @@ This is the central orchestration logic. It runs after any entry handler has est
     5. A required sign-off is missing or its status is `null`: as item 1, with `{sign-off} is missing in {file}` as the message. The rule that a missing sign-off means "still in progress" would loop here.
     6. Otherwise the substage completes (APPROVED bullet below). After `project_plan`, the plan check completes `tasks` without a call.
 
+    **Return rule (`aod.build`), before the bullets.** Each time `aod.build` has returned, first follow "After Build completes" below. When it stops there, mark nothing completed, leave out steps 11 and 12, and exit.
+
     - **APPROVED / APPROVED_WITH_CONCERNS**: Mark stage completed in state, record artifacts, write checkpoint, continue loop
     - **CHANGES_REQUESTED**: Follow the Rejection Handling instructions in `references/governance.md` (re-read if not already loaded). This includes Retry Tracking and Max-Retry Circuit Breaker checks.
     - **BLOCKED**: Follow the Blocked Handling instructions in `references/governance.md` (re-read if not already loaded).
@@ -429,9 +431,28 @@ After recording Plan:tasks artifacts and before the Core Loop advances to Build:
      Resolve the cause shown above, then run `/aod.run --resume`.
      ```
    - **STOP** — Do NOT continue to Deliver. Exit the Core Loop.
-6. **If completed == total**: Mark Build as completed, continue to Deliver
-7. Record artifacts: Add `"tasks.md (all tasks completed)"` to `stages.build.artifacts`
-8. Write updated state atomically
+6. **If completed == total, but the last `AOD_BUILD_RESULT` of this run does not say `COMPLETE`** (or there is none): Build did not finish. Add an entry of type `build_stopped` with the reason to `error_log`. Leave Build `in_progress`. Show:
+   ```
+   AOD ORCHESTRATOR — Build stopped
+   ================================
+   Feature: {feature_name} (#{github_issue})
+   All {total} tasks are done, but Build did not finish: {reason in words}.
+   {for a review or the design check: Details: specs/{dir}/build-review.md}
+   {Next step}, then /aod.run --resume.
+   ```
+
+   | Reason | In words | Next step |
+   |---|---|---|
+   | `checkpoint_rejected`, `final_review_rejected` | the {checkpoint \| final review} rejected it three times | Run /aod.build to decide |
+   | `checkpoint_blocked`, `final_review_blocked` | the {checkpoint \| final review} blocked it | Run /aod.build to decide |
+   | `design_check_stopped` | you stopped at the design check | Run /aod.build |
+   | `plan_changed`, `plan_not_approved` | {the PRD or spec changed after the plan was approved \| the plan is not approved} | Run /aod.plan #{github_issue} |
+   | none, or any other | {the reason as it is \| unknown, no result was reported} | Run /aod.build |
+
+   **STOP** — Do NOT continue to Deliver. Exit the Core Loop.
+7. **If completed == total and it says `COMPLETE`**: Mark Build as completed, continue to Deliver
+8. Record artifacts: Add `"tasks.md (all tasks completed)"` to `stages.build.artifacts`
+9. Write updated state atomically
 
 **After Deliver completes**:
 
@@ -722,6 +743,7 @@ Capture stage errors and significant events in the state file's `error_log` arra
    | Type | When Used | Recoverable |
    |------|-----------|-------------|
    | `build_incomplete` | Post-build verification finds incomplete tasks | true |
+   | `build_stopped` | All tasks are done, but Build did not report `COMPLETE` | true |
 
 ### Adaptive Session Management
 
@@ -738,4 +760,4 @@ Builds run every wave in one invocation. If a build stops before all tasks compl
 | `build_progress` | object | `{total_waves, completed_waves, session_breaks[]}` — updated after each build run |
 | `autonomous_decisions` | array | Log of automated decisions (session breaks, auto-retries) for post-run review |
 
-**Resume-after-break flow**: When `aod.run --resume` loads a state where Build is `in_progress`, it re-invokes `aod.build --orchestrated --autonomous`. Build's Step 1.6 detects completed waves via `[X]` markers and continues from the next incomplete wave. This repeats (recursive session breaks) until all waves complete, then the orchestrator advances to Deliver.
+**Resume-after-break flow**: When `aod.run --resume` loads a state where Build is `in_progress`, it re-invokes `aod.build --orchestrated --autonomous`. Build's Step 1.6 detects completed waves via `[X]` markers and continues from the next incomplete wave. This repeats (recursive session breaks) until Build reports `COMPLETE`, then the orchestrator advances to Deliver.

@@ -72,8 +72,8 @@ See `docs/guides/AOD_LIFECYCLE.md` for the full lifecycle reference.
 │             │ │ │             │ │ │                │ │ │             │ │ │             │ │ │   review)    │
 └─────────────┘ │ └─────────────┘ │ └────────────────┘ │ └─────────────┘ │ └─────────────┘ │ └──────────────┘
       ↓         │       ↓         │        ↓           │       ↓         │       ↓         │       ↓
- PM valid.     G1  PM review     G2  PM+Arch+TL on    G3  Arch checkpts G4  DoD check     G5  Human approval
- (tier-dep.)       (+Arch: infra,    plan and tasks                          + retro            per step
+ PM valid.     G1  PM review     G2  PM+Arch+TL on    G3  Arch + final  G4  DoD check     G5  Human approval
+ (tier-dep.)       (+Arch: infra,    plan and tasks       review             + retro            per step
                    Full tier)
 ```
 
@@ -110,6 +110,13 @@ See `docs/guides/AOD_LIFECYCLE.md` for the full lifecycle reference.
 3. You see a summary with the estimate and the open concerns and choose: **Accept**, **Request changes**, or **Stop**. Under the Light tier and in autonomous runs you are not asked, and the acceptance is recorded as automatic
 
 Then build it with `/aod.build`.
+
+### Building the Feature
+
+`/aod.build` implements the tasks in waves. **The Build gate** has two reviews. Both block, in every tier:
+- **Architect checkpoint**: after wave 2, or after a later wave that the plan names with a reason. A build with fewer waves has it after the last one
+- **Final review**: after the last wave, the code-reviewer reviews the whole branch, whatever files changed. When the branch has a security-relevant change ([`/aod.build`](../.claude/commands/aod.build.md) defines it), the security-analyst reviews in the same round, and the more severe verdict counts
+- **After a rejection**: an implementer fixes the findings, and the same reviewers review again. After three CHANGES_REQUESTED verdicts in a row, or a BLOCKED, the owner decides: fix, override with a written reason of at least 20 characters, or stop. An autonomous run halts and never overrides
 
 ---
 
@@ -252,7 +259,7 @@ Creates `specs/{NNN}-*/research.md` with:
 ```bash
 /aod.define <topic> #NNN   # Define stage: PRD and spec.md, one review, your acceptance
 /aod.plan #NNN             # Plan stage: opens the feature branch; plan.md and tasks.md, one review, your acceptance
-/aod.build                 # Build stage: Execute with auto architect checkpoints
+/aod.build                 # Build stage: waves, one Architect checkpoint, one final review
 /aod.deliver               # Deliver stage: Close the feature
 /aod.document              # Document stage: Quality review (supports --autonomous)
 ```
@@ -368,13 +375,13 @@ grep {NNN} docs/product/02_PRD/INDEX.md
 **Command Reference**:
 - [/aod.define](../.claude/commands/aod.define.md) - Define stage: PRD and spec creation with one review
 - [/aod.plan](../.claude/commands/aod.plan.md) - Plan stage: plan.md and tasks.md creation with one review
-- [/aod.build](../.claude/commands/aod.build.md) - Build stage: Implementation with auto checkpoints
+- [/aod.build](../.claude/commands/aod.build.md) - Build stage: Implementation with one Architect checkpoint and one final review
 
 **Lifecycle Reference**:
 - [AOD_LIFECYCLE.md](guides/AOD_LIFECYCLE.md) - Full lifecycle stage reference
 
 ---
 
-**Last Updated**: 2026-12-22
+**Last Updated**: 2026-12-23
 **Maintained By**: Team Lead (workflow orchestration)
 **Review Trigger**: After every 5 PRDs or major process change

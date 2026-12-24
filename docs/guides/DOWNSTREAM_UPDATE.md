@@ -10,7 +10,125 @@
 
 ---
 
+## Release Notes — One checkpoint, one final review in Build (#213)
+
+`/aod.build` used to review the same code several times. It now has one Architect checkpoint and one final review of the whole branch. The Security Scan step and the Economy Gate are gone. `/aod.update` brings the new command. It does not edit your constitution or your other own files, so [some edits are yours](#files-to-edit-yourself-build).
+
+If you skipped the previous release, read the note below this one too ([One-pass Plan](#release-notes--one-pass-plan-212)).
+
+### What changes in Build
+
+- **One Architect checkpoint**, after wave 2, or after the last wave if there are fewer. A new plan can name a later wave, with a reason.
+- **One final review**, after the last wave, whatever files changed. The code-reviewer checks security, fit with the spec and plan, and code quality. The security-analyst joins for every security-relevant change: code, scripts, hooks, CI files, dependency files, permissions or settings, auth or secrets handling, and prompt files (commands, skills, agents, rules). That is most builds.
+- **A rejection now stops the build until it is settled.** An implementer fixes the findings and the same reviewers look again. After three rejections in a row, or when a reviewer blocks, you decide: fix, override with a written reason, or stop.
+- **An unattended run halts there and overrides nothing.** `/aod.run` stops with it and shows the reason. Run `/aod.build` to decide, then `/aod.run --resume`.
+- **A changed spec stops the build.** If the PRD or `spec.md` changed after the plan was approved, Build stops at the start and names `/aod.plan #NNN`. Plans written before One-pass Plan (#212) do not record their spec, so Build cannot notice it there.
+
+Wait for `IMPLEMENTATION COMPLETE` before you run `/aod.deliver` by hand: it does not check whether Build stopped at a review. If you override a review in Build, `/aod.deliver` still closes the feature. An overridden sign-off on the plan is different: that one still makes it refuse.
+
+### What went, and what replaces it
+
+| Gone from Build | Now |
+|---|---|
+| Security Scan step | The final review covers security. If a dependency file changed, Build also runs your package manager's audit command, such as `npm audit`, when it is installed. If it could not run, the summary says so. For a full scan, run `/security` yourself. |
+| Economy Gate | Part of the final review. |
+| Checkpoints P0, P1 and P2 | The one Architect checkpoint. |
+| `--no-security`, `--no-economy` | Still accepted, but they do nothing. Build says so and goes on. No flag skips the checkpoint or the final review. |
+
+The design check stays, and so does `--no-design-check`.
+
+**If you accept risks in `.security/`:** an accepted risk that expires now comes up only when you run `/security`, because Build no longer runs the scan. Run it on a schedule or before each release.
+
+### Files Build writes
+
+`specs/{NNN}-*/build-review.md` is new. It holds the verdicts, the findings, the design check and any override with its reason. Your existing `.security/` files, `security-scan.md`, `economy-check.md` and `design-check.md` stay as they are. Build no longer writes them. If a script or CI job of yours waits for one of them, change it.
+
+### Features you are building now
+
+Nothing is migrated. Run `/aod.build`. It goes on with the unfinished tasks.
+
+| Where the build is | What happens |
+|---|---|
+| Wave 2 is not done yet | The checkpoint runs after wave 2. |
+| Wave 2 or later is done, and an Architect checkpoint of wave 2 or later was approved | That checkpoint counts, if its report is still in `.aod/results/` and no later checkpoint was rejected. Git ignores that directory, so a fresh clone does not have the report. |
+| Wave 2 or later is done, without such a report | The checkpoint runs first, before the next wave. |
+| All waves are done, but Build had not finished | The checkpoint runs if it is still missing, then the final review. |
+| Build had finished | Go on with `/aod.deliver`. |
+
+### Files to edit yourself (Build)
+
+The preview does not list your `user` files at all, so work from this table.
+
+| File | Category | What to change |
+|---|---|---|
+| `.aod/memory/constitution.md` | `user` | **The important one.** See [below](#update-your-constitution-build). |
+| `.claude/rules/commands.md` | `user` | Replace the `/aod.build` line with the one under this table. |
+| `.gitignore` | `scaffold` | `.aod/results/` has to be in it. Build adds the line if it is missing. Check whether git already tracks a report there (below). |
+| `README.md` | `user` | If you kept the generated text, change "Architect checkpoints" to one Architect checkpoint and one final review: in the problem table, the quick start, the command table and the flow diagram. |
+| `.security/README.md` | `user` | If you have it, delete the line "(invoked automatically from `/aod.build` Security Scan step)." and end the line before it with a period. |
+| `docs/architecture/README.md`, `docs/architecture/03_patterns/README.md` | `user` | The ADR-008 line and an example name the old flags and steps. Nothing runs them. |
+
+For `.claude/rules/commands.md`:
+
+```bash
+/aod.build [--no-design-check]  # Execute the approved tasks in waves, with one Architect checkpoint and one final review; --no-design-check skips the design check (it runs only when a UI file changed)
+```
+
+**Reports that git tracks.** Run `git ls-files .aod/results`. If it prints nothing, or only `.aod/results/.gitkeep`, you are done. Otherwise a review can overwrite one of the reports listed, and Build then stops with `files changed`. Take them out of git once `.aod/results/` is in `.gitignore`. They stay on your disk:
+
+```bash
+git rm -r --cached .aod/results
+git commit -m "chore: stop tracking review reports"
+```
+
+**If a script of yours calls `.aod/scripts/bash/repro-run.sh`:** without `--confirmed` it now runs only your project's test command, or a test runner on one committed, unchanged file. It refuses anything else with exit 4. Add `--confirmed` before the `--`, but only after the owner has agreed to that exact command.
+
+### Update your constitution (Build)
+
+The change takes your constitution from the kit's version 1.2.0 to 1.3.0. Your tier setting, the sign-offs and the gate counts do not change. These places do:
+
+- **Principle IX, Pull Request Requirements**: "Security scan passes (no vulnerabilities)" becomes a passed security review. **If your own CI runs a security scanner, keep your line and add the new one.**
+- **Principle X, Enforcement**: "PRs without PM and Architect approval are blocked from merge" now names the sign-offs it means.
+- **Principle XI, Document Storage Standards**: a new row, "Build Review".
+- **AOD Lifecycle Model**: the Build row of the Delivery Phase table, the first paragraph and the Build row under Governance Gates, a new paragraph "The Build gate", and the invariant on "Architect build checkpoints".
+
+1. **Check that you have the previous change.** Run this from your repo root, like the other commands here:
+
+   ```bash
+   grep -c "Plan Review and Owner Decision" .aod/memory/constitution.md
+   ```
+
+   If it prints `0`, first [apply the previous change](#update-your-constitution-one-pass-plan). Then come back.
+
+2. **Commit your work, then apply the change:**
+
+   ```bash
+   p=$(mktemp) &&
+   awk '/^## Appendix: constitution changes \(#213\)/{a=1} a && /^````diff$/{f=1;next} f && /^````$/{exit} f' docs/guides/DOWNSTREAM_UPDATE.md > "$p" &&
+   git apply --include=.aod/memory/constitution.md "$p"
+   ```
+
+   No output means that every part was applied. If one part does not fit, `git apply` prints an error and changes nothing. In that case, in the same terminal:
+
+   ```bash
+   git apply --reject --include=.aod/memory/constitution.md "$p"
+   ```
+
+   This applies the parts that fit and writes the rest to `.aod/memory/constitution.md.rej`. It ends with an error, which is expected. Do the parts in that file by hand: lines with `-` are the old wording, lines with `+` the new. Keep your own rules where they differ. Delete the `.rej` file when you are done.
+
+3. **If your CI runs a security scanner**, put the line "Security scan passes (no vulnerabilities)" back, above the new one.
+
+4. **Edit the version line by hand.** It is not in the patch, because your dates differ. Raise your own version by one MINOR step (1.2.0 becomes 1.3.0) and set Last Amended to today. Keep your Ratified date.
+
+5. Read `git diff .aod/memory/constitution.md`, and commit.
+
+If you do not apply it, `/aod.build` still runs in the new way. But your agents read the constitution too, and can report the missing checkpoints or the missing security scan as a violation.
+
+---
+
 ## Release Notes — One-pass Plan (#212)
+
+> **Newer:** the release above changed `/aod.build`. It now checks too whether the PRD or `spec.md` changed after planning, so where this note says that only `/aod.plan` does, or that nothing changes in Build, read [the newer note](#release-notes--one-checkpoint-one-final-review-in-build-213).
 
 `/aod.plan` now writes `plan.md` and `tasks.md` together, has them reviewed once, and asks you once whether this is the plan to build. `/aod.project-plan` and `/aod.tasks` are retired. `/aod.update` brings the new command. It does not edit your constitution or your other own files, so [some edits are yours](#files-to-edit-yourself-one-pass-plan).
 
@@ -185,14 +303,15 @@ Your tier setting does not change.
 2. **Commit your work, then apply the change:**
 
    ```bash
-   awk '/^## Appendix: constitution changes \(#212\)/{a=1} a && /^````diff$/{f=1;next} f && /^````$/{exit} f' docs/guides/DOWNSTREAM_UPDATE.md > /tmp/constitution-212.patch
-   git apply /tmp/constitution-212.patch
+   p=$(mktemp) &&
+   awk '/^## Appendix: constitution changes \(#212\)/{a=1} a && /^````diff$/{f=1;next} f && /^````$/{exit} f' docs/guides/DOWNSTREAM_UPDATE.md > "$p" &&
+   git apply --include=.aod/memory/constitution.md "$p"
    ```
 
-   No output means that every part was applied. If one part does not fit, for example because you changed that rule yourself, `git apply` prints an error and changes nothing. In that case:
+   No output means that every part was applied. If one part does not fit, for example because you changed that rule yourself, `git apply` prints an error and changes nothing. In that case, in the same terminal:
 
    ```bash
-   git apply --reject /tmp/constitution-212.patch
+   git apply --reject --include=.aod/memory/constitution.md "$p"
    ```
 
    This applies the parts that fit and writes the rest to `.aod/memory/constitution.md.rej`. It ends with an error, which is expected. Do the parts in that file by hand: the [appendix](#appendix-constitution-changes-212) has the old and new wording of every place, ready to paste. Keep your own rules where they differ. Do not replace your file with the kit's copy. Delete the `.rej` file when you are done.
@@ -291,8 +410,9 @@ The full change is in the [appendix](#appendix-constitution-diff-211). It takes 
 1. Commit your work, then copy the diff into a patch file and apply what fits. Run from your repo root:
 
    ```bash
-   awk '/^## Appendix: constitution diff \(#211\)/{a=1} a && /^````diff$/{f=1;next} f && /^````$/{exit} f' docs/guides/DOWNSTREAM_UPDATE.md > /tmp/constitution-211.patch
-   git apply --reject /tmp/constitution-211.patch
+   p=$(mktemp) &&
+   awk '/^## Appendix: constitution diff \(#211\)/{a=1} a && /^````diff$/{f=1;next} f && /^````$/{exit} f' docs/guides/DOWNSTREAM_UPDATE.md > "$p" &&
+   git apply --reject --include=.aod/memory/constitution.md "$p"
    ```
 
    Plain `git apply` changes nothing if any one part does not fit. With `--reject`, the parts that fit are applied and the rest go to `.aod/memory/constitution.md.rej`. The command then exits with an error, which is expected.
@@ -1859,6 +1979,91 @@ New:
 - **Light** (5 gates): Solo developers, prototypes, internal tools. Makes the Discover gate optional and drops the acceptance pauses at Define and Plan. Every other gate stays on, including the PM review of the PRD and spec.md and the governance floor (Plan gate + DoD).
 - **Standard** (6 gates, default): Team projects and production features. All gates active, with an acceptance pause at Define and at Plan.
 - **Full** (6 gates): Regulated industries, critical systems, high-risk deployments. Everything in Standard, plus the Architect claims review at the Define gate for every PRD type.
+````
+
+</details>
+
+---
+
+## Appendix: constitution changes (#213)
+
+For the [Build release note](#update-your-constitution-build), which says how to apply them.
+
+<details>
+<summary>The patch: all changes, for <code>git apply</code></summary>
+
+````diff
+--- a/.aod/memory/constitution.md
++++ b/.aod/memory/constitution.md
+@@ -249,7 +249,7 @@
+ - All automated tests pass (CI/CD pipeline)
+ - Code review approval required (minimum 1 reviewer)
+ - Constitution compliance verified
+-- Security scan passes (no vulnerabilities)
++- Security review passed. For a feature, this is the final review in `/aod.build` by the code-reviewer and, for a security-relevant change, the security-analyst: approved, or overridden by the owner with a written reason. For any other pull request, the code review covers security
+ - Documentation updated if applicable
+ 
+ **Branch Protection**:
+@@ -483,7 +483,7 @@
+ **Enforcement**:
+ - Use `/aod.analyze` to validate product-spec-architecture consistency
+ - Triad workflows enforce each artifact's required sign-offs before progression
+-- PRs without PM and Architect approval are blocked from merge
++- PRs without the PM, Architect, and Team-Lead sign-offs that this principle requires on the PRD, spec.md, plan.md, and tasks.md are blocked from merge
+ - Sign-offs are documented in artifact metadata
+ 
+ **Tools & Skills**:
+@@ -644,6 +644,7 @@
+ | Research | `specs/{feature-id}/research.md` | `/aod.define` | Findings behind the PRD and spec.md. Plan adds its own section |
+ | Feasibility Check | `specs/{feature-id}/feasibility-check.md` | Tech-Lead | Timeline estimate and feasibility review, written in the `/aod.plan` review |
+ | Architect PRD Review | PRD frontmatter, `triad.architect_signoff` | Architect | Verdict and summary of the check of claims about the existing system, whenever the Architect reviews at Define. The full review is in `.aod/results/architect-{NNN}-define.md`, a working file that is not committed and that a later review overwrites |
++| Build Review | `specs/{feature-id}/build-review.md` | `/aod.build` | Verdicts and findings of the Architect checkpoint and the final review, and any override with its reason |
+ 
+ **Reference**: See `docs/standards/TRIAD_COLLABORATION.md` for comprehensive Triad workflow guide, artifact templates, and practical examples
+ 
+@@ -667,7 +668,7 @@
+ | Stage | Purpose | Primary Command |
+ |-------|---------|-----------------|
+ | **Plan** | Create plan.md and tasks.md in one pass from the approved PRD and spec.md, with one review and one owner acceptance | `/aod.plan` |
+-| **Build** | Implement tasks with Architect checkpoints | `/aod.build` |
++| **Build** | Implement the tasks in waves, with one Architect checkpoint and one final review of the branch | `/aod.build` |
+ | **Deliver** | Validate against DoD, run retrospective, close feature | `/aod.deliver` |
+ 
+ **Quality Phase** (Is the quality where it needs to be):
+@@ -678,24 +679,30 @@
+ 
+ ### Governance Gates
+ 
+-Governance gates are a **separate layer** from lifecycle stages. Gates are Triad approval checkpoints that operate **at stage boundaries** -- they determine who approves, not what work is done.
++Governance gates are a **separate layer** from lifecycle stages. Gates are approval checkpoints, most of them **at stage boundaries** -- they determine who approves, not what work is done.
+ 
+ | Gate Location | Checkpoint | Approvers |
+ |---------------|------------|-----------|
+ | Discover exit | ICE score + PM validation | PM |
+ | Define exit | PRD and spec sign-off | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier |
+ | Plan exit | Plan and tasks sign-off | PM + Architect + Team-Lead on plan.md and tasks.md |
+-| Build (continuous) | Architect checkpoints | Architect |
++| Build (during, and at the end) | One Architect checkpoint, then one final review of the branch | Architect at the checkpoint; code-reviewer at the final review, plus security-analyst when the branch has a security-relevant change |
+ | Deliver exit | Definition of Done check | PM + Architect + Team-Lead |
+ | Document (per step) | Human approval | Human (accept/reject/skip per step) |
+ 
+ After the Define sign-off comes the owner's acceptance of the scope, and after the Plan sign-off the owner's acceptance of the plan (see Owner Decision at Define and Owner Decision at Plan in Principle XI). Both are recorded decisions, not gates, so the gate counts below leave them out. The tiers table shows them because the tier decides whether Define and Plan pause to ask the owner or record the acceptance without asking.
+ 
++**The Build gate** has two reviews. Both block, in every tier:
++- **Architect checkpoint**: after wave 2, or after a later wave that the plan names with a reason. A build with fewer waves has it after the last one. A plan cannot drop it
++- **Final review**: after the last wave, the code-reviewer reviews the whole branch, whatever files changed: security, fit with spec.md and plan.md, and code quality, including code that is more than the task needs. When the branch has a security-relevant change (`/aod.build` defines it), the security-analyst reviews in the same round, and the more severe verdict counts
++- **After a rejection**: an implementer fixes the findings, and the same reviewers review again. After three CHANGES_REQUESTED verdicts in a row, or a BLOCKED, the owner decides: fix, override with a written reason of at least 20 characters, or stop. An override counts as approved and is recorded with its reason. An autonomous run halts and never overrides
++- **Completion**: Build is complete only when all tasks are done, the checkpoint is approved or overridden, and the final review of the current code is approved or overridden
++
+ **Invariants**:
+ - PM review of the PRD and spec.md applies to **all tiers**
+ - The Plan gate (PM + Architect + Team-Lead sign-off on plan.md and tasks.md) is the **minimum governance floor** for all tiers
+ - DoD check applies to **all tiers**
+-- Architect build checkpoints apply to **all tiers**
++- The Build gate (one Architect checkpoint and one final review of the branch) applies to **all tiers**
+ - Document stage (human approval per step) applies to **all tiers**
+ 
+ ### Governance Tiers
 ````
 
 </details>

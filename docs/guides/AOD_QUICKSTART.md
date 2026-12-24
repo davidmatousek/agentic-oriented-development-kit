@@ -32,7 +32,7 @@
 
 ## What is AOD?
 
-AOD is **Agentic Oriented Development** -- a unified lifecycle with 6 stages across 3 phases that takes work from raw idea to delivered, documented feature. Governance gates (Triad sign-offs) operate as a **separate, configurable layer** between stages. AOD answers three questions: **"Should we build this?"** (Discovery), **"How do we build this right?"** (Delivery), and **"Is the quality where it needs to be?"** (Quality).
+AOD is **Agentic Oriented Development** -- a unified lifecycle with 6 stages across 3 phases that takes work from raw idea to delivered, documented feature. Governance gates (approval checkpoints) operate as a **separate, configurable layer** between stages. AOD answers three questions: **"Should we build this?"** (Discovery), **"How do we build this right?"** (Delivery), and **"Is the quality where it needs to be?"** (Quality).
 
 ---
 
@@ -48,7 +48,7 @@ The fastest path from idea to implementation:
 /aod.discover "Add dark mode support"     # Stage 1: Capture idea + ICE score + PM validation
 /aod.define dark-mode-support #21         # Stage 2: PRD + spec, one review, you accept the scope
 /aod.plan #21                             # Stage 3: Plan + tasks, one review, you accept the plan
-/aod.build                                # Stage 4: Execute tasks with Architect checkpoints
+/aod.build                                # Stage 4: Build in waves, one checkpoint, one final review
 /aod.deliver                              # Stage 5: Close feature with retrospective
 /aod.document                             # Stage 6: Quality review (simplify, docs, CHANGELOG)
 ```
@@ -66,7 +66,7 @@ Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define
 | `/aod.discover` | 1. Discover | Capture idea, ICE score, evidence prompt, PM validation |
 | `/aod.define` | 2. Define | Research, then PRD and spec with one review and your acceptance |
 | `/aod.plan` | 3. Plan | Opens the branch, then plan and tasks with one review and your acceptance |
-| `/aod.build` | 4. Build | Execute tasks with architect checkpoints |
+| `/aod.build` | 4. Build | Execute tasks in waves, with one Architect checkpoint and one final review |
 | `/aod.deliver` | 5. Deliver | Close feature with DoD check and retrospective |
 | `/aod.document` | 6. Document | Human-driven code simplification, docstrings, CHANGELOG, API sync |
 
@@ -169,11 +169,11 @@ governance:
 |-------|-------------------|---------|
 | Define: PRD and spec | PM, plus Architect on the PRD for Infrastructure PRDs and under the Full tier | `/aod.define` |
 | Plan: plan.md and tasks.md | PM + Architect + Team-Lead | `/aod.plan` |
-| Build | Architect checkpoints | `/aod.build` |
+| Build | Architect at the checkpoint; code-reviewer at the final review, plus security-analyst when the branch has a security-relevant change | `/aod.build` |
 | Deliver | DoD check | `/aod.deliver` |
 | Document | Human approval per step | `/aod.document` |
 
-Each step auto-validates before proceeding. If a reviewer returns **CHANGES REQUESTED**, the artifact is revised and reviewed again; after three such rounds in a row, the review stops and comes to you. After the Define review you also accept the scope, and after the Plan review you accept the plan (both recorded automatically under Light and in autonomous runs).
+Each step auto-validates before proceeding. If a reviewer returns **CHANGES REQUESTED**, the artifact is revised and reviewed again; after three such rounds in a row, the review stops and comes to you. At Build, an implementer fixes the findings and the same reviewers review again, and a BLOCKED also comes to you. [`/aod.build`](../../.claude/commands/aod.build.md) says which changes are security-relevant. After the Define review you also accept the scope, and after the Plan review you accept the plan (both recorded automatically under Light and in autonomous runs).
 
 ---
 

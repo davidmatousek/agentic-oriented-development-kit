@@ -52,7 +52,7 @@ Six governed stages, each with its gate. This is the Loop, the per-feature unit 
 - `/aod.discover` captures the idea and ICE-scores it.
 - `/aod.define` writes the PRD and spec in one pass, with one review and one owner acceptance.
 - `/aod.plan` writes the plan and tasks in one pass, with one review by all three roles and one owner acceptance.
-- `/aod.build` executes task waves with Architect checkpoints.
+- `/aod.build` executes task waves, with one Architect checkpoint and one final review of the branch.
 - `/aod.deliver` validates Definition of Done and runs the retrospective.
 - `/aod.document` simplifies code, updates CHANGELOG, and writes API docs.
 

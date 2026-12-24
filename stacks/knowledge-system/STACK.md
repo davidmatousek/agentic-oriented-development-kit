@@ -162,7 +162,7 @@ _Archive/                         # Completed outputs with metadata
 
 ### Content Audit Patterns
 
-- ALWAYS run a PII scan before the first output generation (during `/aod.build` validation phase).
+- ALWAYS run a PII scan before the first output generation (during `/aod.build`, before its final review).
 - ALWAYS include PII detection as a quality dimension in `_Config/ScoringRubric.md` when the domain involves personal information.
 - NEVER skip security review on `_Global/` content changes — these files propagate to every subsequent output.
 

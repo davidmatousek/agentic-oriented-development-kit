@@ -367,9 +367,10 @@ Stage Map:
 13. **Proceed to Core Loop**: Fall through to Step 2 (Core State Machine Loop). The current stage from the state file determines where execution resumes.
 
    - If a stage is `in_progress`, re-execute it from its beginning (idempotent restart). If a stage is `completed`, advance to the next pending stage.
-   - **Build resume-after-break**: When Build is `in_progress`, `aod.build --orchestrated --autonomous` is re-invoked. Build's existing Step 1.6 detects completed waves via `[X]` markers in tasks.md and continues from the next incomplete wave. Post-Build verification (see SKILL.md "After Build completes") then checks task completion:
+   - **Build resume-after-break**: When Build is `in_progress`, `aod.build --orchestrated --autonomous` is re-invoked. Build's existing Step 1.6 detects completed waves via `[X]` markers in tasks.md and continues from the next incomplete wave. Post-Build verification (see SKILL.md "After Build completes") then checks task completion and the last `AOD_BUILD_RESULT`:
      - If still incomplete → another session break (recursive until done)
-     - If all complete → advance to Deliver
+     - If all complete, but the result is not `COMPLETE` → the stop in its step 6
+     - If all complete and the result is `COMPLETE` → advance to Deliver
 
 <!-- pr_per_cycle:single -->
 #### Document resume (single mode)

@@ -402,4 +402,20 @@ The **Consolidate Plan** feature (PR #273, branch `212-consolidate-plan`) folds 
 
 ---
 
+## Feature 213 Additions (2026-12-23)
+
+The **Streamline Build Gates** feature (PR #281, branch `213-streamline-build-gates`) leaves `/aod.build` with one Architect checkpoint and one final review of the whole branch, and removes its Security Scan step and Economy Gate. It changes prompt text, two scripts, tests and docs, with **no deployment surface**:
+
+- **Files Build writes**: verdicts, findings, the design check and any override go to `specs/{NNN}-*/build-review.md`. Build no longer writes `security-scan.md`, `economy-check.md`, `design-check.md` or `.security/` artifacts; existing ones stay. Change any script or CI job that waits for one. `--no-security` and `--no-economy` are still accepted and do nothing.
+- **Unattended runs**: Build halts on a blocked or three times rejected review and overrides nothing. `AOD_BUILD_RESULT` is then `PARTIAL` with a `reason` (for example `final_review_rejected`, `checkpoint_blocked`, `plan_changed`), and `/aod.run` stops even when all tasks are done. A wrapper must require `COMPLETE`, not count tasks.
+- **Dependency audit**: when a dependency file changed, the final review runs the package manager's audit command (`npm audit`, `pip-audit`, `cargo audit` and so on) if the tool is installed. Build installs nothing. A missing tool or no usable result (for example without network) is reported as "not checked". The audit and the review replace no CI scanner; accepted risks that expire come up only when `/security` runs.
+- **Script changes**: without `--confirmed`, `.aod/scripts/bash/repro-run.sh` runs only the project's test command, or a test runner on one committed, unchanged file, and refuses anything else with exit 4. `.aod/scripts/bash/worktree-merge.sh` now protects the review record.
+- **`.gitignore`**: `.aod/results/` has to be listed (Build adds the line if it is missing). Untrack any report that git already tracks there.
+- **CI changes (`manifest-coverage.yml`)**: the `enforcement-tests-bash32` job runs one more suite (`tests/unit/build_gates.test.sh`), 15 in all. No new job or package. Details: `docs/devops/CI_CD_GUIDE.md` -> "Feature 213 Build Gates CI".
+- **No new required prerequisites, secrets, environment variables, services, Docker or deployment-environment changes.** `01_Local`, `02_Staging` and `03_Production` READMEs were intentionally left unchanged.
+
+**Adopter action**: run `/aod.update`, then make the hand edits, including the constitution, listed in `docs/guides/DOWNSTREAM_UPDATE.md` -> "Release Notes — One checkpoint, one final review in Build (#213)". If your CI runs a security scanner, keep it. PRD: `docs/product/02_PRD/213-streamline-build-gates-2026-12-22.md`. Spec and evidence: `specs/213-streamline-build-gates/`.
+
+---
+
 **Maintained By**: DevOps Agent

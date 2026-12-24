@@ -138,17 +138,17 @@ The SDLC Triad governs key artifacts. This matrix shows each agent's participati
 | product-manager | Yes | Product scope, user value, business alignment |
 | architect | Yes | Technology choices, system design, technical feasibility |
 | team-lead | Yes | Timeline, resource allocation, capacity |
-| security-analyst | Advisory | Security-critical decisions (escalates to architect) |
+| security-analyst | At Build's final review | Security-relevant changes: a rejection there blocks until it is settled. Advisory elsewhere (escalates to architect) |
 
 ### Governance Participation by Agent
 
 | Agent | Participates In | Authority Level |
 |-------|----------------|-----------------|
-| architect | plan.md and tasks.md review, technical decisions | Approve/Veto |
+| architect | plan.md and tasks.md review, the checkpoint at Build, technical decisions | Approve/Veto |
 | product-manager | PRD, spec.md, plan.md and tasks.md review, scope | Approve/Veto |
 | team-lead | plan.md and tasks.md review, assignments, capacity | Approve/Veto |
-| code-reviewer | PR reviews | Approve (code) |
-| security-analyst | Security reviews | Advisory |
+| code-reviewer | Final review of the branch at Build, PR reviews | Approve (code) |
+| security-analyst | Final review at Build for security-relevant changes, other security reviews | Approve at Build, else advisory |
 | tester | Quality validation | Advisory |
 | devops | Deployment verification | Execute |
 | debugger | None (execution only) | None |

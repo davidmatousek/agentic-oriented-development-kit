@@ -38,6 +38,8 @@ Read `.claude/agents/_README.md` first. Use only the agent names in its roster, 
 (the same two lines)
 
 **Critical path**: T001, T003
+
+**Checkpoint wave**: 5, after T018. {the reason given in tasks.md}
 ```
 
 **Matrix.** `ro-classify.sh` reads it, and Build starts agents from its output.
@@ -52,6 +54,12 @@ Read `.claude/agents/_README.md` first. Use only the agent names in its roster, 
 - Agents in one wave work at the same time, writers each on a copy of the repository. A task that depends on another one, or changes the same file, goes in a later wave, or to the same agent after it: `(T004, T005)`.
 - A gate is something that can be checked: a suite that passes, a verdict, a file that exists.
 - **On a revision**, start from the existing files. A finished task (`[X]`) keeps its row, agent and wave. A finished task without an earlier row goes in Wave 1, with the agent that fits; without `[RO]` that is never a reviewer. New tasks go in a wave that is not finished, or in a new one at the end. A task that was removed from tasks.md loses its row.
+
+**Checkpoint.** Build runs the Architect checkpoint when wave 2 closes. The `**Checkpoint wave**:` line is there only when tasks.md has a `**Checkpoint after**:` line and its task is in wave 3 or later.
+
+- The number is the wave of that task in the matrix.
+- When the task is in wave 1 or 2, the default is as good: leave the line out and say so in your review. That is no reason to ask for changes, because Build then uses wave 2.
+- When you want the checkpoint elsewhere, ask for a change to tasks.md, never only in the assignments.
 
 ## feasibility-check.md
 

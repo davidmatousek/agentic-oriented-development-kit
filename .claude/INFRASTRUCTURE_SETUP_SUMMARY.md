@@ -145,8 +145,8 @@ All agents include 7 template variables for project customization:
    - One owner acceptance before Build
 
 3. **aod.build.md**
-   - Execute with architect checkpoints at milestones
-   - Continuous architecture validation
+   - Execute the approved tasks in waves, with one Architect checkpoint
+   - One final review of the branch at the end
 
 4. **aod.deliver.md**
    - Close feature with parallel documentation updates
@@ -285,7 +285,7 @@ All agents include 7 template variables for project customization:
    ```bash
    /aod.define "Feature description"  # Create PRD and spec.md
    /aod.plan #NNN                   # Create plan.md and tasks.md
-   /aod.build                   # Execute with checkpoints
+   /aod.build                   # Execute: one checkpoint, one final review
    /aod.deliver 001           # Close and document
    ```
 

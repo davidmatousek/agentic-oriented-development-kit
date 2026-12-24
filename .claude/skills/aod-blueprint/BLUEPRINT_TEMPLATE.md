@@ -82,7 +82,7 @@ Or run stories individually:
 {for each story, in dependency order:}
 /aod.define {story_title} #{issue_number}   # Create PRD and spec
 /aod.plan #{issue_number}                   # Create plan.md and tasks.md
-/aod.build                                  # Implement with checkpoints
+/aod.build                                  # Implement: one Architect checkpoint, one final review
 /aod.deliver {issue_number}                 # Close and document
 \```
 
