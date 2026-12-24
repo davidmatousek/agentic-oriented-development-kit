@@ -26,7 +26,7 @@ Building software with AI agents? **Governance matters.** {{PROJECT_NAME}} ensur
 |-----------|----------|
 | AI agents making unauthorized decisions | **Triple sign-off** gates (PM → Architect → Team-Lead) |
 | Specs drifting from product vision | **PM approval** required before any implementation |
-| Technical debt from ungoverned changes | **Architect checkpoints** at every milestone |
+| Technical debt from ungoverned changes | **One Architect checkpoint** and **one final review** in every Build |
 | Unclear ownership and accountability | **SDLC Triad** with defined veto authority |
 
 ---
@@ -79,7 +79,7 @@ Building software with AI agents? **Governance matters.** {{PROJECT_NAME}} ensur
 - `/aod.foundation` workshop for brand identity setup
 - 6 design archetypes (boldness, playful, precision, etc.)
 - Semantic CSS tokens generated from archetypes
-- Design quality gate in build pipeline
+- Design check in Build when a UI file changed
 - Brand-aware UI code generation
 
 </td>
@@ -171,7 +171,7 @@ Then establish your product identity and start building:
 # 3. Plan — plan.md and tasks.md, one review, one owner acceptance (use the issue number Define prints)
 /aod.plan #NNN
 
-# 4. Build — execute with architect checkpoints
+# 4. Build — one Architect checkpoint, one final review
 /aod.build
 ```
 
@@ -206,7 +206,7 @@ Full governance with automatic sign-offs at each stage.
 | `/aod.foundation` | Guided workshop — product vision + design identity | — |
 | `/aod.define <topic>` | Create the PRD and spec, with one owner acceptance | PM (+ Architect for Infrastructure PRDs or the Full tier) |
 | `/aod.plan #NNN` | Create plan.md and tasks.md, with one owner acceptance | PM + Architect + Team-Lead |
-| `/aod.build` | Execute with checkpoints + design quality gate | Architect gates |
+| `/aod.build` | Execute in waves, with one Architect checkpoint and one final review | Architect at the checkpoint; code-reviewer at the final review, plus security-analyst on a security-relevant change |
 | `/aod.deliver` | Close with doc updates | — |
 | `/aod.document` | Code quality review (simplify, docstrings, CHANGELOG) | — |
 | `/aod.clarify` | Resolve spec ambiguities | — |
@@ -235,7 +235,7 @@ flowchart LR
 
     subgraph "Build"
         E --> F["/aod.build"]
-        F --> G[Architect Checkpoints]
+        F --> G[Architect Checkpoint + Final Review]
     end
 
     G --> H["/aod.deliver"]

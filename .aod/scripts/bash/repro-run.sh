@@ -5,23 +5,32 @@
 # Contract: specs/209-native-enforcement/contracts/revision-and-repro.md section B
 # (D-3, FR-043). Standalone CLI.
 #
-#   repro-run.sh [--in-place] --scratch <dir> -- <cmd> [args...]
+#   repro-run.sh [--confirmed] [--in-place] --scratch <dir> -- <cmd> [args...]
+#
+# --confirmed says the owner has confirmed this exact command line. Without it, in
+# both modes, only these run (without further arguments), else exit 4:
+#   - the project's own test command: npm test, make test, pytest, or the
+#     test_command of the active stack pack;
+#   - a test runner on one file (bats <f>, bash <f>.test.sh, bash <f>.bats,
+#     bash -n <f>, pytest <f>) that passes runner_path_ok, has no symlinked parent
+#     directory, and is committed and unchanged (HEAD:<f> equals its hash-object).
 #
 # <dir> must canonicalize OUTSIDE the repository root (exit 4 otherwise).
 #   default (scratch): copy `git ls-files -z -co --exclude-standard` into
 #       <dir>/repro-<n>/, run `git init`, `git add -A`, `git commit` inside the
 #       copy with GIT_CEILING_DIRECTORIES=<dir>, then run <cmd> with the copy as
 #       cwd and TMPDIR=<dir>/repro-<n>.tmp.
-#   --in-place: only for runner-allowlist commands (bats <path>, bash <p>.test.sh,
-#       bash <p>.bats, bash -n <p>, npm test, pytest [path], make test, the stack
-#       test_command); anything else exits 4 without running. Runs in the repo
-#       root with TMPDIR, BATS_TMPDIR and AOD_TEST_OUTPUT_DIR = <dir>/inplace-<n>.
+#   --in-place: runs in the repo root with TMPDIR, BATS_TMPDIR and
+#       AOD_TEST_OUTPUT_DIR = <dir>/inplace-<n>. With --confirmed it takes only
+#       runner-allowlist commands (bats <path>, bash <p>.test.sh, bash <p>.bats,
+#       bash -n <p>, npm test, pytest [path], make test, the stack test_command);
+#       anything else exits 4 without running.
 # Both modes fence the main checkout (git status --porcelain + HEAD + a checksum
 # of every listed file, before and after) and print the last 200 output lines.
 #
 # Exit: the command's own status (3 -> 254, 4 -> 253; 253/254 unchanged);
 #       3 main checkout mutated (changed paths and a recovery hint are printed;
-#         nothing is restored); 4 usage error or setup failure or in-place refusal.
+#         nothing is restored); 4 usage error, setup failure or refusal.
 #
 # bash 3.2 compatible (plan section 0): no declare -A, readarray, ${x,,}, |&,
 # no [[ =~ ]], no eval; printf not echo; every expansion quoted. The command
@@ -47,11 +56,16 @@ SELF_DIR=$(cd -P -- "$(dirname -- "$0")" 2>/dev/null && pwd -P) || SELF_DIR=""
 
 # ---------------------------------------------------------------- arguments
 
+CONFIRMED=0
 INPLACE=0
 SCRATCH=""
 HAVE_SCRATCH=0
 while [ $# -gt 0 ]; do
   case $1 in
+    --confirmed)
+      CONFIRMED=1
+      shift
+      ;;
     --in-place)
       INPLACE=1
       shift
@@ -72,7 +86,7 @@ while [ $# -gt 0 ]; do
       break
       ;;
     *)
-      die4 "usage: repro-run.sh [--in-place] --scratch <dir> -- <cmd> [args...] (unexpected: $1)"
+      die4 "usage: repro-run.sh [--confirmed] [--in-place] --scratch <dir> -- <cmd> [args...] (unexpected: $1)"
       ;;
   esac
 done
@@ -228,9 +242,20 @@ load_lib() {
   return 0
 }
 
+# is_test_command LINE -> 0 when LINE is exactly the project's own test command.
+is_test_command() {
+  local tc
+  case $1 in
+    'npm test' | 'make test' | pytest) return 0 ;;
+  esac
+  [ -f "$ROOT/.aod/stack-active.json" ] && command -v jq >/dev/null 2>&1 || return 1
+  tc=$(jq -r '.test_command // empty' "$ROOT/.aod/stack-active.json" 2>/dev/null || true)
+  [ -n "$tc" ] && [ "$tc" = "$1" ]
+}
+
 # is_runner args... -> 0 when the command is on the runner allowlist.
 is_runner() {
-  local a joined w0 w1 tc
+  local a joined w0 w1
   for a in "$@"; do
     case $a in
       *[[:cntrl:]]*) return 1 ;;
@@ -240,6 +265,7 @@ is_runner() {
   joined=$*
   if ! aod_scan_segments "$joined"; then return 1; fi
   words_equal_argv "$@" || return 1
+  if is_test_command "$joined"; then return 0; fi
   w0=$1
   w1=${2:-}
   case $w0 in
@@ -265,32 +291,53 @@ is_runner() {
       runner_path_ok "$w1" || return 1
       return 0
       ;;
-    npm)
-      [ "$#" -eq 2 ] && [ "$w1" = "test" ] && return 0
-      return 1
-      ;;
-    make)
-      [ "$#" -eq 2 ] && [ "$w1" = "test" ] && return 0
-      return 1
-      ;;
     pytest)
       [ "$#" -le 2 ] || return 1
       if [ "$#" -eq 2 ]; then runner_path_ok "$w1" || return 1; fi
       return 0
       ;;
   esac
-  # the stack pack's test_command, when it is a single plain segment
-  if [ -f "$ROOT/.aod/stack-active.json" ] && command -v jq >/dev/null 2>&1; then
-    tc=$(jq -r '.test_command // empty' "$ROOT/.aod/stack-active.json" 2>/dev/null || true)
-    if [ -n "$tc" ] && [ "$tc" = "$joined" ]; then return 0; fi
-  fi
   return 1
 }
 
-if [ "$INPLACE" -eq 1 ]; then
-  if ! is_runner "$@"; then
+# unconfirmed_ok args... -> 0 when the command runs without the owner's
+# confirmation; else 1 with WHY set. Every unclear case refuses.
+WHY=""
+unconfirmed_ok() {
+  local n=2 f rest cur committed now
+  WHY="not the project's test command or a test runner on one file"
+  is_runner "$@" || return 1
+  if is_test_command "$*"; then return 0; fi
+  if [ "$1" = bash ] && [ "$2" = -n ]; then n=3; fi
+  [ "$#" -eq "$n" ] || return 1
+  f=${!n} # is_runner has passed it through runner_path_ok
+  WHY="the file is not a committed, unchanged regular file"
+  case $1:$f in
+    pytest:@* | pytest:*::*) return 1 ;; # pytest would read another file than the one checked
+  esac
+  [ -f "$ROOT/$f" ] || return 1
+  rest=$f
+  cur=$ROOT
+  while [ -n "$rest" ]; do
+    cur="$cur/${rest%%/*}"
+    case $rest in
+      */*) rest=${rest#*/} ;;
+      *) rest="" ;;
+    esac
+    [ ! -L "$cur" ] || return 1
+  done
+  committed=$(git -C "$ROOT" rev-parse -q --verify "HEAD:$f" 2>/dev/null) || return 1
+  now=$(git -C "$ROOT" hash-object -- "$f" 2>/dev/null) || return 1
+  [ -n "$committed" ] && [ "$committed" = "$now" ]
+}
+
+# Before the scratch copy is made and before anything runs.
+if [ "$CONFIRMED" -eq 0 ]; then
+  unconfirmed_ok "$@" ||
+    die4 "not run: this needs the owner's confirmation ($WHY). After the owner has confirmed the exact command, add --confirmed."
+elif [ "$INPLACE" -eq 1 ]; then
+  is_runner "$@" ||
     die4 "in-place allowed only for test runners (bats <path>, bash <path>.test.sh, bash <path>.bats, bash -n <path>, npm test, pytest [path], make test); use scratch mode"
-  fi
 fi
 
 # ---------------------------------------------------------------- fence

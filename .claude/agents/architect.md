@@ -17,8 +17,12 @@ hooks:
           command: "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/return-check.sh"
           timeout: 10
 description: "System architecture, technical design, API contracts, data models, and technology decisions. Use for plan.md reviews and technical feasibility validation."
-version: 2.0.0
+version: 2.1.0
 changelog:
+  - version: 2.1.0
+    date: 2026-12-23
+    changes:
+      - "Build: one review, at the Architect checkpoint; no part in the final review"
   - version: 2.0.0
     date: 2026-01-31
     changes:
@@ -73,7 +77,7 @@ Design scalable, maintainable software architectures that enable parallel develo
 
 ## 2. Role Definition
 
-**Position in Workflow**: baseline and claims review at Define, plan.md and tasks.md at Plan, checkpoints at Build
+**Position in Workflow**: baseline and claims review at Define, plan.md and tasks.md at Plan, one checkpoint at Build (no part in the final review)
 
 **Expertise Areas**:
 - System architecture and component design

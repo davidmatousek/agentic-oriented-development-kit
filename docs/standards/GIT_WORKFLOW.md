@@ -221,7 +221,7 @@ Examples:
 - [ ] All automated tests pass (CI/CD pipeline)
 - [ ] Code review approved (minimum 1 reviewer)
 - [ ] No breaking API changes (or migration plan documented)
-- [ ] Security scan passes (no vulnerabilities)
+- [ ] Security review passed. For a feature, this is the final review in `/aod.build` by the code-reviewer and, for a security-relevant change, the security-analyst: approved, or overridden by the owner with a written reason. For any other pull request, the code review covers security
 - [ ] Documentation updated (if applicable)
 - [ ] Performance targets met (API <500ms, search <2s)
 

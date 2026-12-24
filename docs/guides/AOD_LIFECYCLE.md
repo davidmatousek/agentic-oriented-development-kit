@@ -33,7 +33,7 @@ With `pr_per_cycle: single`, Document runs on the same feature branch and PR as 
 
 ### Lifecycle with Governance Gates
 
-Governance gates are Triad approval checkpoints that operate **between stages**, not as stages themselves. Gates determine who approves before work advances.
+Governance gates are approval checkpoints, most of them **at stage boundaries**, not stages themselves. Gates determine who approves before work advances.
 
 ```
   DISCOVERY PHASE                          DELIVERY PHASE                               QUALITY PHASE
@@ -52,13 +52,15 @@ Governance gates are Triad approval checkpoints that operate **between stages**,
         v                    v                   v                 v                 v                 v
    +---------+         +---------+     +------------------+  +---------+       +---------+       +---------+
    |  GATE   |         |  GATE   |     |       GATE       |  |  GATE   |       |  GATE   |       |  GATE   |
-   | PM val. |         | PM      |     | PM+Arch+Lead     |  | Arch    |       | DoD     |       | Human   |
-   | (tier-  |         | review  |     | on plan + tasks  |  | check-  |       | check   |       | approval|
-   | depend.)|         | (+Arch) |     |                  |  | points  |       |         |       | per step|
+   | PM val. |         | PM      |     | PM+Arch+Lead     |  | Arch +  |       | DoD     |       | Human   |
+   | (tier-  |         | review  |     | on plan + tasks  |  | final   |       | check   |       | approval|
+   | depend.)|         | (+Arch) |     |                  |  | review  |       |         |       | per step|
    +---------+         +---------+     +------------------+  +---------+       +---------+       +---------+
 ```
 
 (+Arch): the Architect also reviews the PRD for Infrastructure PRDs, and every PRD under the Full tier.
+
+Arch + final review: one Architect checkpoint, then one final review of the branch (see [Build](#4-build-delivery-phase)).
 
 ---
 
@@ -123,13 +125,22 @@ To change the plan later, run `/aod.plan #NNN --revision`. If what the feature d
 
 ### 4. Build (Delivery Phase)
 
-**Purpose**: Execute tasks from the approved task breakdown with architect checkpoints during implementation.
+**Purpose**: Implement the tasks in waves, with one Architect checkpoint and one final review of the branch.
 
 | | |
 |---|---|
 | **Primary Command** | `/aod.build` |
-| **Key Output** | Implemented feature on feature branch |
-| **Governance Gate** | Architect checkpoints during execution |
+| **Key Output** | Implemented feature on feature branch; verdicts and findings in `specs/NNN-*/build-review.md` |
+| **Governance Gate** | One Architect checkpoint, then one final review of the branch |
+
+**The Build gate** has two reviews. Both block, in every tier:
+
+- **Architect checkpoint**: after wave 2, or after a later wave that the plan names with a reason. A build with fewer waves has it after the last one. A plan cannot drop it
+- **Final review**: after the last wave, the code-reviewer reviews the whole branch, whatever files changed: security, fit with spec.md and plan.md, and code quality, including code that is more than the task needs. When the branch has a security-relevant change ([`/aod.build`](../../.claude/commands/aod.build.md) defines it), the security-analyst reviews in the same round, and the more severe verdict counts
+- **After a rejection**: an implementer fixes the findings, and the same reviewers review again. After three CHANGES_REQUESTED verdicts in a row, or a BLOCKED, the owner decides: fix, override with a written reason of at least 20 characters, or stop. An override counts as approved and is recorded with its reason. An autonomous run halts and never overrides
+- **Completion**: Build is complete only when all tasks are done, the checkpoint is approved or overridden, and the final review of the current code is approved or overridden
+
+When a UI file changed, a design check runs before the final review. It is not a gate.
 
 ### 5. Deliver (Delivery Phase)
 
@@ -229,7 +240,7 @@ Gate counts are rows of the Governance Gates table in the constitution.
 
 **Light (5 gates)**: Minimal ceremony. The Discover gate is optional, and Define and Plan have no acceptance pause. The PM still reviews the PRD and spec, and every later gate stays on. For work where speed matters more than risk mitigation.
 
-**Standard (6 gates, default)**: Balanced governance. PM validation at Discover, PM review and an acceptance pause at Define, PM, Architect, and Team-Lead sign-off and an acceptance pause at Plan, Architect checkpoints at Build, DoD at Deliver, human approval at Document. Appropriate for most production work.
+**Standard (6 gates, default)**: Balanced governance. PM validation at Discover, PM review and an acceptance pause at Define, PM, Architect, and Team-Lead sign-off and an acceptance pause at Plan, one Architect checkpoint and one final review at Build, DoD at Deliver, human approval at Document. Appropriate for most production work.
 
 **Full (6 gates)**: Maximum rigor. Everything in Standard plus the Architect claims review at Define for every PRD type. For environments where audit trails and formal approval at every boundary are required.
 
@@ -248,7 +259,8 @@ governance:
 
 - PM review of the PRD and spec applies to **all tiers**
 - PM + Architect + Team-Lead sign-off on `plan.md` and `tasks.md` is the **minimum governance floor** for all tiers
-- DoD check and Architect build checkpoints apply to **all tiers**
+- DoD check applies to **all tiers**
+- The Build gate (one Architect checkpoint and one final review of the branch) applies to **all tiers**
 - Document stage (human approval per step) applies to **all tiers**
 - Tier affects only the Discover and Define gates and the acceptance pauses at Define and Plan
 - Tier is configured per project, not per feature
@@ -261,9 +273,9 @@ Which gates activate at each stage, per tier.
 
 | Tier | Discover | Define | Plan | Build | Deliver | Document |
 |------|----------|--------|------|-------|---------|----------|
-| **Light** | Optional | PM review, no acceptance pause | PM + Architect + Team-Lead review, no acceptance pause | Architect checkpoints | DoD | Human approval |
-| **Standard** | PM validation | PM review and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | Architect checkpoints | DoD | Human approval |
-| **Full** | PM validation | PM review, Architect claims review for every PRD type, and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | Architect checkpoints | DoD | Human approval |
+| **Light** | Optional | PM review, no acceptance pause | PM + Architect + Team-Lead review, no acceptance pause | Architect checkpoint + final review | DoD | Human approval |
+| **Standard** | PM validation | PM review and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | Architect checkpoint + final review | DoD | Human approval |
+| **Full** | PM validation | PM review, Architect claims review for every PRD type, and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | Architect checkpoint + final review | DoD | Human approval |
 
 **Reading the matrix**: at Plan, all three roles review `plan.md` and `tasks.md` together and sign both. "Acceptance pause" means `/aod.define` asks you to accept the scope before planning, and `/aod.plan` asks you to accept the plan before building. Both are recorded decisions, not gates.
 
@@ -278,7 +290,7 @@ Which gates activate at each stage, per tier.
 | `/aod.discover` | Discover | Discovery | Capture idea, ICE score, evidence prompt, PM validation |
 | `/aod.define` | Define | Discovery | Research, then PRD and spec with one review and your acceptance |
 | `/aod.plan` | Plan | Delivery | Opens the branch, then plan and tasks with one review and your acceptance |
-| `/aod.build` | Build | Delivery | Execute tasks with architect checkpoints |
+| `/aod.build` | Build | Delivery | Execute tasks in waves, with one Architect checkpoint and one final review |
 | `/aod.deliver` | Deliver | Delivery | Close feature with DoD check and retrospective |
 | `/aod.document` | Document | Quality | Human-driven code simplification, docstrings, CHANGELOG, API sync |
 
@@ -352,6 +364,7 @@ One directory per feature, for the spec, plan, tasks, research and design artifa
 | `research.md` | Findings behind the PRD and spec (Define), plus Plan research |
 | `plan.md` | Architecture plan (Plan output) |
 | `tasks.md` | Task breakdown (Plan output) |
+| `build-review.md` | Verdicts and findings of the Architect checkpoint and the final review, and any override with its reason (Build output) |
 | `data-model.md` | Entity model and state machine design |
 | `checklists/` | Quality checklists for the feature |
 | `agent-assignments.md` | Task-to-agent mapping (Team-Lead output) |
@@ -462,7 +475,8 @@ A dark-mode feature walked through all 6 stages.
 /aod.build
 ```
 
-- Tasks executed with Architect checkpoints
+- Tasks executed in waves, with one Architect checkpoint
+- Final review of the branch: APPROVED
 - GitHub Issue label updated to `stage:build`
 
 ### Step 5: Deliver
@@ -491,6 +505,6 @@ Feature delivered and documented with full traceability from original idea to sh
 
 ---
 
-**Last Updated**: 2026-12-22
+**Last Updated**: 2026-12-23
 **Maintained By**: Product Manager (lifecycle governance)
 **Source**: Feature 010 -- AOD Lifecycle Formalization (consolidated with former AOD_LIFECYCLE_GUIDE.md on 2026-04-20)

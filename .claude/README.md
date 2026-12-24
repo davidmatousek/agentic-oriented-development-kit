@@ -114,7 +114,7 @@ Skills marked *(internal)* set `user-invocable: false`: they are hidden from the
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| **security** | SAST/SCA security scan — OWASP Top 10 + CVE patterns, audit artifacts, severity gate | Invoked automatically as the Security Scan step (Step 7) of `/aod.build`; run standalone via `/security` for ad-hoc scans |
+| **security** | SAST/SCA security scan — OWASP Top 10 + CVE patterns, audit artifacts, severity gate | Run on demand with `/security`; `/aod.build` does not run it |
 
 ### Thinking & Analysis Skills
 
@@ -138,7 +138,7 @@ The **SDLC Triad** ensures Product-Architecture-Engineering alignment with autom
 |---------|---------|----------------|
 | `/aod.define <topic>` | Create PRD and spec.md: one review, one owner acceptance | PM (+ Architect for Infrastructure PRDs and the Full tier) |
 | `/aod.plan` | Create plan.md and tasks.md from the approved spec: one review, one owner acceptance | PM + Architect + Team-Lead |
-| `/aod.build` | Execute with architect checkpoints | Architect checkpoints at milestones |
+| `/aod.build` | Execute the approved tasks in waves, with one Architect checkpoint and one final review | One Architect checkpoint, then one final review of the branch |
 | `/aod.foundation` | Guided workshop — product vision + design identity | — |
 | `/aod.deliver {NNN}` | Close feature with parallel doc updates | Automatic documentation |
 | `/aod.document` | Code quality review (simplify, docstrings, CHANGELOG) | — |
@@ -156,7 +156,7 @@ The **SDLC Triad** ensures Product-Architecture-Engineering alignment with autom
 
 | Command | Purpose | Governance |
 |---------|---------|-----------|
-| `/security` | SAST/SCA scan — OWASP Top 10 + CVE analysis, audit artifacts, severity gate | Invoked as Step 7 of `/aod.build`; opt-out via `--no-security` |
+| `/security` | SAST/SCA scan — OWASP Top 10 + CVE analysis, audit artifacts, severity gate | Run on demand; `/aod.build` does not run it |
 
 > **Note**: `/security` is implemented as a skill (`.claude/skills/security/`) rather than a command, but is user-invocable as a slash command for standalone ad-hoc scans.
 
@@ -204,7 +204,7 @@ Key outputs: `specs/{NNN}-*/security-scan.md` (human-readable), `.security/scan-
 # 2. Plan — plan.md and tasks.md: one review, one owner acceptance
 /aod.plan #NNN
 
-# 3. Execute implementation with architect checkpoints
+# 3. Execute implementation: one Architect checkpoint, one final review
 /aod.build
 
 # 4. Close feature with documentation updates
@@ -363,14 +363,14 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 2. **Parallel Execution** - Team-lead orchestrates agents working on different files simultaneously
 3. **Constitutional Compliance** - All agents respect `.aod/memory/constitution.md` principles
 4. **Knowledge Capture** - Use KB skills to document patterns, bugs, and architectural decisions
-5. **Quality Gates** - Code-reviewer validates before deployment, architect checkpoints during implementation
+5. **Quality Gates** - In Build, one Architect checkpoint, then one final review of the branch by code-reviewer (plus security-analyst when the branch has a security-relevant change; `/aod.build` defines it)
 
 ---
 
 ## Tips
 
 - **Start with Triad**: Use `/aod.*` commands for all features (automatic governance)
-- **Parallel Orchestration**: Use `/aod.build` for features with architect checkpoints
+- **Parallel Orchestration**: Use `/aod.build` for features: waves, with one Architect checkpoint and one final review
 - **Research First**: Use `web-researcher` agent before implementing with unfamiliar libraries
 - **Review Before Deploy**: Always invoke `code-reviewer` agent in Phase 5 before production deployment
 

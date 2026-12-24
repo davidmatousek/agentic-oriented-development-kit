@@ -957,6 +957,9 @@ The opt-out flag must be:
 The step text uses the Skill tool (not Bash) to invoke the built-in, since built-ins are agent capabilities, not shell commands.
 
 #### Example
+
+The example shows `/aod.build` as it stood after Feature 097, not as it is now: the Security Scan and Code Simplification steps are gone, `--no-security` has no effect, and the design check is not a gate. See the amendments in [ADR-008](../02_ADRs/ADR-008-opt-out-flag-for-default-quality-gates.md) and [ADR-011](../02_ADRs/ADR-011-multi-flag-opt-out-and-step-insertion-pattern.md).
+
 ```markdown
 # In .claude/commands/aod.build.md
 
@@ -1484,7 +1487,7 @@ Read .claude/rules/design-quality.md
 #### Related Patterns
 - [Dual-Surface Injection](#pattern-dual-surface-injection) -- stack pack design supplements are loaded via the same injection mechanism
 - [Convention Contract (STACK.md)](#pattern-convention-contract) -- stack-level design conventions are defined in STACK.md; this pattern governs how they are discovered and prioritized
-- [Built-in Skill Invocation from a Command](#pattern-built-in-skill-invocation-from-a-command) -- the design quality gate in the build pipeline uses the same opt-out flag convention
+- [Built-in Skill Invocation from a Command](#pattern-built-in-skill-invocation-from-a-command) -- the design check in the build pipeline uses the same opt-out flag convention
 
 ---
 
@@ -1558,9 +1561,9 @@ Design quality standards (banned fonts, spacing rules, shadow limits) are codifi
 
 #### Solution
 
-Add a detection layer as a numbered step in the `/aod.build` pipeline (Step 6: Design Quality Gate) that runs grep-based checks on UI files changed on the feature branch. The gate uses simple `grep` / `git diff` commands rather than a dedicated linting tool, keeping the dependency footprint at zero.
+Add a detection layer as a numbered step in the `/aod.build` pipeline (Step 5c: design check) that runs grep-based checks on UI files changed on the feature branch. It is not a gate. It uses simple `grep` / `git diff` commands rather than a dedicated linting tool, keeping the dependency footprint at zero.
 
-The gate runs 4 checks:
+It runs 4 checks:
 
 | Check | Method | Pass Criteria |
 |-------|--------|---------------|
@@ -1569,17 +1572,17 @@ The gate runs 4 checks:
 | Shadow count | Count distinct `--shadow-*` custom property definitions | 5 or fewer levels |
 | Reduced motion | Grep for `motion-safe:` / `motion-reduce:` / `prefers-reduced-motion` | Present if animations exist |
 
-The gate follows the multi-flag opt-out pattern (ADR-011): it runs by default and can be skipped with `--no-design-check`. It only executes when UI files (`.css`, `.jsx`, `.tsx`, `.html`) are present in the branch diff, avoiding false triggers on backend-only changes.
+The check follows the multi-flag opt-out pattern (ADR-011): it runs by default and can be skipped with `--no-design-check`. It only runs when UI files (`/aod.build` Step 5c lists the types) are present in the branch diff, avoiding false triggers on backend-only changes.
 
-Results flow to a user decision point: Pass (proceed), Findings (fix / acknowledge / abort).
+Findings go to the owner: Fix now, Accept or Stop. An autonomous run accepts them.
 
 #### Example
 ```
-# In aod.build Step 6:
+# In aod.build Step 5c:
 
 # Pre-check: any UI files changed?
-git diff --name-only main...HEAD | grep -E '\.(css|jsx|tsx|html)$'
-# No matches -> skip gate, proceed to Step 7
+git diff --name-only main...HEAD | grep -E '\.(html|htm|css|scss|sass|less|jsx|tsx|vue|svelte|astro)$'
+# No matches -> skip the check, proceed to Step 6
 
 # Check 1: Font compliance
 git diff main...HEAD -- '*.css' '*.jsx' '*.tsx' | grep -iE \
@@ -1612,7 +1615,7 @@ done
 - When the build pipeline already has a comprehensive CSS/design validation step
 
 #### Related Patterns
-- [Built-in Skill Invocation from a Command](#pattern-built-in-skill-invocation-from-a-command) -- the design quality gate follows the same opt-out flag convention (`--no-design-check`) documented in this pattern
+- [Built-in Skill Invocation from a Command](#pattern-built-in-skill-invocation-from-a-command) -- the design check follows the same opt-out flag convention (`--no-design-check`) documented in this pattern
 - [Layered Design Context Discovery](#pattern-layered-design-context-discovery) -- the prevention layer (context loading) complements this detection layer; together they form a two-layer enforcement strategy
 
 ---
