@@ -42,7 +42,7 @@
 ### Orchestration & Lifecycle Commands
 
 ```bash
-/aod.run                 # Full lifecycle orchestrator — chains all 6 stages with governance gates
+/aod.run [--autonomous]  # Full lifecycle orchestrator — chains all 6 stages (Discover, Define, Plan, Build, Deliver, Document) with governance gates; --autonomous runs without pausing for your acceptance
 /aod.orchestrate         # Multi-feature wave execution from /aod.blueprint output
 /execute                 # Execute ad-hoc tasks with automatic agent assignment
 /continue                # Generate session handoff file for seamless work resumption

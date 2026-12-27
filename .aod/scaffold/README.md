@@ -211,7 +211,7 @@ Full governance with automatic sign-offs at each stage.
 | `/aod.document` | Code quality review (simplify, docstrings, CHANGELOG) | — |
 | `/aod.clarify` | Resolve spec ambiguities | — |
 | `/aod.analyze` | Cross-artifact consistency check | — |
-| `/aod.run` | Full lifecycle orchestrator (stages 1-5) | All governance gates |
+| `/aod.run` | Full lifecycle orchestrator (all six stages) | All governance gates |
 | `/aod.stack` | Manage stack packs (`use`, `remove`, `list`, `scaffold`) | — |
 
 > **Full command reference**: See [`.claude/rules/commands.md`](.claude/rules/commands.md) for all commands including utility, orchestration, and stack pack commands.

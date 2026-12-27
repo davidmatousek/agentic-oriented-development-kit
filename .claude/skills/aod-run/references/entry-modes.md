@@ -1,27 +1,27 @@
-# Entry Modes Reference (v030)
+# Entry Modes Reference
 <!-- Loaded via Read tool — do not inline into core SKILL.md -->
 
-This reference contains all entry mode handlers for the AOD lifecycle orchestrator: New Idea, Issue, Resume, and Status modes, plus their sub-sections (Artifact Discovery, State File Detection, GitHub Graceful Degradation, Artifact Consistency Validation, Stale State Detection, GitHub Label Validation, Status Fallback).
+This reference contains the entry mode handlers for the AOD lifecycle orchestrator: New Idea, Issue, Resume and Status, plus what they share (State File Detection, Branch Finding, Position, Artifact Discovery, GitHub Graceful Degradation, Artifact Consistency Validation, Stale State Detection, GitHub Label Validation, Status Fallback).
+
+`{NNN}`, `{n}` and "the check" mean what they mean in `SKILL.md`.
 
 ## New Idea Entry
 
 When mode is `idea`, the orchestrator creates a fresh orchestration from a raw idea description.
 
-**Algorithm**:
+1. **Check for existing state file**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`
+   - If it exists: display `"A state file already exists for a previous orchestration. Use --resume to continue it, or delete .aod/run-state.json to start fresh."` and STOP (do not overwrite).
 
-1. **Check for existing state file**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`
-   - If state file exists: Display warning: `"A state file already exists for a previous orchestration. Use --resume to continue it, or delete .aod/run-state.json to start fresh."` Then STOP (do not overwrite).
-
-2. **Read governance tier**: Read `.aod/memory/constitution.md`, extract `governance:` → `tier:` value. Default to `standard` if not found.
+2. **Read governance tier**: Read `.aod/memory/constitution.md`, extract `governance:` → `tier:`. Default to `standard` if not found.
 
 3. **Generate feature metadata**:
-   - `feature_name`: Convert idea text to kebab-case (lowercase, spaces to hyphens, strip non-alphanumeric except hyphens, truncate to 50 chars)
-   - `feature_id`: Will be assigned after Discover stage creates a GitHub Issue (set to `"000"` initially)
-   - `branch`: Will be set after Discover stage determines the branch name (set to `"pending"` initially)
-   - `github_issue`: null initially (assigned by Discover stage)
-   - `idea`: The full idea text as provided by the user
+   - `feature_name`: the idea text in kebab-case (lowercase, spaces to hyphens, strip non-alphanumeric except hyphens, truncate to 50 chars)
+   - `feature_id`: `"000"` until Discover creates a GitHub Issue
+   - `branch`: `"pending"` until Discover determines the branch name
+   - `github_issue`: null until Discover assigns it
+   - `idea`: the full idea text as the user gave it
 
-4. **Create initial state JSON**: Build the state object following Entity 1 schema:
+4. **Create the initial state JSON**. `autonomous_mode` is `true` when `Autonomous: true`, otherwise `false`.
 
 ```json
 {
@@ -34,6 +34,7 @@ When mode is `idea`, the orchestrator creates a fresh orchestration from a raw i
   "started_at": "{current ISO 8601 timestamp}",
   "updated_at": "{current ISO 8601 timestamp}",
   "governance_tier": "{tier from constitution}",
+  "autonomous_mode": {true or false},
   "current_stage": "discover",
   "current_substage": null,
   "session_count": 1,
@@ -41,13 +42,11 @@ When mode is `idea`, the orchestrator creates a fresh orchestration from a raw i
   "stages": {
     "discover": { "status": "pending", "started_at": null, "completed_at": null, "artifacts": [], "governance": null, "substages": null, "error": null },
     "define": { "status": "pending", "started_at": null, "completed_at": null, "artifacts": [], "governance": null, "substages": null, "error": null },
-    "plan": { "status": "pending", "started_at": null, "completed_at": null, "artifacts": [], "governance": null, "substages": { "spec": { "status": "pending", "artifacts": [] }, "project_plan": { "status": "pending", "artifacts": [] }, "tasks": { "status": "pending", "artifacts": [] } }, "error": null },
+    "plan": { "status": "pending", "started_at": null, "completed_at": null, "artifacts": [], "governance": null, "substages": null, "error": null },
     "build": { "status": "pending", "started_at": null, "completed_at": null, "artifacts": [], "governance": null, "substages": null, "error": null },
     "deliver": { "status": "pending", "started_at": null, "completed_at": null, "artifacts": [], "governance": null, "substages": null, "error": null },
     "document": { "status": "pending", "started_at": null, "completed_at": null, "artifacts": [], "governance": null, "substages": null, "error": null }
   },
-  "session_strategy": null,
-  "estimated_sessions": null,
   "build_progress": null,
   "autonomous_decisions": [],
   "error_log": [],
@@ -55,7 +54,12 @@ When mode is `idea`, the orchestrator creates a fresh orchestration from a raw i
 }
 ```
 
-5. **Write state to disk**: Use Bash to create the state file via `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_create '"'"'{json}'"'"''` (using the constructed JSON).
+5. **Write the state to disk**. The JSON goes in on standard input, so that quotes in the idea or a title never reach the shell:
+   ```
+   bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_create "$(cat)"' <<'AOD_STATE_JSON'
+   {json}
+   AOD_STATE_JSON
+   ```
 
 6. **Display initial status**:
 ```
@@ -69,308 +73,280 @@ Stage Map:
   [>] Discover  [ ] Define  [ ] Plan  [ ] Build  [ ] Deliver  [ ] Document
 ```
 
-7. **Proceed to Core Loop**: Fall through to Step 2 (Core State Machine Loop) to begin executing the Discover stage.
+7. **Go on** with `SKILL.md` Step 2: Mode, then the loop, at Discover. A new idea has no position step and no **Found at entry** note.
 
 ## Issue Entry
 
-When mode is `issue`, the orchestrator reads an existing GitHub Issue to determine the current lifecycle stage and creates (or loads) state accordingly.
+When mode is `issue`, the orchestrator finds the feature's branch, loads or creates the state, and finds where the run starts.
 
-**Algorithm**:
+1. **Parse the issue number**: digits only (strip a `#` prefix). `{n}` is that number, `{NNN}` the same padded to three digits.
 
-1. **Parse issue number**: Extract the numeric issue number from the input (strip `#` prefix if present).
+2. **Check for a state file**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`
+   - Exists: follow [State File Detection for Existing Features](#state-file-detection-for-existing-features).
+   - None: go on to step 3.
 
-2. **Check for existing state file**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`
-   - If state file exists: Check if it matches this issue number (see [State File Detection for Existing Features](#state-file-detection-for-existing-features))
-   - If state file does not exist: Continue to step 3
+3. **Read the GitHub Issue**: `gh issue view {n} --json number,title,labels`. If `gh` is unavailable or fails, follow [GitHub Graceful Degradation](#github-graceful-degradation).
 
-3. **Read GitHub Issue**: Use Bash to fetch issue data:
-   ```
-   gh issue view {NNN} --json number,title,labels
-   ```
-   - Extract `number`, `title`, and `labels` array
-   - If `gh` is unavailable or fails: fall back to [GitHub Graceful Degradation](#github-graceful-degradation)
+4. **Read the stage label** (`stage:*`). Only a label for a stage after Plan says where the run starts, and only as [Position](#position) item 3 allows: `stage:build`, `stage:deliver`, `stage:document` (→ Document). `stage:done` → follow Lifecycle Already Complete Detection in `references/error-recovery.md`: display it and STOP, writing no state. Any other label, or none, marks nothing as done: the checks decide.
 
-4. **Extract stage label**: Search the labels array for a label matching `stage:*`:
-   - `stage:discover` → current stage is `define` (see note below)
-   - `stage:define` → current stage is `define`
-   - `stage:plan` → current stage is `plan`
-   - `stage:build` → current stage is `build`
-   - `stage:deliver` → current stage is `deliver`
-   - `stage:done` → lifecycle already complete (display summary and exit)
-   - No `stage:*` label found → default to `define` (see note below)
+5. **Find the branch**: run `bash -c 'ls -d specs/{NNN}-*/ 2>/dev/null'` on the current branch.
+   - A directory name can come from someone else: apply the character rule of [Branch Finding](#branch-finding) item 3 to it before any git command, state write or other use.
+   - One directory: `branch` is its name, even when the title gives another slug. If the current branch is another one, `git checkout {branch}` when it exists (local or remote), else `git checkout -b {branch}`.
+   - Two or more: list them and STOP, writing no state.
+   - None: follow [Branch Finding](#branch-finding).
 
-   When entering via Issue Entry (`/aod.run #NNN`), the Discover stage is **always complete by definition**. The output of Discover IS the GitHub Issue itself. If the issue exists, discover already happened. Therefore:
-   - The minimum starting stage for Issue Entry is `define`
-   - `stage:discover` label on an existing issue means "discover just completed" → start from `define`
-   - No label on an existing issue → assume discover completed → start from `define`
+6. **Read governance tier**: Read `.aod/memory/constitution.md`, extract `governance:` → `tier:`. Default to `standard` if not found.
 
-5. **Infer completed stages**: Based on the detected stage label, mark all prior stages as `completed`:
+7. **Generate feature metadata**:
+   - `feature_id`: `{NNN}`
+   - `feature_name`: the issue title in kebab-case (lowercase, spaces to hyphens, strip non-alphanumeric except hyphens, truncate to 50 chars)
+   - `branch`: from step 5
+   - `github_issue`: `{n}`
+   - `idea`: the issue title
+   - Without a title (no `gh`): `feature_name` is what follows `{NNN}-` in the branch name, or `issue-{n}` when there is no such branch yet, and `idea` is the same.
 
-   | Detected Label | Completed Stages | Starting Stage |
-   |---------------|-----------------|----------------|
-   | `stage:discover` | discover | define |
-   | `stage:define` | discover | define |
-   | `stage:plan` | discover, define | plan |
-   | `stage:build` | discover, define, plan | build |
-   | `stage:deliver` | discover, define, plan, build | deliver |
-   | `stage:document` | discover, define, plan, build, deliver | document |
-   | `stage:done` | all | (lifecycle complete) |
-   | (no label) | discover | define |
+8. **Find the position**: follow [Position](#position).
 
-6. **Discover existing artifacts**: Scan disk for artifacts from completed stages (see [Artifact Discovery](#artifact-discovery)).
+9. **Create the initial state JSON**: the New Idea Entry JSON (its step 4), with these values:
+   - `feature_id`, `feature_name`, `github_issue`, `idea` and `branch` from step 7; `governance_tier` from step 6; `autonomous_mode` `true` when `Autonomous: true`, otherwise `false`.
+   - `discover` is `completed`: the issue exists.
+   - Position Define, Plan or Build: `current_stage` is `define`, and Define, Plan and the later stages are `pending`. The loop completes each stage that passes its check, without a call, and records its acceptance from the file.
+   - Position Deliver or Document (only when both checks pass): `current_stage` is that stage, and the stages before it are `completed`.
+   - A completed stage gets `completed_at` set to now (the original times are not available) and `artifacts` from [Artifact Discovery](#artifact-discovery).
 
-7. **Read governance tier**: Read `.aod/memory/constitution.md`, extract `governance:` → `tier:` value. Default to `standard` if not found.
+10. **Write the state to disk** as New Idea Entry step 5 does. At position Deliver or Document, then record the acceptance of Define and of Plan from the checks (`SKILL.md` [Recording an Acceptance](../SKILL.md#recording-an-acceptance)).
 
-8. **Generate feature metadata**:
-   - `feature_id`: Zero-pad the issue number to 3 digits (e.g., `42` → `"042"`)
-   - `feature_name`: Convert issue title to kebab-case (lowercase, spaces to hyphens, strip non-alphanumeric except hyphens, truncate to 50 chars)
-   - `branch`: run `bash -c 'ls -d specs/{feature_id}-*/ 2>/dev/null'`. One directory: its name, even when the title gives another slug. None: `{feature_id}-{feature_name}` (e.g., `"042-add-dark-mode-toggle"`). Two or more: list them and STOP, writing no state.
-   - `github_issue`: The issue number
-   - `idea`: The issue title
-
-9. **Create initial state JSON**: Build the state object following Entity 1 schema, with completed stages pre-filled:
-
-```json
-{
-  "version": "1.0",
-  "feature_id": "{NNN}",
-  "feature_name": "{kebab-case-title}",
-  "github_issue": {issue_number},
-  "idea": "{issue title}",
-  "branch": "{branch from step 8}",
-  "started_at": "{current ISO 8601 timestamp}",
-  "updated_at": "{current ISO 8601 timestamp}",
-  "governance_tier": "{tier}",
-  "current_stage": "{detected starting stage}",
-  "current_substage": null,
-  "session_count": 1,
-  "intervention_count": 0,
-  "stages": {
-    "discover": { "status": "{completed or pending}", "started_at": null, "completed_at": "{if completed: now, else: null}", "artifacts": ["{discovered artifacts}"], "governance": null, "substages": null, "error": null },
-    "define": { "status": "{completed or pending}", ... },
-    "plan": { "status": "{completed or pending}", ..., "substages": { "spec": {...}, "project_plan": {...}, "tasks": {...} } },
-    "build": { "status": "pending", ... },
-    "deliver": { "status": "pending", ... },
-    "document": { "status": "pending", "started_at": null, "completed_at": null, "artifacts": [], "governance": null, "substages": null, "error": null }
-  },
-  "session_strategy": null,
-  "estimated_sessions": null,
-  "build_progress": null,
-  "autonomous_decisions": [],
-  "error_log": [],
-  "gate_rejections": []
-}
-```
-
-   For completed stages: set `status: "completed"`, populate `artifacts` from disk scan, set timestamps to current time (exact original times are not available).
-
-   For the Plan stage when it's marked completed: also mark all 3 substages (`spec`, `project_plan`, `tasks`) as `completed` with their discovered artifacts.
-
-10. **Write state to disk**: Use Bash to create the state file via `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_create '"'"'{json}'"'"''`
-
-11. **Ensure correct branch**: Check current git branch. If not on the expected feature branch, switch to it:
-    - If branch exists: `git checkout {branch}`
-    - If branch does not exist: `git checkout -b {branch}`
+11. **Check the label**: when the issue has a `stage:*` label other than the one for the starting stage, print both and set the label to the starting stage, without a question:
+    ```
+    Label stage:{label_stage} differs from the run's stage. Setting stage:{starting_stage}.
+    ```
+    `bash -c 'source .aod/scripts/bash/github-lifecycle.sh && aod_gh_update_stage {n} {starting_stage}'`
 
 12. **Display initial status**:
 ```
-AOD ORCHESTRATOR — Resume from Issue #{NNN}
+AOD ORCHESTRATOR — Resume from Issue #{n}
 =============================================
 Feature: {feature_name} (#{github_issue})
 Branch: {branch}
 Governance Tier: {tier}
-Detected Stage: {stage label}
-Starting Stage: {starting_stage}
+Detected Stage: {stage label, or "none"}
+Starting Stage: {position}
 
-Completed: {list of completed stage names}
+Completed: {stages before the starting stage}
 Artifacts Found: {count}
 
 Stage Map:
   {markers per stage}
 ```
 
-13. **Proceed to Core Loop**: Fall through to Step 2 (Core State Machine Loop) to begin executing the starting stage.
-
-## Artifact Discovery
-
-When resuming from a GitHub Issue, the orchestrator scans the disk for existing artifacts to populate the state file. This ensures context from prior stages is available to subsequent stages.
-
-**Scan algorithm**:
-
-1. **Determine feature ID**: Zero-pad the issue number to 3 digits (e.g., `42` → `"042"`).
-
-2. **Scan for each artifact type**:
-
-   | Artifact | Glob Pattern | Stage |
-   |----------|-------------|-------|
-   | PRD | `docs/product/02_PRD/{NNN}-*.md` | define |
-   | Spec | `specs/{NNN}-*/spec.md` | plan (spec substage) |
-   | Plan | `specs/{NNN}-*/plan.md` | plan (project_plan substage) |
-   | Tasks | `specs/{NNN}-*/tasks.md` | plan (tasks substage) |
-   | Agent Assignments | `specs/{NNN}-*/agent-assignments.md` | plan (tasks substage) |
-   | Research | `specs/{NNN}-*/research.md` | define |
-
-3. **Use Glob tool** for each pattern. Record found paths in the corresponding stage's `artifacts` array.
-
-4. **Cross-validate**: If a stage is inferred as completed (from the GitHub label) but its expected artifact is not found on disk, log a warning:
-   ```
-   WARNING: Stage {stage} inferred as complete from GitHub label, but artifact not found: {expected pattern}
-   ```
-   Still mark the stage as completed (trust the GitHub label as authoritative), but note the missing artifact.
-
-5. **Plan substage inference**: If Plan stage is marked completed, check which Plan artifacts exist:
-   - spec.md found → mark `spec` substage as completed
-   - plan.md found → mark `project_plan` substage as completed
-   - tasks.md found → mark `tasks` substage as completed
-   - If some Plan substage artifacts are missing but the overall Plan stage label says complete, warn but trust the label.
+13. **Go on** with `SKILL.md` Step 2: Mode, then the loop.
 
 ## State File Detection for Existing Features
 
-When an issue number is provided and a state file already exists, the orchestrator checks whether the existing state file belongs to this feature.
+Used when an issue number is given and a state file exists.
 
-**Algorithm**:
+1. **Validate, then read the number**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_validate >/dev/null && aod_state_get .github_issue'`. A non-zero exit (a 0-byte or unparsable file included) means the file is corrupted, in every mode: follow Corrupted State File Handling in `references/error-recovery.md`, not item 3. `aod_state_get` alone prints nothing and exits 0 on a 0-byte file.
 
-1. **Read existing state file**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_get .github_issue'`
+2. **Same issue** as `{n}`: no question. Follow [Resume Entry](#resume-entry). First, when `specs/{NNN}-*/` is not on the current branch, follow [Branch Finding](#branch-finding); a branch it finds is the one Resume Entry uses at its branch step.
 
-2. **Compare issue numbers**:
-   - If the state file's `github_issue` matches the provided issue number: offer to resume from the state file instead of re-inferring from GitHub label
-     - Use AskUserQuestion: "A state file already exists for Issue #{NNN}. Resume from state file (recommended) or re-infer from GitHub Issue label?"
-     - Options: "Resume from state file" (recommended), "Re-infer from GitHub"
-     - If user chooses resume: switch to `--resume` flow (see [Resume Entry](#resume-entry))
-     - If user chooses re-infer: delete existing state file, continue with issue entry flow from step 3
-   - If the state file's `github_issue` does NOT match: warn about conflict
-     - Use AskUserQuestion: "A state file exists for a different feature (Issue #{existing}). What would you like to do?"
-     - Options: "Switch to Issue #{NNN} (archive current state)", "Cancel"
-     - If switch: archive current state to `specs/{existing_NNN}-*/run-state.json`, then continue with issue entry
-     - If cancel: exit
+3. **Another issue**: use AskUserQuestion: "A state file exists for a different feature (Issue #{existing}). What would you like to do?"
+   - "Switch to Issue #{n} (archive current state)": [archive and remove the state file](#archive-and-remove-the-state-file), then go on with Issue Entry step 3.
+   - "Cancel": exit.
+
+### Archive and remove the state file
+
+```
+bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_archive "{destination}" && rm .aod/run-state.json'
+```
+
+`{destination}` is `specs/{that feature's NNN}-*/run-state.json`, or `.aod/state/run-state-{that feature's NNN}.json` (ignored by git) when that directory is not on this branch or its name fails the character rule of [Branch Finding](#branch-finding) item 3. Do not create a specs directory for it.
+
+## Branch Finding
+
+For Issue Entry, when `specs/{NNN}-*/` is not on the current branch: the feature may live on its own branch. The dry run and the status display never fetch or switch branches.
+
+1. Fetch the feature's remote branches (offline: go on with what is there):
+   ```
+   git fetch origin '+refs/heads/{NNN}-*:refs/remotes/origin/{NNN}-*'
+   ```
+2. List the candidates, local and remote, one name each:
+   ```
+   bash -c 'source .aod/scripts/bash/aod-config.sh && aod_feature_branch_candidates {NNN}'
+   ```
+3. A name can come from someone else: one with a character outside `A-Z a-z 0-9 . _ / -` is not put into a command. Print it and halt.
+
+| Candidates | Action |
+|---|---|
+| none | With a state file: nothing to do here. Without one, a new feature: `git checkout -b {NNN}-{feature_name}` (`feature_name` as step 7), and `branch` is that name |
+| one, and `git rev-parse --verify --quiet refs/heads/{name}` and `git rev-parse --verify --quiet refs/remotes/origin/{name}` both print a commit, and the two differ | Halt: print `refs/heads/{name}` and `refs/remotes/origin/{name}` differ, and `Compare them with git status, then run /aod.run #{n} again.` |
+| one | `git checkout {name}` (a remote-only branch gets a tracking branch), `branch` is `{name}`, and go on there |
+| two or more | Halt: list them, and `Keep one feature branch, then run /aod.run #{n} again.` |
+
+A halt here writes no new state. When `git checkout` is refused, halt with git's message.
+
+## Position
+
+Where the run starts or resumes. Issue Entry and Resume Entry do this step on the feature's branch, before the loop.
+
+**Discover** is done when the issue exists. With no issue yet (`github_issue` null), the run starts at Discover and the rest of this section is skipped. With an issue and Discover not `completed` in the state, mark Discover `completed` and, when `current_stage` is `discover`, set it to `define`.
+
+**The checks run while the position would be Build or earlier.** After Build has completed (the state's Build is `completed`), they are not run again, and there is no **Found at entry** note. With no state file they always run: a `stage:deliver` or `stage:document` label counts only when both checks pass.
+
+Run both checks, Define first, then Plan, also when Define does not pass:
+
+```
+bash .aod/scripts/bash/run-stage-check.sh define {NNN}
+bash .aod/scripts/bash/run-stage-check.sh plan {NNN}
+```
+
+1. Define's result is not `pass`: start at Define.
+2. Otherwise Plan's result is not `pass`: start at Plan.
+3. Otherwise: Build, Deliver or Document, from the state (resume) or the label (Issue Entry, `stage:build` and later; `stage:document` maps to Document). Build when neither says more.
+
+No label, guess or file that is present marks Define or Plan done: only these checks do.
+
+**Exit 2** from either check is never done: halt as `SKILL.md` [The check](../SKILL.md#the-check) says. With no state file yet, write none, and name `/aod.run #{n}` as the command to go on.
+
+**Result in words**:
+
+| Result | In words |
+|---|---|
+| `no_prd`, `no_spec`, `no_plan`, `no_tasks` | there is no {PRD \| spec.md \| plan.md \| tasks.md} |
+| `blocked` | a sign-off is BLOCKED |
+| `rejected` | a sign-off asks for changes |
+| `not_reviewed` | a sign-off is missing |
+| `missing_signoff` | the PRD needs an Architect sign-off |
+| `not_accepted` | you have not accepted it |
+
+### Found at entry
+
+For Define and for Plan, note **Found at entry** when that stage's check printed `acceptance=none` with a result other than `no_prd`, `no_spec` or `no_plan`: the stage's spec.md or plan.md existed without `owner_acceptance` when the run was entered. The note holds for the rest of the session, and `SKILL.md` [Who Asks at Define and Plan](../SKILL.md#who-asks-at-define-and-plan) reads it. Take it here only: a file that the run writes or revises later in the session never sets it.
+
+### Reopening
+
+With a state file, when the position is Define or Plan and `current_stage` is a later stage, reopen the position's stage: set `current_stage` to it, its status to `in_progress` and its `completed_at` to null. Change nothing else: the later stages keep their statuses and `build_progress` stays, so Build resumes from tasks.md.
+
+```
+bash -c 'source .aod/scripts/bash/run-state.sh && s="$(aod_state_read | jq ".current_stage = \"{stage}\" | .stages.{stage}.status = \"in_progress\" | .stages.{stage}.completed_at = null")" && aod_state_write "$s"'
+```
+
+When the state had that stage as `completed`, print:
+
+```
+{Stage} was marked done in the run state, but {result in words}. Going back to {stage}.
+```
+
+## Artifact Discovery
+
+Scans disk for a feature's artifacts, by the padded issue number `{NNN}`. Use the Glob tool for each pattern.
+
+| Artifact | Glob Pattern | Stage |
+|----------|-------------|-------|
+| PRD | `docs/product/02_PRD/{NNN}-*.md` | define |
+| Spec | `specs/{NNN}-*/spec.md` | define |
+| Research | `specs/{NNN}-*/research.md` | define |
+| Plan | `specs/{NNN}-*/plan.md` | plan |
+| Tasks | `specs/{NNN}-*/tasks.md` | plan |
+| Agent Assignments | `specs/{NNN}-*/agent-assignments.md` | plan |
+
+Record found paths in the `artifacts` array of each stage the state has as `completed`; the loop records them for Define and Plan when it completes those. A file here never completes a stage.
+
+When a stage is completed on the label's word (position Deliver or Document) and its artifact is not on disk, warn:
+
+```
+WARNING: Stage {stage} inferred as complete from GitHub label, but artifact not found: {expected pattern}
+```
 
 ## GitHub Graceful Degradation
 
-When the `gh` CLI is unavailable or fails, the orchestrator falls back to artifact-only detection.
+| Level | Condition | Detection | Behavior |
+|-------|-----------|-----------|----------|
+| 1 | `gh` not installed | `command -v gh` fails | Artifact-only fallback |
+| 2 | `gh` not authenticated | `gh auth status` fails | Artifact-only fallback |
+| 3 | Issue not found | `gh issue view` returns an error | Warn, ask |
 
-**Degradation levels**:
+**Artifact-only fallback** (levels 1 and 2):
 
-| Level | Condition | Detection Method | Behavior |
-|-------|-----------|-----------------|----------|
-| 1 | `gh` not installed | `command -v gh` fails | Fall back to artifact-only scan |
-| 2 | `gh` not authenticated | `gh auth status` fails | Fall back to artifact-only scan |
-| 3 | Issue not found | `gh issue view` returns error | Warn user, offer to create issue or proceed without |
+1. Display `"GitHub CLI unavailable. Falling back to artifact-only detection."`
+2. Skip `gh issue view` and every label step.
+3. Go on with Issue Entry from step 5. There is no label, so [Position](#position) ends at Build at the latest.
+4. In an interactive run, after the position step:
+   - Position Define or Plan: that stage's check does not pass, so the run starts there. Print it; no later stage can be named.
+   - Position Build: use AskUserQuestion: "Based on the stage checks, the current stage appears to be Build. Is this correct?" Options: "Yes, continue from Build", "No, let me specify". The owner can name Deliver or Document; the stages before it are then completed in step 9.
 
-**Artifact-only fallback** (Levels 1 and 2):
-
-1. Display warning: `"GitHub CLI unavailable. Falling back to artifact-only detection."`
-2. Skip the `gh issue view` call
-3. Use the provided issue number to construct the feature ID (zero-pad to 3 digits)
-4. Scan disk for artifacts using the [Artifact Discovery](#artifact-discovery) algorithm
-5. Infer the current stage from the highest-level artifact found:
-   - tasks.md found → infer `build` (Plan complete)
-   - plan.md found → infer `plan` (project_plan substage complete, check for tasks)
-   - spec.md found → infer `plan` (spec substage complete, check for plan)
-   - PRD found → infer `plan` (Define complete, start at Plan:spec)
-   - No artifacts → infer `define` (issue exists = discover complete, start from Define)
-6. Ask user to confirm the inferred stage: "Based on artifacts found, the current stage appears to be {stage}. Is this correct?"
-   - Options: "Yes, continue from {stage}", "No, let me specify"
-   - If user specifies: accept their input as the starting stage
-
-**Level 3 fallback** (Issue not found):
-
-1. Display warning: `"GitHub Issue #{NNN} not found."`
-2. Use AskUserQuestion: "Issue #{NNN} was not found on GitHub. What would you like to do?"
-   - Options: "Scan artifacts and proceed without issue", "Cancel"
-   - If proceed: use artifact-only fallback (same as Level 1/2)
-   - If cancel: exit
+**Level 3** (issue not found): display `"GitHub Issue #{n} not found."` and use AskUserQuestion: "Issue #{n} was not found on GitHub. What would you like to do?"
+- "Scan artifacts and proceed without issue": the artifact-only fallback.
+- "Cancel": exit.
 
 ## Resume Entry
 
-When mode is `resume`, the orchestrator reads the persisted state file from disk, validates it, and continues from the last completed stage boundary.
+When mode is `resume`, or Issue Entry found this feature's state file, the orchestrator loads the state and continues from it.
 
-**Algorithm**:
+An **autonomous** resume (the saved `autonomous_mode` is true, or `Autonomous: true`) asks no resume confirmation: on a stale state it resumes, on missing artifacts it accepts the current state, on a missing branch it continues on the current one. This does not cover the owner's decision at Define or Plan, which `SKILL.md` [Who Asks](../SKILL.md#who-asks-at-define-and-plan) governs.
 
-1. **Check for state file**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`
-   - If state file does NOT exist: Display error and guidance:
-     ```
-     ERROR: No orchestration state file found at .aod/run-state.json
-
-     To start a new orchestration:
-       /aod.run "your feature idea"
-       /aod.run #NNN  (from existing GitHub Issue)
-
-     A state file is created automatically when you start orchestration.
-     ```
-     Then STOP (exit without proceeding).
-
-2. **Read and validate state file**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_validate'`
-   - If validation fails (non-zero exit): the state file is corrupt or has an unrecognized schema. Route to Corrupted State File Handling (see `references/error-recovery.md`) — archive the corrupt file and offer recovery options.
-
-3. **Read full state**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_read'`. Parse the JSON to extract:
-   - `feature_id`, `feature_name`, `github_issue`, `branch`
-   - `current_stage`, `current_substage`
-   - `session_count`
-   - `started_at`, `updated_at`
-   - All stage statuses from `stages` map
-
-4. **Increment session count**: Calculate `new_session_count = session_count + 1`. Update state:
+1. **Check for a state file**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`. If none, display and STOP:
    ```
-   bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_set ".session_count" "{new_session_count}"'
+   ERROR: No orchestration state file found at .aod/run-state.json
+
+   To start a new orchestration:
+     /aod.run "your feature idea"
+     /aod.run #NNN  (from existing GitHub Issue)
+
+   A state file is created automatically when you start orchestration.
    ```
 
-5. **Validate schema version**: Check that `version` is `"1.0"`. If not recognized, warn but attempt to continue (forward-compatible).
+2. **Validate**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_validate'`. A non-zero exit (a 0-byte or unparsable file included) means the file is corrupted: follow Corrupted State File Handling in `references/error-recovery.md`.
 
-6. **Check lifecycle-already-complete**: Check if all 6 stages show `status: "completed"` (see `references/error-recovery.md` for Lifecycle Already Complete Detection). If complete, display summary and STOP — do NOT proceed to the Core Loop or restart any stages.
+3. **Already complete?** `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_get_multi ".stages.discover.status" ".stages.define.status" ".stages.plan.status" ".stages.build.status" ".stages.deliver.status" ".stages.document.status"'`. If all six are `completed`, follow Lifecycle Already Complete Detection in `references/error-recovery.md` and STOP: no write, no loop.
 
-7. **Run artifact consistency validation**: For each stage marked as `completed` in the state, verify its recorded artifacts exist on disk (see [Artifact Consistency Validation](#artifact-consistency-validation)).
+4. **Stale state**: follow [Stale State Detection](#stale-state-detection). It comes before step 5, because every write renews `updated_at`. Keep the `updated_at` read here for step 12.
 
-8. **Run stale state detection**: Check if the state file is stale (see [Stale State Detection](#stale-state-detection)). If stale, ask user confirmation before proceeding.
+5. **Normalize** an older state: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_normalize'`, with `--autonomous` added when `Autonomous: true`. Print the lines it prints. Exit 2 (an empty or unparsable file): follow Corrupted State File Handling in `references/error-recovery.md`. Exit 1: halt with its message.
 
-9. **Run GitHub label validation**: If `gh` is available, verify the GitHub Issue's `stage:*` label matches `current_stage` in the state file (see [GitHub Label Validation on Resume](#github-label-validation-on-resume)).
+6. **Read the state**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_read'`. Take `feature_id`, `feature_name`, `github_issue`, `branch`, `current_stage`, `autonomous_mode`, `session_count`, `build_progress` and the stage statuses.
 
-10. **Re-read governance tier**: Read `.aod/memory/constitution.md`, extract `governance:` → `tier:` value. Default to `standard` if not found. Update state if tier has changed:
-    ```
-    bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_set ".governance_tier" "{tier}"'
-    ```
-    If tier changed from previous value, display: `"Note: Governance tier changed from {old} to {new}. New tier applied going forward."`
+7. **Count the session and re-read the tier**:
+   ```
+   bash -c 'source .aod/scripts/bash/run-state.sh && s="$(aod_state_read | jq ".session_count = ((.session_count | tonumber) + 1)")" && aod_state_write "$s"'
+   ```
+   Read `governance:` → `tier:` from `.aod/memory/constitution.md` (default `standard`). When it differs from `governance_tier`, or the state has none, write it with `aod_state_set ".governance_tier" "{tier}"`; when it differs, display `"Note: Governance tier changed from {old} to {new}. New tier applied going forward."`
 
-11. **Ensure correct branch**: Check current git branch. If not on the expected feature branch:
-    - If branch exists: `git checkout {branch}`
-    - If branch does not exist: warn user: `"Expected branch {branch} not found. Currently on {current_branch}."`
-    - Use AskUserQuestion: "Feature branch {branch} not found. Continue on current branch or create it?"
-      - Options: "Continue on {current_branch}", "Create {branch}"
+8. **Branch**. Skip when `branch` is `pending`. A branch that [Branch Finding](#branch-finding) found in State File Detection replaces `branch`: write it with `aod_state_set ".branch" "{name}"`. Then, when the current branch is another one:
+   - `{branch}` exists (local or remote): `git checkout {branch}`.
+   - Otherwise: warn `"Expected branch {branch} not found. Currently on {current_branch}."` and use AskUserQuestion: "Feature branch {branch} not found. Continue on current branch or create it?" Options: "Continue on {current_branch}", "Create {branch}".
 
-12. **Display resume status**:
+9. **Artifact consistency**: follow [Artifact Consistency Validation](#artifact-consistency-validation).
+
+10. **Position**: follow [Position](#position), its **Found at entry** note and reopening included.
+
+11. **GitHub label**: follow [GitHub Label Validation on Resume](#github-label-validation-on-resume).
+
+12. **Display resume status** (read the state again for `current_stage` and the statuses):
 
 ```
 AOD ORCHESTRATOR — Resuming
 ============================
 Feature: {feature_name} (#{github_issue})
 Branch: {branch}
-Session: {new_session_count} (previous: {old_session_count})
+Session: {session_count} (previous: {session_count - 1})
 Governance Tier: {tier}
-Current Stage: {current_stage}{substage_detail}
-Last Updated: {updated_at}
+Current Stage: {current_stage}
+Last Updated: {updated_at from step 4}
 
-Completed Stages: {list of completed stage names}
-Pending Stages: {list of pending stage names}
+Completed Stages: {list}
+Pending Stages: {list}
 
 Stage Map:
   {markers per stage}
 ```
 
-   **Resume-after-break enhancement**: If `current_stage` is `build` and `build_progress` exists in state (indicating a prior session break), display additional build progress context:
-
+   When `current_stage` is `build` and `build_progress.session_breaks` is not empty, add:
    ```
    Build Progress: Wave {completed_waves}/{total_waves} ({session_breaks count} prior session break(s))
    Resuming from Wave {completed_waves + 1}...
    ```
 
-   When `autonomous_mode == true` in the state file, skip any confirmation prompts and auto-continue directly to the Core Loop. The brief status summary above is sufficient — no user interaction needed.
-
-13. **Proceed to Core Loop**: Fall through to Step 2 (Core State Machine Loop). The current stage from the state file determines where execution resumes.
-
-   - If a stage is `in_progress`, re-execute it from its beginning (idempotent restart). If a stage is `completed`, advance to the next pending stage.
-   - **Build resume-after-break**: When Build is `in_progress`, `aod.build --orchestrated --autonomous` is re-invoked. Build's existing Step 1.6 detects completed waves via `[X]` markers in tasks.md and continues from the next incomplete wave. Post-Build verification (see SKILL.md "After Build completes") then checks task completion and the last `AOD_BUILD_RESULT`:
-     - If still incomplete → another session break (recursive until done)
-     - If all complete, but the result is not `COMPLETE` → the stop in its step 6
-     - If all complete and the result is `COMPLETE` → advance to Deliver
+13. **Go on** with `SKILL.md` Step 2: Mode, then the loop. An `in_progress` stage runs again from its start; a `completed` one advances to the next. Every stage, Build included, is called in the saved mode (`SKILL.md` [Stage Calls](../SKILL.md#stage-calls)). Build continues from the `[X]` markers in tasks.md, and "After Build completes" in `references/error-recovery.md` judges what it returns.
 
 <!-- pr_per_cycle:single -->
 #### Document resume (single mode)
@@ -380,142 +356,88 @@ When the pin is `single` and Document is `failed` or `in_progress` (including `o
 
 ## Artifact Consistency Validation
 
-When resuming, verify that artifacts recorded in the state file for completed stages actually exist on disk. This catches cases where artifacts were manually deleted or moved between sessions.
+Checks that what the state records for finished work is still on disk. It covers Build and later only (`build`, `deliver`, `document`): whether Define and Plan are done comes from the checks in [Position](#position).
 
-**Algorithm** (called by Resume Entry step 7):
+1. For each of those stages with status `completed`, check each entry of its `artifacts` array that is a file path, with Glob (resolve wildcards). `tasks.md (all tasks completed)` means `specs/{NNN}-*/tasks.md`. A URL, a `PR …`, `merge …` or `verify …` entry and `delivery complete` are not files.
 
-1. **Iterate completed stages**: For each stage in the `stages` map where `status == "completed"`:
-
-2. **Check recorded artifacts**: Read the `artifacts` array for that stage. For each artifact path in the array:
-   - Use Glob to check if the file exists at that path
-   - If the path contains a wildcard (e.g., `specs/022-*/spec.md`), use Glob to resolve it
-   - Record whether each artifact was found or missing
-
-3. **Check Plan substage artifacts**: If the Plan stage is completed, also check each substage (`spec`, `project_plan`, `tasks`) and their `artifacts` arrays using the same logic.
-
-4. **Build inconsistency report**: Collect all missing artifacts into a list:
-
+2. Report:
    ```
    Artifact Consistency Check:
-     [OK] specs/022-full-lifecycle-orchestrator/spec.md
-     [OK] specs/022-full-lifecycle-orchestrator/plan.md
-     [MISSING] specs/022-full-lifecycle-orchestrator/tasks.md
+     [OK] specs/022-full-lifecycle-orchestrator/tasks.md
+     [MISSING] docs/CHANGELOG.md
    ```
 
-5. **Handle results**:
+3. **All found**: display `"Artifact consistency check: PASSED ({count} artifacts verified)"` and go on.
 
-   - **All artifacts found**: Display `"Artifact consistency check: PASSED ({count} artifacts verified)"` and continue.
-
-   - **Some artifacts missing**: Display the inconsistency report and use AskUserQuestion:
-     - Question: "Some artifacts for completed stages are missing from disk. How would you like to proceed?"
-     - Options:
-       - "Accept current state (skip missing artifacts)" — Continue with resume, trusting the state file. Missing artifacts may cause issues in subsequent stages.
-       - "Re-run affected stages" — For each stage with missing artifacts, reset its status to `"pending"` in the state file. The orchestrator will re-execute those stages.
-     - If user chooses to accept: log a warning in state `error_log` and continue
-     - If user chooses to re-run: update state for affected stages, write atomically, then continue to Core Loop (which will re-execute from the earliest incomplete stage)
-
-6. **Write any state changes**: If stages were reset, write the updated state atomically via `run-state.sh`.
+4. **Some missing**: use AskUserQuestion: "Some artifacts for completed stages are missing from disk. How would you like to proceed?"
+   - "Accept current state (skip missing artifacts)": trust the state. Append an `artifact_missing` entry to `error_log` (`SKILL.md` [Error Logging](../SKILL.md#error-logging)) and go on. Missing artifacts may cause issues later.
+   - "Re-run affected stages": set each affected stage to `pending` with `completed_at` null, set `current_stage` to the earliest of them, and write the state atomically with `aod_state_write`. The loop runs them again.
 
 ## Stale State Detection
 
-Detect when the state file has not been updated for more than 7 days. This catches situations where a developer started an orchestration, left it for a while, and is now resuming with potentially outdated context.
+A state not updated for more than 7 days may describe outdated context. The check writes nothing; the "No, start fresh" option archives and deletes the state file.
 
-**Algorithm** (called by Resume Entry step 8):
+```
+bash -c 'source .aod/scripts/bash/run-state.sh && if aod_state_is_stale; then echo 0; else echo $?; fi'
+```
 
-1. **Check staleness**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_is_stale && echo "STALE" || echo "FRESH"'`
-   - The `aod_state_is_stale` function compares `updated_at` against current time with a 7-day (604800 second) threshold
-   - Exit code 0 = stale, exit code 1 = fresh, exit code 2 = error (no timestamp)
+| Output | Meaning | Action |
+|---|---|---|
+| `1` | Fresh | Go on |
+| `2` | No readable timestamp | Display `"WARNING: Could not determine state file age. Continuing without the staleness check."` and go on |
+| `0` | Stale. The function prints the age in days on stderr | Warn and ask, below |
 
-2. **Handle results**:
+```
+WARNING: Orchestration state is {N} days old (last updated: {updated_at}).
 
-   - **FRESH**: No action needed. Continue with resume flow.
+This may indicate:
+  - The feature was paused and context has changed
+  - Artifacts may have been modified outside the orchestrator
+  - GitHub Issue labels may be out of sync
 
-   - **STALE**: Read the `updated_at` timestamp from state. Calculate the age in days. Display a staleness warning:
-     ```
-     WARNING: Orchestration state is {N} days old (last updated: {updated_at}).
+Current stage: {current_stage}
+Feature: {feature_name} (#{github_issue})
+```
 
-     This may indicate:
-       - The feature was paused and context has changed
-       - Artifacts may have been modified outside the orchestrator
-       - GitHub Issue labels may be out of sync
-
-     Current stage: {current_stage}
-     Feature: {feature_name} (#{github_issue})
-     ```
-
-     Use AskUserQuestion:
-     - Question: "The orchestration state is {N} days old. Do you want to continue from where you left off?"
-     - Options:
-       - "Yes, resume from {current_stage}" — Continue with resume flow as normal
-       - "No, start fresh" — Archive the current state file to `specs/{NNN}-*/run-state.json`, delete `.aod/run-state.json`, and display guidance for starting a new orchestration. Then STOP.
-
-   - **ERROR**: Display `"WARNING: Could not determine state file age (missing updated_at timestamp). Proceeding with caution."` Continue with resume flow.
-
-3. **No state modification**: This check is read-only. It does not modify the state file. The session count increment has already been written by the Resume Entry step 4.
+Use AskUserQuestion: "The orchestration state is {N} days old. Do you want to continue from where you left off?"
+- "Yes, resume from {current_stage}": go on.
+- "No, start fresh": [archive and remove the state file](#archive-and-remove-the-state-file), display how to start a new orchestration, and STOP.
 
 ## GitHub Label Validation on Resume
 
-When resuming with a GitHub Issue number in state, verify that the issue's `stage:*` label matches the `current_stage` recorded in the state file. This catches cases where someone manually moved the issue label or another process updated it.
+The state and the files decide the stage; the label follows. There is no question. Resume Entry calls this after the position step.
 
-**Algorithm** (called by Resume Entry step 8):
+1. Skip when `github_issue` is null. When `gh` is missing (`command -v gh`) or not authenticated (`gh auth status`), print `"GitHub CLI unavailable. Skipping label validation."` or `"GitHub CLI not authenticated. Skipping label validation."` and go on.
 
-1. **Check prerequisites**:
-   - Read `github_issue` from state. If null, skip this check entirely (no GitHub Issue to validate against).
-   - Check if `gh` CLI is available: `command -v gh >/dev/null 2>&1`. If not available, skip with message: `"GitHub CLI unavailable. Skipping label validation."` and continue.
-   - Check if `gh` is authenticated: `gh auth status >/dev/null 2>&1`. If not authenticated, skip with message: `"GitHub CLI not authenticated. Skipping label validation."` and continue.
-
-2. **Read GitHub Issue label**: Use Bash to fetch the issue's labels:
+2. Read the label:
    ```
-   gh issue view {github_issue} --json labels --jq '.labels[].name' 2>/dev/null
+   gh issue view {github_issue} --json labels --jq '.labels[].name'
    ```
-   - Search the output for a line matching `stage:*`
-   - Extract the stage name (e.g., `stage:build` → `build`)
-   - If no `stage:*` label found: skip validation with message: `"No stage label found on Issue #{github_issue}. Skipping label validation."`
+   If that fails, print `"Could not read Issue #{github_issue}. Skipping label validation."`. With no `stage:*` line, print `"No stage label found on Issue #{github_issue}. Skipping label validation."`. Go on in both cases.
 
-3. **Compare with state file**: Compare the GitHub label's stage with `current_stage` from the state file.
-
-4. **Handle results**:
-
-   - **Match**: Display `"GitHub label validation: PASSED (Issue #{github_issue} label matches state: stage:{current_stage})"` and continue.
-
-   - **Mismatch**: Display the discrepancy:
+3. Compare the label with `current_stage`.
+   - **Match**: display `"GitHub label validation: PASSED (Issue #{github_issue} label matches state: stage:{current_stage})"`.
+   - **Mismatch**: print the difference and set the label to the state's stage:
      ```
      WARNING: GitHub Issue label does not match orchestration state.
 
        State file: current_stage = {current_stage}
-       GitHub Issue #{github_issue}: label = stage:{github_label_stage}
+       GitHub Issue #{github_issue}: label = stage:{label_stage}
 
-     This may indicate:
-       - Someone manually updated the issue label
-       - Another process advanced the lifecycle
-       - The state file is from a different session
+     Setting the label to stage:{current_stage}.
      ```
-
-     When `current_stage` is `define` or `plan` because of an owner's stop at acceptance, the recommended choice is "Use state file".
-
-     Use AskUserQuestion:
-     - Question: "The state file says '{current_stage}' but GitHub says 'stage:{github_label_stage}'. Which source of truth should we use?"
-     - Options:
-       - "Use state file ({current_stage})" — Trust the local state file. Update the GitHub label to match: `bash -c 'source .aod/scripts/bash/github-lifecycle.sh && aod_gh_update_stage {github_issue} {current_stage}'`
-       - "Use GitHub label ({github_label_stage})" — Trust GitHub. Update the state file: reset stages as needed (mark stages before the GitHub label as completed, reset the current and later stages). This is similar to the Issue Entry flow's stage inference logic. Write updated state atomically.
-
-   - **Error reading GitHub**: If `gh issue view` fails for any reason, skip with message: `"Could not read Issue #{github_issue}. Skipping label validation."` and continue.
-
-5. **Write any state changes**: If the user chose to trust GitHub, write the updated state atomically via `run-state.sh`. If a GitHub label was updated, the `github-lifecycle.sh` function handles that.
+     `bash -c 'source .aod/scripts/bash/github-lifecycle.sh && aod_gh_update_stage {github_issue} {current_stage}'`
 
 ## Status Entry
 
-When mode is `status`, the orchestrator displays the current orchestration state in read-only mode, then exits. It must not modify the state file or any artifacts.
+When mode is `status`, display where the orchestration stands, then exit. It only reads: no write to the state (no `aod_state_normalize`), no label update, no branch switch, no stage command, no loop.
 
-**Algorithm**:
+1. **Parse the optional issue number** (`--status #NNN`).
 
-1. **Parse optional issue number**: Check if an issue number was provided along with `--status` (e.g., `--status #NNN`). If yes, store it as `status_issue_number`.
-
-2. **Check for state file**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`
-
-   - If state file exists: proceed to step 3 (display from state file)
-   - If state file does NOT exist AND `status_issue_number` is set: proceed to [Status Fallback (No State File)](#status-fallback-no-state-file)
-   - If state file does NOT exist AND no issue number: display message and exit:
+2. **Check for a state file**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`
+   - Exists: go on to step 3.
+   - None, with a number: [Status Fallback (No State File)](#status-fallback-no-state-file).
+   - None, without a number: display and STOP:
      ```
      No active orchestration found.
 
@@ -526,21 +448,27 @@ When mode is `status`, the orchestrator displays the current orchestration state
        /aod.run "your feature idea"
        /aod.run #NNN
      ```
-     Then STOP (exit without proceeding).
 
-3. **Read state file** (read-only): Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_read'`. Parse the JSON to extract all fields.
+3. **Read the state**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_read'`. If it cannot be read, or prints nothing (a 0-byte file), display `"State file corrupted. Run /aod.run --resume to recover it."` and STOP. Ignore `current_substage`.
 
-4. **Build stage map**: For each stage, determine its display marker using the same logic as Stage Map Display (in core SKILL.md):
-   - `completed` → `[x]`, `in_progress` → `[>]`, `pending` → `[ ]`, `failed` → `[!]`
-   - For Plan stage: append substage in parentheses if in progress
+4. **Position**: run the checks as [Position](#position) says, without its writes and without its note. They do not run with no issue yet, or once Build is `completed`. When they run and `specs/{NNN}-*/` is not on the current branch, print `Note: specs/{NNN}-*/ is not on this branch; switch to {branch} for an accurate stage.`
 
-5. **Determine next action**: Based on `current_stage` and its status:
-   - If `in_progress`: "Continue {stage_name}" (or "Continue Plan: {substage}" for Plan)
-   - If `completed` and next stage exists: "Start {next_stage_name}"
-   - If all completed: "Lifecycle complete (6/6)"
-   - If `failed`: "Retry {stage_name} (resolve blocker first)"
+5. **Mode**: `autonomous (saved)` when `autonomous_mode` is true, otherwise `interactive`.
 
-6. **Display status report**:
+6. **Acceptances**: `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_lifecycle_summary'`; take `define_acceptance` and `plan_acceptance` as printed (`none` when there is no record).
+
+7. **Stage map**, the six stages with markers as in `SKILL.md` [Stage Map](../SKILL.md#stage-map). Where the checks ran, Define and Plan are `[x]` on `pass`; otherwise `[>]` for the stage the position names and `[ ]` for the other.
+
+8. **Next action**, first match:
+   - A check exited 2: `Fix {what its stderr names}: the {stage} check could not decide`
+   - Define or Plan has a recorded Stop (`stopped`) and its check does not print `acceptance=accepted`: `Your {scope | plan} decision: /aod.run --resume asks for it`
+   - Define or Plan is the position: `{Define | Plan}: {result in words}; /aod.run --resume goes on there`. For `missing_signoff`: `Next: /aod.define #{n} --revision, then /aod.run --resume`
+   - All six completed: `Lifecycle complete (6/6)`
+   - The current stage (after Define and Plan, the position's) is `failed`: `Retry {stage_name} (resolve blocker first)`
+   - `in_progress`: `Continue {stage_name}`
+   - Otherwise: `Start {stage_name}`
+
+9. **Display and STOP**:
 
 ```
 AOD ORCHESTRATOR — Status
@@ -548,18 +476,22 @@ AOD ORCHESTRATOR — Status
 Feature: {feature_name} (#{github_issue})
 Branch: {branch}
 Governance Tier: {governance_tier}
+Mode: {mode}
 Session Count: {session_count}
 Last Updated: {updated_at}
 
 Stage Map:
-  {stage markers}
+  {six stage markers}
 
-Current Stage: {current_stage}{substage_detail}
-Status: {current_stage_status}
+Current Stage: {position, or current_stage when the checks did not run}
 Next Action: {next_action}
 
-Completed: {list of completed stage names, or "none"}
-Pending: {list of pending stage names, or "none"}
+Completed: {list, or "none"}
+Pending: {list, or "none"}
+
+Acceptances (not sign-offs):
+  Define: {define_acceptance}
+  Plan:   {plan_acceptance}
 
 Governance Gates:
   {for each stage with governance: stage — reviewer: status}
@@ -567,52 +499,36 @@ Governance Gates:
 Rejections: {gate_rejections count} total ({intervention_count} interventions)
 ```
 
-7. **Exit**: STOP immediately after display. Do NOT modify state, invoke any skills, or enter the Core Loop.
-
 ## Status Fallback (No State File)
 
-When `--status` is invoked with an issue number but no state file exists, infer status from GitHub Issue labels and on-disk artifacts.
+For `--status #NNN` with no state file. It finds the position and writes nothing.
 
-**Algorithm**:
+1. **Read the issue**, when `command -v gh && gh auth status` succeeds: `gh issue view {n} --json number,title,labels`. Not found: display `"Issue #{n} not found on GitHub."` and STOP. Without `gh`, display `"GitHub CLI unavailable. Falling back to artifact-only detection."`
 
-1. **Check GitHub CLI availability**: Run `command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1`
-   - If `gh` is available and authenticated: proceed to step 2
-   - If `gh` is unavailable or not authenticated:
-     - Display: `"GitHub CLI unavailable. Falling back to artifact-only detection."`
-     - Skip to step 3 (artifact-only scan)
+2. **Position**: `stage:done` means the lifecycle is complete. Otherwise follow [Position](#position) without a state file, without its writes and without its note. When the checks run and `specs/{NNN}-*/` is not on the current branch, print `Note: specs/{NNN}-*/ is not on this branch; the checks cannot see files that are on the feature branch.`
 
-2. **Read GitHub Issue**: Use Bash to fetch issue data:
-   ```
-   gh issue view {NNN} --json number,title,labels
-   ```
-   - Extract `number`, `title`, and `labels` array
-   - Search labels for `stage:*` to determine current stage
-   - If issue not found: display `"Issue #{NNN} not found on GitHub."` and STOP
+3. **Artifacts**: run [Artifact Discovery](#artifact-discovery) to list what is on disk.
 
-3. **Scan on-disk artifacts**: Use the same Artifact Discovery logic (zero-pad issue number, scan for PRD/spec/plan/tasks using Glob).
-
-4. **Infer stage from artifacts** (if GitHub label not available):
-   - tasks.md found → infer `build` (Plan complete)
-   - plan.md found → infer `plan` (project_plan substage)
-   - spec.md found → infer `plan` (spec substage)
-   - PRD found → infer `plan` (Define complete)
-   - No artifacts → infer `define` (issue exists = discover complete)
-
-5. **Display inferred status**:
+4. **Display and STOP**:
 
 ```
 AOD ORCHESTRATOR — Inferred Status (no state file)
 ====================================================
-Issue: #{NNN} — {title or "unknown"}
-Detected Stage: {stage from label or artifact inference}
-Source: {GitHub label | artifact scan}
+Issue: #{n} — {title or "unknown"}
+Label: {stage:* or "none"}
+Detected Stage: {position, or "complete"}
+Source: {stage checks | GitHub label}
+Mode: none saved (a new run is interactive unless you give --autonomous)
+
+Stage Map:
+  {six stage markers: [x] before the detected stage, [>] at it, [ ] after it}
+
+Acceptances (not sign-offs), from the files:
+  Define: {acceptance from the Define check, or "not checked"}
+  Plan:   {acceptance from the Plan check, or "not checked"}
+
+Next Action: {Define or Plan: result in words; otherwise "Start {stage}"}; /aod.run #{n}
 
 Artifacts Found:
-  {list of found artifact paths, or "none"}
-
-Note: No state file exists for this feature.
-      This status is inferred from {source}. To start orchestration:
-        /aod.run #{NNN}
+  {list of found paths, or "none"}
 ```
-
-6. **Exit**: STOP immediately. Do NOT create a state file or modify anything.

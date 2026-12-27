@@ -149,7 +149,7 @@ Once the PRD and spec.md are approved, the owner accepts the scope, requests cha
 | **Standard** (default) | 6 | PM review and acceptance pause | PM + Architect + Team-Lead review and acceptance pause |
 | **Full** | 6 | Standard plus the architect claims review for every PRD type | As Standard |
 
-Gate counts are rows of the Governance Gates table in the constitution. Infrastructure PRDs get the architect claims review in every tier. Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner when it resumes at Define with spec.md already written but not yet accepted, and when it is at Plan and finds plan.md and tasks.md approved but not yet accepted, because the owner may have chosen Stop earlier. Under the Light tier the acceptance is still recorded without asking.
+Gate counts are rows of the Governance Gates table in the constitution. Infrastructure PRDs get the architect claims review in every tier. Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner at Define or Plan when the owner stopped there and has not accepted since (an automatic acceptance does not count), or when a resumed or restarted run finds that stage's spec.md or plan.md without an acceptance; under the Light tier it asks only after such a stop.
 
 ---
 

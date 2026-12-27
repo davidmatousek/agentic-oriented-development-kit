@@ -1,390 +1,175 @@
-# Dry-Run Entry Reference (v030)
+# Dry-Run Entry Reference
 <!-- Loaded via Read tool — do not inline into core SKILL.md -->
 
-This reference contains the complete dry-run entry handler for the AOD lifecycle orchestrator. When `DryRun == true` is received from the command file, this handler performs **read-only detection and planning**, then displays a preview of what the orchestrator would do — without executing any stages, writing state, creating branches, or updating GitHub labels.
+The `--dry-run` preview of `/aod.run`: what a real run would do first, and what it would run after that.
 
 ## Dry-Run Entry
 
-**Algorithm overview**:
-1. Parse the DryRun context (extract sub-mode) — step (a)
-2. Run detection phase for the sub-mode (read-only) — step (b)
-3. Build planned execution sequence — step (c)
-4. Build governance gate predictions — step (d)
-5. Build artifact predictions — step (e)
-6. Handle edge cases (inline in step b, see reference) — step (f)
-7. Display preview output — step (g)
-8. Exit immediately — step (h)
+**The preview only reads.** It writes no file and no state: no `aod_state_create`, `aod_state_write`, `aod_state_set`, `aod_state_append`, `aod_state_normalize`, `aod_state_record_acceptance` or `aod_pr_mode`. It runs no `git fetch` or `git checkout`, changes no label, does not run `backlog-regenerate.sh`, and makes no Skill call.
 
-**Sub-mode dispatch**: The original `Mode` value determines which detection logic to run:
+Inputs: `Mode` (`idea`, `issue` or `resume`), `Issue`, `Idea`, `Autonomous`, and `DryRun == true`. `{NNN}` is the issue number padded to three digits, `{n}` the same number unpadded.
 
-| Sub-mode | Detection Logic | Reference |
-|----------|----------------|-----------|
-| `issue` | Issue Entry steps 1, 3-8 (read-only, skipping step 2 and 9+) | See `references/entry-modes.md` Issue Entry |
-| `idea` | New Idea Entry steps 2-3 (read-only) | See `references/entry-modes.md` New Idea Entry |
-| `resume` | Resume Entry steps 1-3 (read-only) | See `references/entry-modes.md` Resume Entry |
+### Step (a): State and Run Mode
 
----
+`bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo exists || echo none'`
 
-### Step (a): Parse DryRun Context
+- **`idea`**: with a state file, a real run stops with `A state file already exists for a previous orchestration.` Show that as the outcome.
+- **`resume`, no state file**: print the text below and exit.
+  ```
+  No active orchestration found.
 
-Extract from the invocation context:
-- `DryRun`: Confirm `true`
-- `Mode`: The underlying mode — `idea`, `issue`, or `resume`
-- `Issue`: The issue number (if mode is `issue`)
-- `Idea`: The idea text (if mode is `idea`)
+  No state file exists at .aod/run-state.json.
+  There is nothing to resume.
 
-Store these as the working variables for subsequent steps.
+  To start a new orchestration:
+    /aod.run "your feature idea"
+    /aod.run #NNN  (from existing GitHub Issue)
+  ```
+- **`resume` or `issue`, with a state file**: run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_validate'`. When it fails, a 0-byte file included, display this and exit:
+  ```
+  State file corrupted. In a real run, recovery would be offered.
+  {the output of aod_state_validate}
+  ```
+  Otherwise read it with `aod_state_read`. In `issue` mode it is this feature's state only when its `github_issue` is `{n}`. For another number, note `A state file for #{other} exists. A real run would ask before replacing it.` and use nothing else from it.
 
----
+**Run mode**, resolved as a real run would:
 
-### Step (b): Run Detection Phase (Issue Sub-mode)
+| State | Line |
+|---|---|
+| No state for this feature, `Autonomous: true` | `Mode: autonomous (--autonomous)` |
+| This feature's state, `autonomous_mode` true | `Mode: autonomous (saved)` |
+| This feature's state, `autonomous_mode` false or absent, `Autonomous: true` | `Mode: autonomous (--autonomous)` |
+| Otherwise | `Mode: interactive` |
 
-When sub-mode is `issue`, run the **same detection logic as Issue Entry steps 1, 3-8** (read-only, skipping step 2 and steps 9+) but suppress all write operations. Specifically:
+**Staleness** (this feature's state only): `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_is_stale && echo 0 || echo $?'`. `0` is stale: print `WARNING: Orchestration state is {N} days old (last updated: {updated_at}). A real run would ask whether to continue or start fresh.` `1` is fresh. `2` means the age is unknown: print `Staleness could not be checked.`
 
-1. **Parse issue number**: Extract the numeric issue number from `Issue` (strip `#` prefix if present).
+### Step (b): Tier, Issue and Branch
 
-2. **Read GitHub Issue** (read-only): Use Bash to fetch issue data:
-   ```
-   gh issue view {NNN} --json number,title,labels
-   ```
-   - Extract `number`, `title`, and `labels` array
-   - If `gh` is unavailable: display `"GitHub CLI unavailable. Stage detection based on artifact scan only."` and fall back to artifact-only detection — skip steps 3-4 (label/stage inference), proceed directly to step 5 (artifact scan) to classify stages from disk. Set `feature_name` to `"unknown"`. See [Edge Case: gh CLI Unavailable](#edge-case-gh-cli-unavailable-issue-sub-mode) for full procedure.
-   - If issue not found (gh returns error): display `"Issue #{NNN} not found on GitHub."` and **EXIT immediately** (do not proceed to steps c-h, do not create state). See [Edge Case: GitHub Issue Not Found](#edge-case-github-issue-not-found-issue-sub-mode).
+**Tier**: the `governance:` → `tier:` value in `.aod/memory/constitution.md`, which a real run stores as `governance_tier` when it enters. Without one it is `standard` (default).
 
-3. **Extract stage label**: Search the labels array for `stage:*`:
-   - Map to current stage using the same table as Issue Entry step 4
-   - `stage:done` → display "Lifecycle already complete" and EXIT
-   - No `stage:*` label → default to `discover`
+**`idea`**, or a state with no `github_issue` (Discover not done): there is no number yet. `feature_name` is the idea in kebab-case (at most 50 characters), the branch is `pending`. Skip the rest of this step.
 
-4. **Infer completed stages**: Using the same table as Issue Entry step 5, mark prior stages as completed based on the detected label.
+**`issue`** without this feature's state: `gh issue view {n} --json number,title,labels`.
 
-5. **Discover existing artifacts**: Scan disk using the Artifact Discovery algorithm (Glob only — read-only). See `references/entry-modes.md` for the Artifact Discovery section.
+- `gh` missing or not authenticated: print `GitHub CLI unavailable. Stage detection uses the files only.` `feature_name` is `unknown`, the label `unavailable (gh CLI not found)`.
+- No such issue: print `Issue #{NNN} not found on GitHub.` and exit.
+- `stage:done`: print `Lifecycle already complete` and exit.
+- Otherwise keep the `stage:*` label, and `feature_name` is the title in kebab-case.
 
-6. **Read governance tier**: Read `.aod/memory/constitution.md`, extract `governance:` → `tier:` value. Default to `standard` if not found.
+**Branch**: this feature's state names it. Otherwise `bash -c 'ls -d specs/{NNN}-*/ 2>/dev/null'`:
 
-7. **Generate feature metadata** (in-memory only — NOT written to disk):
-   - `feature_id`: Zero-pad issue number to 3 digits
-   - `feature_name`: Convert issue title to kebab-case
-   - `branch`: the Issue Entry step 8 rule: the name of the single `specs/{feature_id}-*/` directory; `{feature_id}-{feature_name}` when there is none; with two or more, list them and EXIT
-   - `github_issue`: The issue number
+- One directory: its name. Two or more: list them and exit. A name with a character outside `A-Z a-z 0-9 . _ / -` is printed, and a real run halts.
+- None: `bash -c 'source .aod/scripts/bash/aod-config.sh && aod_feature_branch_candidates {NNN}'` (no fetch, so a branch never fetched is not seen). No name: `{NNN}-{feature_name}`, new. One name: that branch. When its local and `origin` refs differ, a real run halts: name both. Two or more: a real run halts: list them.
 
-**What is NOT done** (mutations suppressed):
-- Do NOT create or write `.aod/run-state.json`
-- Do NOT create or switch git branches
-- Do NOT update GitHub Issue labels
-- Do NOT run `backlog-regenerate.sh`
-- Do NOT invoke any stage skills
+When the branch exists and is not the current one, print `A real run switches to {branch} first. Define and Plan below were read from {current branch}; check out {branch} and preview again for exact results.`
 
----
+### Step (c): Position and Actions
 
-### Step (b): Run Detection Phase (Idea Sub-mode)
+In the order Discover, Define, Plan, Build, Deliver, Document, each stage is `EXECUTE` or `SKIP (done)`.
 
-When sub-mode is `idea`, run the **same detection logic as New Idea Entry steps 2-3** but suppress all write operations. Since an idea starts from scratch, all stages will execute.
+- **No issue number**: all six are `EXECUTE`. Run no check.
+- **Discover**: `SKIP (done)`, because the issue exists.
+- **Build, Deliver, Document**: `SKIP (done)` when this feature's state marks the stage `completed` or, without such a state, both checks pass and the label is later than the stage (`stage:deliver` is past Build, `stage:document` past Build and Deliver). Otherwise `EXECUTE`. All six done: print `Lifecycle already complete` and exit.
+- **Define and Plan, when this feature's state marks Build `completed`**: `SKIP (done)`, with no check.
+- **Define and Plan otherwise**: decided by the check alone, never by a label, a state status or a file being there.
 
-1. **Read governance tier**: Read `.aod/memory/constitution.md`, extract `governance:` → `tier:` value. Default to `standard` if not found.
-
-2. **Generate feature metadata** (in-memory only — NOT written to disk):
-   - `feature_name`: Convert idea text to kebab-case (lowercase, spaces to hyphens, strip non-alphanumeric except hyphens, truncate to 50 chars)
-   - `feature_id`: `"000"` (not yet assigned — would be assigned after Discover creates a GitHub Issue)
-   - `branch`: `"pending"` (not yet assigned)
-   - `github_issue`: null
-   - `idea`: The full idea text as provided
-
-3. **Mark all stages as pending**: No stages are completed, no artifacts exist. All 7 stage/substage entries will be classified as `EXECUTE` in step (c).
-
-**What is NOT done** (mutations suppressed):
-- Do NOT check for existing state file (irrelevant for preview)
-- Do NOT create `.aod/run-state.json`
-- Do NOT create git branches
-- Do NOT invoke any stage skills
-
----
-
-### Step (b): Run Detection Phase (Resume Sub-mode)
-
-When sub-mode is `resume`, run the **same detection logic as Resume Entry steps 1-3** but suppress all write operations. Read state to determine remaining stages.
-
-1. **Check for state file**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_exists && echo "exists" || echo "none"'`
-   - If state file does NOT exist: display error and exit (see [No State File Error](#no-state-file-error) below)
-
-2. **Validate state file**: Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_validate'`
-   - If validation fails: display `"State file corrupted. In a real run, recovery would be offered."` along with the validation error output, then **EXIT immediately** (do not perform recovery — that would be a mutation). See [Edge Case: Corrupted State File](#edge-case-corrupted-state-file-resume-sub-mode).
-
-3. **Read full state** (read-only): Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_read'`. Parse the JSON to extract:
-   - `feature_id`, `feature_name`, `github_issue`, `branch`
-   - `current_stage`, `current_substage`
-   - `session_count`, `updated_at`
-   - All stage statuses from `stages` map
-
-4. **Read governance tier**: Read `.aod/memory/constitution.md`, extract `governance:` → `tier:` value. Default to `standard` if not found.
-
-5. **Classify stages from state**: For each stage in the `stages` map:
-   - If `status == "completed"` → mark as `SKIP (already completed)` for step (c)
-   - If `status == "in_progress"` → mark as `EXECUTE` (will re-execute from beginning)
-   - If `status == "pending"` → mark as `EXECUTE`
-   - For Plan substages: check each substage's status individually
-
-6. **Check staleness** (read-only): Use Bash to run `bash -c 'source .aod/scripts/bash/run-state.sh && aod_state_is_stale && echo "STALE" || echo "FRESH"'`
-   - If `STALE`: Read `updated_at` from state, calculate age in days. Store staleness warning for display in step (g):
-     ```
-     WARNING: Orchestration state is {N} days old (last updated: {updated_at}).
-     In a real resume, you would be prompted to confirm or start fresh.
-     ```
-   - If `FRESH`: No staleness warning needed.
-
-**What is NOT done** (mutations suppressed):
-- Do NOT increment `session_count`
-- Do NOT update `governance_tier` in the state file
-- Do NOT validate artifact consistency (would trigger user prompts)
-- Do NOT validate GitHub label (would trigger user prompts)
-- Do NOT ensure correct branch
-- Do NOT modify `.aod/run-state.json` in any way
-- Do NOT invoke any stage skills
-
----
-
-#### No State File Error
-
-If the state file does not exist when sub-mode is `resume`:
-
-Display:
 ```
-No active orchestration found.
-
-No state file exists at .aod/run-state.json.
-There is nothing to resume.
-
-To start a new orchestration:
-  /aod.run "your feature idea"
-  /aod.run #NNN  (from existing GitHub Issue)
+bash .aod/scripts/bash/run-stage-check.sh define {NNN}
+bash .aod/scripts/bash/run-stage-check.sh plan {NNN}
 ```
 
-Then **EXIT immediately**. Do NOT create a state file.
+Exit 0 (`pass`) is `SKIP (done)`. Exit 2 is `HALT`: show the result and the check's stderr, because a real run stops there. Exit 1 is `EXECUTE`, with the result in words:
 
----
+| `result` | In words |
+|---|---|
+| `no_prd`, `no_spec`, `no_plan`, `no_tasks` | there is no PRD / spec.md / plan.md / tasks.md |
+| `not_reviewed` | a sign-off is missing (`{pending}`) |
+| `rejected` | a sign-off asks for changes (`{pending}`) |
+| `blocked` | a sign-off is blocked (`{pending}`) |
+| `missing_signoff` | the PRD needs an Architect sign-off it does not have |
+| `not_accepted` | approved, and not yet accepted |
 
-### Step (c): Build Planned Execution Sequence
+When the state marks that stage `completed`, write `marked done in the run state, but {result in words}`.
 
-For each stage in the lifecycle sequence, classify its predicted action:
+**`asks you`** (Define and Plan, when their checks ran). Add it when either line holds; `acceptance` is the check's field:
 
-| Stage | Substage | Classification Logic |
-|-------|----------|---------------------|
-| Discover | — | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` |
-| Define | — | If inferred completed → `SKIP (already completed)`. Else if PRD artifact found → `SKIP (artifact found)`. Else → `EXECUTE` |
-| Plan | spec | If inferred completed → `SKIP (already completed)`. Else if spec.md found → `SKIP (artifact found)`. Else → `EXECUTE` |
-| Plan | project_plan | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` (`aod.plan`, which goes on from the files on disk) |
-| Plan | tasks | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` (the plan check) |
-| Build | — | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` |
-| Deliver | — | If inferred completed → `SKIP (already completed)`. Else → `EXECUTE` |
+- This feature's state has `stages.{stage}.acceptance.decision` = `stopped`, and `acceptance` is not `accepted`. This holds in every tier, also on a `SKIP (done)` line.
+- There is no such Stop, the tier is Standard or Full, `acceptance` is `none`, and `result` is not `no_prd`, `no_spec` or `no_plan`.
 
-**Priority**: Stage label inference takes precedence over artifact scan. If the GitHub label says `stage:build` (meaning discover, define, plan are complete), those stages are `SKIP (already completed)` even if some artifacts are missing.
+**Starting stage**: the first that is not `SKIP (done)`. Without `gh` and without a state, later stages are assumed from Build; a real interactive run asks you to confirm that or name a later stage.
 
-Store the classification for each stage/substage as a list for display in step (g).
+### Step (d): Gates
 
----
-
-### Step (d): Build Governance Gate Predictions
-
-For each stage classified as `EXECUTE` in step (c), determine its governance gate based on the tier read in step (b):
-
-**Use the Governance Tier table** from `references/governance.md`:
-
-> Until #214, the Define and `spec` cells below are superseded under every tier by the Define gate (`references/governance.md`) and the pair check (SKILL.md).
+A gate shows for an `EXECUTE` stage. Any other stage shows `—`.
 
 | Stage | Light Tier | Standard Tier | Full Tier |
 |-------|-----------|---------------|-----------|
-| Discover | SKIP | Implicit (discover flow) | Check |
-| Define | SKIP | Check Triad review | Check |
-| Plan: spec | SKIP (PM not required) | PM sign-off | PM sign-off (separate) |
-| Plan: project_plan | Triple sign-off (PM + Architect + Team-Lead) on plan.md and tasks.md | Triple sign-off (PM + Architect + Team-Lead) on plan.md and tasks.md | Triple sign-off (PM + Architect + Team-Lead) on plan.md and tasks.md |
-| Plan: tasks | Plan check (SKILL.md) | Plan check (SKILL.md) | Plan check (SKILL.md) |
+| Discover | Optional | Implicit (discover flow) | Check |
+| Define | PM review (plus Architect on an Infrastructure PRD); no acceptance pause | PM review (plus Architect on an Infrastructure PRD); acceptance pause | PM review plus Architect on the PRD; acceptance pause |
+| Plan | Triple sign-off (PM, Architect, Team-Lead) on plan.md and tasks.md; no acceptance pause | Triple sign-off on both files; acceptance pause | Triple sign-off on both files; acceptance pause |
 | Build | Internal (aod.build checkpoints) | Internal (aod.build checkpoints) | Internal (aod.build checkpoints) |
 | Deliver | Internal (aod.deliver DoD) | Internal (aod.deliver DoD) | Internal (aod.deliver DoD) |
+| Document | Internal (aod.document) | Internal (aod.document) | Internal (aod.document) |
 
-For stages classified as `SKIP`, the gate is not applicable — display `—` (dash).
+### Step (e): Artifacts
 
-Store the gate prediction for each stage for display in step (g).
+An `EXECUTE` stage lists what it is expected to produce. A `SKIP (done)` stage lists the files found on disk (Glob), if any. Print `{NNN}` as it is while there is no number.
 
----
+| Stage | Expected artifacts |
+|---|---|
+| Discover | GitHub Issue (URL) |
+| Define | `docs/product/02_PRD/{NNN}-*.md`, `specs/{NNN}-*/spec.md` |
+| Plan | `specs/{NNN}-*/plan.md`, `tasks.md`, `agent-assignments.md`, `feasibility-check.md` |
+| Build | Implementation files (tracked in tasks.md) |
+| Deliver | Delivery summary |
+| Document | CHANGELOG and documentation commits, PR URL |
 
-### Step (e): Build Artifact Predictions
-
-For each stage classified as `EXECUTE` in step (c), list the expected artifact paths based on the patterns from Post-Stage Context Extraction (in core SKILL.md):
-
-| Stage | Substage | Expected Artifact Pattern |
-|-------|----------|--------------------------|
-| Discover | — | GitHub Issue (URL) |
-| Define | — | `docs/product/02_PRD/{NNN}-*.md` |
-| Plan | spec | `specs/{NNN}-*/spec.md` |
-| Plan | project_plan | `specs/{NNN}-*/plan.md`, `tasks.md`, `agent-assignments.md`, `feasibility-check.md` |
-| Plan | tasks | None: a check of the two plan files |
-| Build | — | Implementation files (tracked via tasks.md) |
-| Deliver | — | Delivery summary, archived state |
-
-Replace `{NNN}` with the actual `feature_id` from step (b).
-
-For stages classified as `SKIP`, show the found artifact path (if any) instead of the expected pattern.
-
-Store the artifact predictions for display in step (g).
-
----
-
-### Step (f): Edge Case Handling
-
-Edge cases are handled inline during the detection phase (step b) for each sub-mode. See [Dry-Run Edge Cases](#dry-run-edge-cases) for the consolidated reference.
-
----
-
-### Step (g): Display Preview Output
-
-Format and display the complete dry-run preview using the template below. All data comes from steps (a) through (e).
+### Step (f): Display and Stop
 
 ```
 AOD ORCHESTRATOR — Dry-Run Preview
 ====================================
-Mode: {issue | idea | resume}
-{Mode-specific context — see below}
-
+Entry: {issue | idea | resume}
+{context}
+Mode: {the line from step (a)}
 Governance Tier: {light | standard | full}
 Source: {.aod/memory/constitution.md | default}
 
 --- Entry Detection ---
-{Entry detection details — see below}
-
---- Artifact Scan ---
-{Found artifacts from disk scan, or "No artifacts scanned (idea mode)"}
+{entry detection}
 
 --- Planned Execution ---
 
-  Stage 1: Discover         {EXECUTE | SKIP (reason)}
-    Gate: {gate description | — (skipped)}
-    Artifacts: {expected paths | found paths}
+  Stage 1: Discover     {action}
+    Gate: {gate | —}
+    Artifacts: {expected or found paths}
 
-  Stage 2: Define           {EXECUTE | SKIP (reason)}
-    Gate: {gate description | — (skipped)}
-    Artifacts: {expected paths | found paths}
+  Stage 2: Define       {action}
+    Gate: ...
+    Artifacts: ...
 
-  Stage 3a: Plan (spec)     {EXECUTE | SKIP (reason)}
-    Gate: {gate description | — (skipped)}
-    Artifacts: {expected paths | found paths}
-
-  Stage 3b: Plan (plan)     {EXECUTE | SKIP (reason)}
-    Gate: {gate description | — (skipped)}
-    Artifacts: {expected paths | found paths}
-
-  Stage 3c: Plan (tasks)    {EXECUTE | SKIP (reason)}
-    Gate: {gate description | — (skipped)}
-    Artifacts: {expected paths | found paths}
-
-  Stage 4: Build            {EXECUTE | SKIP (reason)}
-    Gate: {gate description | — (skipped)}
-    Artifacts: {expected paths | found paths}
-
-  Stage 5: Deliver          {EXECUTE | SKIP (reason)}
-    Gate: {gate description | — (skipped)}
-    Artifacts: {expected paths | found paths}
-
-  Stage 6: Document         {EXECUTE | SKIP (reason)}
-    Gate: {gate description | — (skipped)}
-    Artifacts: {expected paths | found paths}
+  Stage 3: Plan         {action}
+  Stage 4: Build        {action}
+  Stage 5: Deliver      {action}
+  Stage 6: Document     {action}
+  (each with its Gate and Artifacts lines)
 
 --- Summary ---
-  Stages to execute: {N of 7}
-  Stages to skip: {N of 7}
-  Governance gates: {N active}
+  Stages to execute: {N} of 6
+  Stages to skip: {N} of 6
+  Governance gates: {EXECUTE stages among Define and Plan}
   Expected artifacts: {N}
 
 NOTE: This is a preview only. No files were created or modified.
 To execute: /aod.run {original args without --dry-run}
 ```
 
-**Mode-specific context** (varies by sub-mode):
+`{action}` is `SKIP (done)`, `EXECUTE` or `HALT`, then ` - {result in words}` where a check gave one, then `; asks you` where step (c) says so. Example: `EXECUTE - approved, and not yet accepted; asks you`.
 
-- **Issue mode**:
-  ```
-  Issue: #{NNN} — {title}
-  Branch: {branch}
-  Detected Label: stage:{label} (or "none")
-  Starting Stage: {inferred starting stage}
-  ```
+| Entry | Context lines | Entry detection |
+|---|---|---|
+| issue | `Issue: #{NNN} — {title}`, `Branch: {branch}`, `Detected Label: stage:{label}` (or `none`), `Starting Stage: {stage}` | The label, and the stages that are done |
+| idea | `Idea: "{idea}"`, `Branch: pending (assigned after Discover)`, `Starting Stage: Discover` | `New idea — no prior state. Full lifecycle will execute.` |
+| resume | `Feature: {feature_name} (#{n})`, `Branch: {branch}`, `Session: {session_count} (would become {session_count + 1})`, `Current Stage: {current_stage}`, `Starting Stage: {stage}`, `Last Updated: {updated_at}` | Stages done, current stage, session count |
 
-- **Idea mode**:
-  ```
-  Idea: "{idea text}"
-  Branch: pending (assigned after Discover)
-  Starting Stage: Discover (all stages will execute)
-  ```
-
-- **Resume mode**:
-  ```
-  Feature: {feature_name} (#{github_issue})
-  Branch: {branch}
-  Session: {session_count} (would become {session_count + 1})
-  Current Stage: {current_stage}
-  Last Updated: {updated_at}
-  ```
-
-**Entry detection details** (varies by sub-mode):
-
-- **Issue mode**: Show the GitHub Issue labels, the inferred stage, and the completed stages list
-- **Idea mode**: Show `"New idea — no prior state. Full lifecycle will execute."`
-- **Resume mode**: Show the state file summary (stages completed, current stage, session count)
-
----
-
-### Step (h): Exit Immediately
-
-After displaying the preview output in step (g):
-
-**STOP.** Do NOT:
-- Enter the Core State Machine Loop
-- Write `.aod/run-state.json`
-- Create or switch git branches
-- Update GitHub Issue labels
-- Invoke any stage skills (no Skill tool calls)
-- Run `backlog-regenerate.sh`
-- Modify any files on disk
-
-The dry-run is complete. The user now has the information needed to decide whether to run the full orchestration.
-
----
-
-### Dry-Run Edge Cases
-
-These edge cases are handled inline during the detection phase (step b) but are documented here as a consolidated reference.
-
-#### Edge Case: `gh` CLI Unavailable (Issue Sub-mode)
-
-When `gh` is not installed or not authenticated during `--dry-run #NNN`:
-
-1. Display: `"GitHub CLI unavailable. Stage detection based on artifact scan only."`
-2. Skip GitHub Issue reading entirely (no labels, no title)
-3. Fall back to **artifact-only detection**:
-   - Run the Artifact Discovery algorithm via Glob (see `references/entry-modes.md`)
-   - Infer stage from found artifacts (e.g., if spec.md exists, Plan:spec is complete)
-   - Set `feature_id` from the issue number, `feature_name` to `"unknown"`, `github_issue` to the provided number
-4. Continue to steps (c) through (h) normally with the artifact-based classifications
-5. In the preview output, show `"Detected Label: unavailable (gh CLI not found)"` in the mode-specific context
-
-This is handled inline in Step (b): Issue Sub-mode item 2.
-
-#### Edge Case: GitHub Issue Not Found (Issue Sub-mode)
-
-When `gh issue view {NNN}` returns a "not found" error during `--dry-run #NNN`:
-
-1. Display: `"Issue #{NNN} not found on GitHub."`
-2. **EXIT immediately** — do not proceed to steps (c) through (h)
-3. Do NOT create any state file or branch
-
-This is handled inline in Step (b): Issue Sub-mode item 2.
-
-#### Edge Case: Corrupted State File (Resume Sub-mode)
-
-When `aod_state_validate` fails during `--dry-run --resume`:
-
-1. Display: `"State file corrupted. In a real run, recovery would be offered."`
-2. Optionally display the validation error details from `aod_state_validate` output
-3. **EXIT immediately** — do not proceed to steps (c) through (h)
-4. Do NOT perform recovery, delete the state file, or create a new one
-
-This is handled inline in Step (b): Resume Sub-mode item 2.
+After the display, stop. Do not enter the loop.

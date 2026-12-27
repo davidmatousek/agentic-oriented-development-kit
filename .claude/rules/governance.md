@@ -59,7 +59,7 @@ One pass produces plan.md and tasks.md from the approved PRD and spec.md: drafti
 
 Gate counts are rows of the Governance Gates table in the constitution: Light 5, Standard 6, Full 6. Light makes the Discover gate optional. The owner's acceptances are not gates.
 
-Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner when it resumes at Define with spec.md already written but not yet accepted, and when it is at Plan and finds plan.md and tasks.md approved but not yet accepted, because the owner may have chosen Stop earlier. Under the Light tier the acceptance is still recorded without asking.
+Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner at Define or Plan when the owner stopped there and has not accepted since (an automatic acceptance does not count), or when a resumed or restarted run finds that stage's spec.md or plan.md without an acceptance; under the Light tier it asks only after such a stop.
 
 ### Review Outcomes:
 - **APPROVED**: Proceed to next phase, document sign-off

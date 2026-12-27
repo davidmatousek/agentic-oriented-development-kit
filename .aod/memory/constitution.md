@@ -1,51 +1,40 @@
 <!--
   Sync Impact Report
   ==================
-  Version change: 1.2.0 -> 1.3.0 (MINOR), 2026-12-23, issue #213
+  Version change: 1.3.0 -> 1.4.0 (MINOR), 2026-12-26, issue #214
 
-  Reason: /aod.build reviewed the same code several times. It now has one Architect checkpoint and
-  one final review of the whole branch.
+  Reason: /aod.run asked the owner again at Define only when it resumed, and at Plan only when it
+  found the files approved, so a Stop given earlier could be passed over, and the Light tier never
+  asked at all. The exception now covers a recorded Stop and the Light tier case.
 
   What changes in practice:
-  - Architect: has one checkpoint during Build, in every tier. Before, checkpoints came at several
-    waves, not all of them blocking, and the Architect also took part in the final review.
-  - Final review: the code-reviewer reviews the whole branch, whatever files changed. The
-    security-analyst joins for every security-relevant change: code, scripts, hooks, CI files,
-    dependency files, permissions or settings, auth or secrets handling, or prompt files. That is
-    most builds. Before, the code-reviewer came only for code files, and the security-analyst only
-    for changes to auth or secrets.
-  - Rejections: after three in a row, or when a reviewer blocks, the owner decides: fix, override
-    with a written reason, or stop. An autonomous run halts instead. Before, Build had no limit and
-    no override for its reviews.
-  - Removed from /aod.build: the Security Scan step and the Economy Gate. The final review covers
-    security, and code that is more than the task needs. /security stays for use on demand.
-  - Pull requests (Principle IX): was a passed security scan, is now a passed security review. For a
-    feature, that is the final review: approved, or overridden by the owner.
-  - Features in the middle of Build: run /aod.build. An approved Architect checkpoint of wave 2 or
-    later counts if its report is still in .aod/results/ and no later checkpoint was rejected.
-    Otherwise the checkpoint runs after wave 2, or at once when wave 2 is already done.
+  - A Stop at Define or Plan: the next /aod.run at that stage asks the owner, in any mode, until the
+    owner accepts. An automatic acceptance does not clear the Stop.
+  - A resumed or restarted run (--resume, or /aod.run #NNN on a feature that already has files):
+    asks the owner when it finds that stage's spec.md or plan.md without an acceptance.
+  - Light tier: the acceptance is still recorded without asking, except after a Stop, when the run
+    asks.
 
-  What does not change: the sign-offs, the vetoes, the tiers, and the gate counts (Light 5,
-  Standard 6, Full 6). Build is still one gate, and it is on in every tier.
+  What does not change: the sign-offs, the vetoes, the tiers, the gate counts (Light 5, Standard 6,
+  Full 6), and the Owner Decision bullets of Principle XI, which point to Governance Tiers for the
+  exception.
 
   Modified. Search your own file for the old wording:
-  - IX, Pull Request Requirements: "Security scan passes (no vulnerabilities)". If your own CI runs
-    a security scanner, keep your line and add the new one
-  - X, Enforcement: "PRs without PM and Architect approval are blocked from merge". It now names the
-    sign-offs it means. None is added or dropped
-  - AOD Lifecycle Model, Delivery Phase table: "Implement tasks with Architect checkpoints"
-  - AOD Lifecycle Model, Governance Gates: "Gates are Triad approval checkpoints", and the table
-    row that starts with "Build (continuous)"
-  - AOD Lifecycle Model, Invariants: "Architect build checkpoints"
+  - AOD Lifecycle Model, Governance Tiers, the paragraph under the tiers table:
+    "`/aod.run` asks the owner when it resumes at Define". Replace the sentence that holds it and
+    the next one, "Under the Light tier the acceptance is still recorded without asking.", with the
+    one sentence that now stands there. Copy it whole and keep it on one line.
+    It also stands, in the same words, in .claude/rules/governance.md, docs/AOD_TRIAD.md,
+    docs/standards/TRIAD_COLLABORATION.md and docs/guides/AOD_LIFECYCLE.md
 
-  Added: the paragraph "The Build gate", directly above the Invariants, and the row "Build Review" in
-  XI, Document Storage Standards
+  Added sections: none
   Removed sections: none
 
   Applying this by hand to your own constitution: keep your governance tier setting, raise your own
   version by one MINOR step, and set Last Amended to the day you apply it. If you have not applied
-  the changes from 1.0.0 to 1.1.0 (issue #211) and from 1.1.0 to 1.2.0 (issue #212) yet, apply those
-  first, in this order. The release notes for all three are in docs/guides/DOWNSTREAM_UPDATE.md.
+  the changes from 1.0.0 to 1.1.0 (issue #211), from 1.1.0 to 1.2.0 (issue #212) and from 1.2.0 to
+  1.3.0 (issue #213) yet, apply those first, in this order. The release notes for all four are in
+  docs/guides/DOWNSTREAM_UPDATE.md.
 -->
 
 <!--
@@ -706,7 +695,7 @@ Three tiers determine which gates are active. Tiers affect only the Discover and
 | **Standard** (default) | On | PM review and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | On | DoD | Human approval |
 | **Full** | On | PM review, Architect claims review for every PRD type, and acceptance pause | PM + Architect + Team-Lead review and acceptance pause | On | DoD | Human approval |
 
-For Infrastructure PRDs, the Architect claims review runs in every tier. Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner when it resumes at Define with spec.md already written but not yet accepted, and when it is at Plan and finds plan.md and tasks.md approved but not yet accepted, because the owner may have chosen Stop earlier. Under the Light tier the acceptance is still recorded without asking.
+For Infrastructure PRDs, the Architect claims review runs in every tier. Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner at Define or Plan when the owner stopped there and has not accepted since (an automatic acceptance does not count), or when a resumed or restarted run finds that stage's spec.md or plan.md without an acceptance; under the Light tier it asks only after such a stop.
 
 **When to use each tier** (gate counts are rows of the Governance Gates table):
 
@@ -822,7 +811,7 @@ The tier is configured **per project**, not per feature. The default tier is `st
 
 This constitution is a living document that evolves with the project. When principles conflict with practical needs, the constitution should be amended rather than ignored.
 
-**Version**: 1.3.0 | **Ratified**: {{RATIFICATION_DATE}} | **Last Amended**: {{RATIFICATION_DATE}}
+**Version**: 1.4.0 | **Ratified**: {{RATIFICATION_DATE}} | **Last Amended**: {{RATIFICATION_DATE}}
 
 ---
 

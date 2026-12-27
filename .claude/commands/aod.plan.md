@@ -34,7 +34,7 @@ Then take the flags out of the user input. A flag that is absent is `false`.
 |---|---|---|
 | `--autonomous` | `autonomous = true` | Ask nothing; take the default each step names |
 | `--revision` | `revision_mode = true` | Revise plan files that exist. Without both files it has no effect |
-| `--orchestrated` | `orchestrated = true` | Set by `/aod.run`. Wherever this command ends, return to the run's loop after the message |
+| `--orchestrated` | `orchestrated = true` | Set by `/aod.run`. Wherever this command ends, return to the run's loop after the message; the run goes on in the same turn |
 
 ## Step 1: Judge
 

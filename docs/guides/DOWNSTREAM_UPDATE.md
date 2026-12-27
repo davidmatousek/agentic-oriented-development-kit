@@ -10,6 +10,82 @@
 
 ---
 
+## Release Notes — A plain six-stage run (#214)
+
+`/aod.run` is now a plain chain of the six stage commands: Discover, Define, Plan, Build, Deliver, Document. `/aod.update` brings the new command. It does not edit your constitution or your other own files, so [some edits are yours](#files-to-edit-yourself-run).
+
+If you skipped the previous release, read the note below this one too ([One checkpoint, one final review in Build](#release-notes--one-checkpoint-one-final-review-in-build-213)).
+
+### What changes in the run
+
+- **Six stages, and Plan is one stage.** The `spec`, `project_plan` and `tasks` substages are gone. Define and Plan count as done only when their files say so, with the sign-offs and the acceptance. A `stage:*` label, or a file that is merely there, no longer counts.
+- **No consent question.** Add `--autonomous` to run without pausing for your acceptance. A new run without it is interactive. Before, the run asked, and the default answer was autonomous, so add the flag wherever you relied on that.
+- **The mode is saved.** A resumed run keeps it. `--autonomous` switches a saved interactive run to autonomous. Nothing switches it back.
+- **One retry layer.** Each stage command runs its own review rounds and stops after three rejections in a row. The run no longer retries by itself, and its circuit breaker is gone. After the third rejection an interactive run asks you: address now, override with a justification of at least 20 characters, or pause. An autonomous run halts. A blocked review halts the run in either mode.
+- **A Stop is remembered.** If you stop at the scope or plan decision, the run asks you again until you accept, even when it is autonomous. The exact rule is the sentence you copy into your [constitution](#update-your-constitution-run). Under the Light tier a Stop lives only in the run state, so deleting `.aod/run-state.json` drops it.
+- **A spec finding at Plan goes back to Define.** The run calls `/aod.define` with `--revision`. An autonomous run does this once, and halts at the second finding.
+- **`.gitignore` covers more `.env` files.** The kit's copy now ignores `.env*` and keeps `.env*.example`, because `/aod.build` requires `.env*` there. The file is `scaffold`, so `/aod.update` never changes yours. Add the two lines, `.env*` and `!.env*.example`, if you want the same.
+
+### Runs in flight
+
+Nothing to migrate by hand. `/aod.run --resume`, or `/aod.run #NNN`, brings an old state file to the new shape and goes on. `--status` and `--dry-run` only read it.
+
+| The run was saved at | It is now at |
+|---|---|
+| The `spec` substage | Define |
+| The `project_plan` or `tasks` substage | Plan |
+| Any other stage | The same stage |
+
+- **The files decide Define and Plan.** Until Build is done, the run checks both again. It does not run one that passes. One that is marked done but does not pass is reopened, and the run says why.
+- **A state without a saved mode resumes interactively.** To go on unattended, run `/aod.run --autonomous --resume`.
+- **Old states can ask you.** In particular, a state at Build whose spec.md or plan.md has no recorded acceptance (spec.md from before #211, plan.md from before #212) asks once at each of those stages under Standard and Full, and keeps its Build progress. An autonomous run asks too. Under the Light tier the acceptance is recorded without asking.
+
+### Files to edit yourself (Run)
+
+The preview does not list your `user` files at all, so work from this table.
+
+| File | Category | What to change |
+|---|---|---|
+| `.aod/memory/constitution.md` | `user` | **The important one.** See [below](#update-your-constitution-run). |
+| `.claude/rules/commands.md` | `user` | Replace the `/aod.run` line with the one under this table. |
+| `README.md` | `user` | If you kept the generated text, the `/aod.run` row of the command table says "(stages 1-5)". Change it to "(all six stages)". |
+| `docs/architecture/00_Tech_Stack/README.md` | `user` | If you kept the kit's text, its "Governance cache" line says the cache is still written. It is now cleared, not written. |
+| `docs/architecture/03_patterns/README.md` | `user` | If you kept the kit's examples, the circuit-breaker pattern describes the governance circuit breaker of `/aod.run`, which is gone. Remove that example. Nothing runs it. |
+
+For `.claude/rules/commands.md`:
+
+```bash
+/aod.run [--autonomous]  # Full lifecycle orchestrator — chains all 6 stages (Discover, Define, Plan, Build, Deliver, Document) with governance gates; --autonomous runs without pausing for your acceptance
+```
+
+### Update your constitution (Run)
+
+The change takes your constitution from the kit's version 1.3.0 to 1.4.0. One sentence about acceptance changes. Your tier setting, the sign-offs, the gate counts and Principle XI do not change.
+
+1. **Check that you have the previous change.** Run this from your repo root:
+
+   ```bash
+   grep -c "The Build gate" .aod/memory/constitution.md
+   ```
+
+   If it prints `0`, first [apply the previous change](#update-your-constitution-build). Then come back.
+
+2. **Replace the old rule.** Find the paragraph under the table in **AOD Lifecycle Model, Governance Tiers**. Replace the sentence that starts "Autonomous runs do not pause for acceptance", and the one after it, "Under the Light tier the acceptance is still recorded without asking.", with this one. Copy it whole and keep it on one line:
+
+   ```markdown
+   Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner at Define or Plan when the owner stopped there and has not accepted since (an automatic acceptance does not count), or when a resumed or restarted run finds that stage's spec.md or plan.md without an acceptance; under the Light tier it asks only after such a stop.
+   ```
+
+   The first sentence of that paragraph, about Infrastructure PRDs, stays. Keep your own rules where they differ.
+
+3. **Edit the version line.** Raise your own version by one MINOR step (1.3.0 becomes 1.4.0) and set Last Amended to today. Keep your Ratified date.
+
+4. Read `git diff .aod/memory/constitution.md`, and commit.
+
+If you do not apply it, `/aod.run` still runs in the new way. But your agents read the constitution too, and can report the run's question after a Stop as a violation.
+
+---
+
 ## Release Notes — One checkpoint, one final review in Build (#213)
 
 `/aod.build` used to review the same code several times. It now has one Architect checkpoint and one final review of the whole branch. The Security Scan step and the Economy Gate are gone. `/aod.update` brings the new command. It does not edit your constitution or your other own files, so [some edits are yours](#files-to-edit-yourself-build).
@@ -129,6 +205,8 @@ If you do not apply it, `/aod.build` still runs in the new way. But your agents 
 ## Release Notes — One-pass Plan (#212)
 
 > **Newer:** the release above changed `/aod.build`. It now checks too whether the PRD or `spec.md` changed after planning, so where this note says that only `/aod.plan` does, or that nothing changes in Build, read [the newer note](#release-notes--one-checkpoint-one-final-review-in-build-213).
+>
+> **Newer:** the [#214 release](#release-notes--a-plain-six-stage-run-214) changed `/aod.run`. In the table under "Features you are in the middle of", a run saved at Build does not always just go on: under Standard and Full it first asks you when `spec.md` or `plan.md` has no recorded acceptance. See [Runs in flight](#runs-in-flight).
 
 `/aod.plan` now writes `plan.md` and `tasks.md` together, has them reviewed once, and asks you once whether this is the plan to build. `/aod.project-plan` and `/aod.tasks` are retired. `/aod.update` brings the new command. It does not edit your constitution or your other own files, so [some edits are yours](#files-to-edit-yourself-one-pass-plan).
 

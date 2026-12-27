@@ -418,4 +418,19 @@ The **Streamline Build Gates** feature (PR #281, branch `213-streamline-build-ga
 
 ---
 
+## Feature 214 Additions (2026-12-26)
+
+The **Align /aod.run** feature (PR #283, branch `214-align-aod-run`) makes `/aod.run` a plain chain of the six stage commands. It changes commands, a skill, scripts, tests and docs, with **no deployment surface**:
+
+- **Unattended runs**: a new run is interactive unless it has `--autonomous`. The consent question, whose default answer was autonomous, is gone, so add the flag to any wrapper or job that relied on it. The mode is saved with the run state. An autonomous run halts on a third rejected review, a blocked review or a second spec finding. It can still ask the owner at Define or Plan: after an owner's Stop, or (not under the Light tier) when a resumed run finds spec.md or plan.md with no acceptance.
+- **Known limit**: `/aod.orchestrate` still writes its `/aod.run` line without `--autonomous` (`.claude/skills/aod-orchestrate/SKILL.md`, Step 7.1.1). Its calls to `/aod.run` are left to #216.
+- **Scripts**: the new `.aod/scripts/bash/run-stage-check.sh` reports whether Define or Plan is done (`define <NNN>` or `plan <NNN>`). It only reads, and exits 0 for pass, 1 for not done, and 2 for a usage error or an `ambiguous` or `unreadable` result. `.aod/scripts/bash/run-state.sh` gains functions that bring an old state file to the new shape, record acceptances and build the lifecycle summary.
+- **CI changes (`manifest-coverage.yml`)**: the `enforcement-tests-bash32` job runs two more suites (`tests/unit/run_stage_check.test.sh`, `tests/unit/run_state_legacy.test.sh`), 17 in all. No new job or package. Details: `docs/devops/CI_CD_GUIDE.md` -> "Feature 214 Run Alignment CI".
+- **`.gitignore`**: now ignores `.env*` and keeps `.env*.example`. A new `.env*` template must end in `.example`, or git ignores it. The file is `scaffold`, so `/aod.update` never changes an adopter's copy.
+- **No new prerequisites, secrets, environment variables, services, Docker or deployment-environment changes.** `jq` was already required. `01_Local`, `02_Staging` and `03_Production` READMEs were intentionally left unchanged.
+
+**Adopter action**: run `/aod.update`, then make the hand edits, including the constitution, listed in `docs/guides/DOWNSTREAM_UPDATE.md` -> "Release Notes — A plain six-stage run (#214)". Add the two `.gitignore` lines, `.env*` and `!.env*.example`, if you want the same. PRD: `docs/product/02_PRD/214-align-aod-run-2026-12-23.md`. Spec and evidence: `specs/214-align-aod-run/`. Delivery record: `specs/214-align-aod-run/delivery.md`.
+
+---
+
 **Maintained By**: DevOps Agent

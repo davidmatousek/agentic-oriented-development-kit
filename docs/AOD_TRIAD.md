@@ -26,7 +26,7 @@ The **AOD Lifecycle** defines 6 stages that every feature progresses through:
 Discover → Define → Plan → Build → Deliver → Document
 ```
 
-Stages 1-5 are orchestrated by `/aod.run`. Stage 6 (Document) runs separately after delivery -- see [AOD_LIFECYCLE.md](guides/AOD_LIFECYCLE.md) for details.
+`/aod.run` chains all six stages, Document included; `/aod.run --autonomous` runs them without pausing for your acceptance (the exception is under Governance Tiers below). `/aod.document` can also be run by hand after delivery -- see [AOD_LIFECYCLE.md](guides/AOD_LIFECYCLE.md) for details.
 
 <!-- pr_per_cycle:single -->
 #### PR flow (single mode)
@@ -54,7 +54,7 @@ The **Triad** operates as a governance layer at stage boundaries (gates), not as
 
 Gate counts are rows of the Governance Gates table in the constitution. Light also makes the Discover gate optional.
 
-Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner when it resumes at Define with spec.md already written but not yet accepted, and when it is at Plan and finds plan.md and tasks.md approved but not yet accepted, because the owner may have chosen Stop earlier. Under the Light tier the acceptance is still recorded without asking.
+Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner at Define or Plan when the owner stopped there and has not accepted since (an automatic acceptance does not count), or when a resumed or restarted run finds that stage's spec.md or plan.md without an acceptance; under the Light tier it asks only after such a stop.
 
 See `docs/guides/AOD_LIFECYCLE.md` for the full lifecycle reference.
 
