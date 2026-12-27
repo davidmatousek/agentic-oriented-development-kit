@@ -30,6 +30,8 @@
 
 ![AOD Kit Three Loops poster showing Kickstart, Blueprint, and Loop with the Governance Triad of PM, Architect, and Team Lead at the center](docs/branding/aod-kit-loop-poster.jpg)
 
+[The AOD Loop](https://github.com/davidmatousek/DavidMatousek-Cybersecurity-Content/releases/download/aod-loop-v1.0/The-AOD-Loop-v1.0.pdf) is a one-page PDF of the Loop with the command for each step.
+
 AOD Kit runs at three frequencies. Coding harnesses only address the smallest. Project harnesses address all three, with the same Triad (PM, Architect, Team-Lead) governing the gates.
 
 ### 1. Kickstart (run once)
