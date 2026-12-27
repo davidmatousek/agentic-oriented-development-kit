@@ -274,17 +274,16 @@ A Navigation table in the core file maps every conditionally-needed section to i
 ```
 # Directory structure
 .claude/skills/aod-run/
-  SKILL.md                     # Core loop (~620 lines, always loaded)
+  SKILL.md                     # Core loop (~410 lines, always loaded)
   references/
-    governance.md              # Loaded at governance gates
+    governance.md              # Loaded when a review ended rejected or blocked, or with a spec finding
     entry-modes.md             # Loaded once per entry mode
     dry-run.md                 # Loaded only with --dry-run
-    error-recovery.md          # Loaded on error/completion
+    error-recovery.md          # Loaded after Build and Deliver, on a corrupted state, at completion
 
 # In SKILL.md — branch point with MANDATORY Read instruction
-**MANDATORY**: You MUST use the Read tool to load `references/governance.md`
-before proceeding with governance gate detection. Do NOT rely on memory of
-prior governance content. If the file cannot be read, display an error and STOP.
+Before following them, read `references/governance.md` with the Read tool, even if
+you read it earlier in the session. If it cannot be read, display an error and STOP.
 ```
 
 #### When to Use
@@ -318,11 +317,11 @@ Provide compound Bash helper functions that read the JSON once internally, extra
 # From .aod/scripts/bash/run-state.sh
 
 # Generic multi-field extraction
-# Returns: "plan|spec|standard"
-aod_state_get_multi ".current_stage" ".current_substage" ".governance_tier"
+# Returns: "plan|in_progress|standard"
+aod_state_get_multi ".current_stage" ".stages.plan.status" ".governance_tier"
 
 # Purpose-specific helper for the Core Loop
-# Returns: "plan|spec|in_progress"
+# Returns: "plan|null|in_progress"
 aod_state_get_loop_context
 
 # Usage in the orchestrator Core Loop (step 1):
@@ -357,7 +356,7 @@ Cache governance verdicts (status, date, summary) in the state file under a `gov
 
 **Freshness check (Feature 178)**: explicit invalidation on regeneration is not enough — an artifact can be edited *without* a re-review, and a same-second edit-then-cache can otherwise serve a verdict that never saw the edit. A cached verdict is therefore valid only while it is strictly newer than the artifact it covers. `aod_state_cache_is_fresh <artifact_path> <cache_timestamp_iso>` enforces this by comparing the artifact's mtime against the cache timestamp. The boundary is **fail-safe toward re-review**: `artifact_mtime >= cache_timestamp` ⇒ **stale** (re-review), strictly older ⇒ fresh. The `>=` (not `>`) closes the same-second edit window — an edit and its cache write in the same wall-clock second invalidates. Any error (missing artifact, unparseable timestamp, `stat` failure) returns "stale" so an unverifiable verdict is never served.
 
-**No longer read (Features 211 and 212)**: `/aod.run` reads every sign-off from disk, for Define since #211 and for Plan since #212. `/aod.define` and `/aod.plan` can change or withdraw a sign-off after a verdict was cached, so a cached approval could hide a later rejection. They also record `owner_acceptance` in the file, so it has to be opened anyway. The orchestrator still writes and clears the cache, but no gate reads it; removing it is left to #214. Do not cache a verdict that another command can withdraw.
+**No longer read or written (Features 211, 212 and 214)**: `/aod.run` reads every sign-off from disk, for Define since #211 and for Plan since #212. `/aod.define` and `/aod.plan` can change or withdraw a sign-off after a verdict was cached, so a cached approval could hide a later rejection. They also record `owner_acceptance` in the file, so it has to be opened anyway. Since #214 `/aod.run` no longer writes the cache. `/aod.define`, `/aod.plan` and "Address now" in `/aod.run` still clear it, for state files that hold old entries, and `run-state.sh` keeps the functions below, although no command writes or reads a verdict with them. Do not cache a verdict that another command can withdraw.
 
 #### Example
 ```bash
@@ -471,7 +470,7 @@ Mutations explicitly suppressed during dry-run:
 **Added**: Feature 038 (Universal Session State Tracking)
 
 #### Problem
-Standalone lifecycle commands (`/aod.define`, `/aod.plan`, etc.) need to write state to `.aod/run-state.json`. However, the orchestrator (`/aod.run`) already manages state when it invokes these same commands as sub-stages. If a standalone command writes state entries while an active orchestrator is managing the state file, the two writers conflict -- potentially corrupting orchestrator loop context.
+Standalone lifecycle commands (`/aod.define`, `/aod.plan`, etc.) need to write state to `.aod/run-state.json`. However, the orchestrator (`/aod.run`) already manages state when it invokes these same commands as stages. If a standalone command writes state entries while an active orchestrator is managing the state file, the two writers conflict -- potentially corrupting orchestrator loop context.
 
 #### Solution
 Before performing any state writes, each standalone command checks whether an active orchestrator owns the state file. The detection uses an implicit heuristic: read the `updated_at` timestamp and current stage status from the state file; if any stage is `in_progress` AND `updated_at` is within 5 minutes of the current time, an orchestrator is presumed active. In that case, the command skips state writes and defers to the orchestrator.
@@ -494,7 +493,7 @@ The key rules:
    - "exists" -> check orchestrator (step 2)
 
 2. Detect active orchestrator:
-   aod_state_get_loop_context  -> "plan|spec|in_progress"
+   aod_state_get_loop_context  -> "plan|null|in_progress"
    aod_state_get ".updated_at" -> "2026-02-12T10:05:00Z"
    - If stage is in_progress AND updated_at < 5 min ago -> SKIP state writes
    - Otherwise -> standalone mode, continue
@@ -504,7 +503,7 @@ The key rules:
 ```
 
 #### When to Use
-- Commands that can run both standalone and as sub-stages of an orchestrator
+- Commands that can run both standalone and as stages of an orchestrator
 - Any writer that shares a state file with a long-running coordinator process
 - Scenarios where an implicit ownership heuristic (recency) is sufficient
 
@@ -677,19 +676,7 @@ Implement a circuit-breaker pattern that tracks consecutive failures by error si
 
 #### Example
 
-The governance circuit breaker in `governance.md` tracks consecutive `gate_rejections`. When 3 identical failures occur, it escalates to the user rather than retrying.
-
-```json
-{
-  "gate_rejections": [
-    { "stage": "plan", "substage": "spec", "reviewer": "product-manager", "attempt": 1 },
-    { "stage": "plan", "substage": "spec", "reviewer": "product-manager", "attempt": 2 },
-    { "stage": "plan", "substage": "spec", "reviewer": "product-manager", "attempt": 3 }
-  ]
-}
-```
-
-When 3 rejections accumulate for the same gate, the circuit breaker fires and escalates to the user.
+**Replaced by Feature 214.** The example here was the governance circuit breaker of `/aod.run` (`references/governance.md`), which counted repeated `gate_rejections` for one gate and escalated after three. Feature 214 removed it. Each stage command now runs its own review loop and stops after three CHANGES_REQUESTED verdicts in a row; `/aod.run` records one `gate_rejections` entry for a stage call that ends rejected and never retries it by itself.
 
 #### When to Use
 - Operations that can fail repeatedly with the same root cause

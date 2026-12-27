@@ -10,9 +10,9 @@ $ARGUMENTS
 
 ## Overview
 
-Single-command lifecycle orchestrator. Accepts 4 input modes and 1 combinable flag (`--dry-run`), and delegates to the `aod-run` skill.
+Single-command lifecycle orchestrator. Accepts 4 input modes and 2 combinable flags (`--autonomous`, `--dry-run`), and delegates to the `aod-run` skill.
 
-**Usage**: `/aod.run <idea | #NNN | --resume | --status | --dry-run>`
+**Usage**: `/aod.run [--autonomous] [--dry-run] <idea | #NNN | --resume | --status [#NNN]>`
 
 **Entry Points**:
 
@@ -23,6 +23,7 @@ Single-command lifecycle orchestrator. Accepts 4 input modes and 1 combinable fl
 | `/aod.run --resume` | Resume | Continues from last state checkpoint on disk |
 | `/aod.run --status` | Status | Read-only display of current orchestration state |
 | `/aod.run --status #22` | Status | Inferred status for a specific issue (no state file needed) |
+| `/aod.run --autonomous #22` | Issue, autonomous | Runs without pausing for your acceptance, with the exceptions the skill names |
 | `/aod.run --dry-run "Add dark mode"` | Dry-run | Preview full lifecycle without executing |
 | `/aod.run --dry-run #22` | Dry-run | Preview from issue without executing |
 | `/aod.run --dry-run --resume` | Dry-run | Preview resume without executing |
@@ -33,24 +34,15 @@ Single-command lifecycle orchestrator. Accepts 4 input modes and 1 combinable fl
 
 ## Step 0: Parse Flags
 
-Parse optional flags from `$ARGUMENTS`. Flags must appear at the start of arguments.
+`--autonomous` and `--dry-run` may come before or after the mode argument, in any order. Each is a flag only as a whole word outside quotes, at the start or the end of the user input. The same words inside quotes, or in the middle of an unquoted idea, are part of the idea.
 
-**Step 0a: Parse --dry-run**
+Set `autonomous` and `dry_run` to whether each flag was given, take the flags out of the user input, and trim the rest. Step 1 reads what is left.
 
-Check if `$ARGUMENTS` starts with `--dry-run`:
-
-1. If `$ARGUMENTS` starts with `--dry-run`:
-   - Set `dry_run = true`
-   - Strip `--dry-run` from the beginning of `$ARGUMENTS` (trim leading whitespace from remainder)
-   - Continue to Step 1 with the remaining arguments
-
-2. If `$ARGUMENTS` does NOT start with `--dry-run`:
-   - Set `dry_run = false`
-   - Continue to Step 1 with `$ARGUMENTS` unchanged
+`--status` only reads, so it ignores both flags: set both to false and print `Note: {flag} is ignored with --status.` for each one given.
 
 ## Step 1: Parse Input Mode
 
-Read the (possibly stripped) arguments and determine the entry mode:
+Read the arguments left after Step 0 and determine the entry mode:
 
 1. **Status mode**: Arguments start with `--status`
    - If followed by `#NNN` or `NNN`: set mode = `status`, issue = NNN
@@ -67,24 +59,25 @@ Read the (possibly stripped) arguments and determine the entry mode:
 
 5. **No arguments**: Display usage help and exit:
    ```
-   Usage: /aod.run <idea | #NNN | --resume | --status | --dry-run>
+   Usage: /aod.run [--autonomous] [--dry-run] <idea | #NNN | --resume | --status [#NNN]>
 
    Examples:
-     /aod.run "Add dark mode toggle"    Start new lifecycle from idea
+     /aod.run "Add dark mode toggle"     Start new lifecycle from idea
      /aod.run #22                        Resume from GitHub Issue #22
      /aod.run --resume                   Continue from last checkpoint
      /aod.run --status                   View current orchestration state
      /aod.run --status #22               View status for issue #22
-     /aod.run --dry-run "Add feature"   Preview lifecycle without executing
-     /aod.run --dry-run #22             Preview from issue without executing
-     /aod.run --dry-run --resume        Preview resume without executing
+     /aod.run --autonomous #22           Run issue #22 in autonomous mode
+     /aod.run --dry-run "Add feature"    Preview lifecycle without executing
+     /aod.run --dry-run #22              Preview from issue without executing
+     /aod.run --dry-run --resume         Preview resume without executing
 
-   Lifecycle stages: Discover → Define → Plan (plan → tasks) → Build → Deliver → Document
-   All 6 stages are orchestrated by aod.run. Document runs automatically as Stage 6.
-   Governance gates pause at each stage boundary for Triad sign-offs.
+   Lifecycle stages (six): Discover → Define → Plan → Build → Deliver → Document
+   Each stage command runs its own governance reviews.
    State is persisted to .aod/run-state.json for session resilience.
 
-   Flags:
+   Flags (before or after the mode argument, ignored with --status):
+     --autonomous      Run in autonomous mode
      --dry-run         Read-only preview mode, no modifications
    ```
 
@@ -101,39 +94,44 @@ Mode: {mode}
 Issue: {issue_number or "none"}
 Idea: {idea_text or "none"}
 DryRun: {true or false}
+Autonomous: {true or false}
 ```
 
 The `aod-run` skill will take over from here.
 
 ## Expected Behavior by Mode
 
+The six stages are Discover → Define → Plan → Build → Deliver → Document.
+
 ### New Idea (`"text"`)
-1. Creates initial state file with `current_stage: "discover"`
-2. Chains through: Discover → Define → Plan → Build → Deliver
-3. Pauses at governance gates for Triad sign-offs
+1. Creates the state file at Discover
+2. Chains through: Discover → Define → Plan → Build → Deliver → Document
+3. Each stage command runs its own governance reviews
 4. On session overflow: state is on disk, resume with `--resume`
 
 ### Issue (`#NNN`)
-1. Reads GitHub Issue labels to detect current stage
-2. Scans disk for existing artifacts (PRD, spec, plan, tasks)
-3. Creates state file with completed stages pre-filled
-4. Resumes from the first incomplete stage
+1. Reads the GitHub Issue and the feature's files
+2. Counts Define and Plan as done only when their files pass the stage check
+3. Starts at the first stage that is not done
 
 ### Resume (`--resume`)
 1. Reads `.aod/run-state.json` and validates schema
-2. Checks artifact consistency (warns if files are missing)
-3. Detects stale state (>7 days) and asks for confirmation
-4. Continues from the last completed stage boundary
+2. Checks Define and Plan from their files again
+3. Detects stale state (>7 days) and asks for confirmation (an autonomous run resumes without asking)
+4. Continues from the first stage that is not done
 
 ### Status (`--status`)
 1. Read-only display — never modifies state or artifacts
-2. Shows stage map, feature name, governance gate results
-3. With `#NNN`: infers status from GitHub label + disk artifacts if no state file
+2. Shows the six-stage map, feature name, governance gate results
+3. With `#NNN`: infers status from disk artifacts and the GitHub label if no state file
+
+### Autonomous (`--autonomous`)
+1. Combinable with idea, issue, or resume modes; asks no consent question
+2. A new run is autonomous only with the flag. A resumed run keeps its saved mode, and the flag switches an interactive one on
+3. Stage commands get `--autonomous`. The run approves and overrides nothing on its own; the skill says when it halts or still asks you
 
 ### Dry-Run (`--dry-run`)
 1. Read-only preview — never modifies state, git, or GitHub
-2. Shows planned stages (EXECUTE/SKIP), governance gates, and expected artifacts
-3. Combinable with idea, issue, or resume modes (flag must appear first)
+2. Shows the six stages (EXECUTE/SKIP), governance gates, and expected artifacts
+3. Combinable with idea, issue, or resume modes
 4. Exits immediately after preview display
-5. If combined with `--status`: the `--dry-run` flag is ignored (status is already read-only)
-

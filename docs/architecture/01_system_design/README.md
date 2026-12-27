@@ -1373,7 +1373,7 @@ See [plan.md](../../../specs/215-delivery-cost-row/plan.md) + [spec.md](../../..
 | Define skill | `.claude/skills/aod-define/SKILL.md` | Rewritten. Type inference, research, drafting of both files, spec quality checks. |
 | Full PRD template | `.claude/skills/aod-define/references/full-prd-template.md` | New. Read only for Infrastructure PRDs or `--full`. |
 | Plan pickup | `.claude/skills/aod-plan/SKILL.md`, `.claude/commands/aod.{plan,project-plan,tasks}.md` | `/aod.plan #NNN` takes the branch name from `specs/{NNN}-*/` and stops when the pair is not approved. `/aod.project-plan` returns spec defects to Define. `/aod.tasks` writes the timeline estimate. |
-| Orchestrator | `.claude/skills/aod-run/SKILL.md` and its `references/` | The `spec` substage is a check of the pair, not a skill call. A return rule covers every way Define can end. |
+| Orchestrator | `.claude/skills/aod-run/SKILL.md` and its `references/` | The `spec` substage is a check of the pair, not a skill call. A return rule covers every way Define can end. *Replaced by Feature 214: there are no substages, and `run-stage-check.sh` checks Define.* |
 | Governance text | `.aod/memory/constitution.md` 1.1.0, `.claude/rules/governance.md`, Triad agent files, `docs/standards/TRIAD_COLLABORATION.md` | Sign-offs, vetoes and tiers for the new Define. |
 | Retired | `/aod.spec`, the `aod-spec` skill, `create-new-feature.sh` | Removed, and listed in `.aod/retired-paths.txt`. |
 
@@ -1402,14 +1402,14 @@ flowchart TD
 - **State lives in the files.** Routing reads the PRD and spec.md frontmatter, so a later session can continue from any point. Before an approved pair changes, Define removes `owner_acceptance` and sets spec.md's `pm_signoff` status to `null`; a run that stops early is then reviewed again, not accepted.
 - **Frontmatter.** Each Define sign-off carries `rounds`, the number of rejected rounds before the verdict, computed and not judged. `owner_acceptance` is a top-level key in spec.md, and it is a record, not a sign-off: the Plan stage checks the sign-offs, not the acceptance.
 - **Vetoes moved, none dropped.** Architect on the technical approach: from the PRD to plan.md. Architect on claims about the existing system: at Define for Infrastructure PRDs and under the Full tier, otherwise on plan.md. Team-Lead on the timeline: from the PRD to tasks.md.
-- **Orchestrator reads Define from disk.** `/aod.run` does not use the governance cache for Define and the `spec` substage, because an approval cached before an owner's stop could hide a later rejection. The `spec` substage key and the run-state schema are unchanged.
+- **Orchestrator reads Define from disk.** `/aod.run` does not use the governance cache for Define and the `spec` substage, because an approval cached before an owner's stop could hide a later rejection. The `spec` substage key and the run-state schema are unchanged. *Replaced by Feature 214: the `spec` substage is gone, and `run-stage-check.sh` checks Define from the files.*
 - **Size.** The Define prompts went from 1,887 to 1,079 lines (42.8% fewer). A normal Feature run reads 782 of them.
 - **Verified.** Two smoke runs of the real command, one interactive and one interactive plus autonomous, driven by the main session at the owner's request; the second included a live rejection and correction. 91 of 102 suites pass, and the same 11 fail as in the baseline taken before the change.
 
 **Known limits**:
 - Checked by reading or paper traces only, not run live: `/aod.plan #NNN`, spec-only from an older approved PRD, `/aod.run`, the return of a spec finding from `/aod.project-plan`, Infrastructure PRDs, BLOCKED, the three-round limit, and the Light and Full tiers. The full list is in [handoff.md](../../../specs/211-consolidate-define/handoff.md).
 - `delivery-cost.sh` does not read `rounds` and counts the PRD and spec.md separately, so one rejected Define round shows as two in the total.
-- The tier table in `aod-run/references/governance.md` still has the old Define and `spec` cells, with a note that the new gate supersedes them until #214.
+- The tier table in `aod-run/references/governance.md` still has the old Define and `spec` cells, with a note that the new gate supersedes them until #214. *Replaced by Feature 214: the tier table is current, without a `spec` substage.*
 
 **Adopter impact**: run `/aod.update`, then use `/aod.define` where `/aod.spec` was used. Features in flight need no migration. The constitution is not updated for adopters, so the release note carries the change to apply by hand: [DOWNSTREAM_UPDATE.md § One-pass Define](../../guides/DOWNSTREAM_UPDATE.md#release-notes--one-pass-define-211).
 
@@ -1429,7 +1429,7 @@ See [plan.md](../../../specs/211-consolidate-define/plan.md) + [spec.md](../../.
 | Plan skill | `.claude/skills/aod-plan/SKILL.md` | Rewritten. Opens the branch and draft PR, withdraws approvals, drafts and revises plan.md, the design files and tasks.md. |
 | Team-Lead format | `.claude/skills/aod-plan/references/team-lead-files.md` | New. Format of agent-assignments.md and feasibility-check.md. Read by the Team-Lead only. |
 | Delivery-work check | `.aod/templates/rubrics/teamlead-review.md` section 5, `.claude/commands/aod.analyze.md` pass G | Tasks end where Build ends. A task that does the work of `/aod.deliver` or `/aod.document` is reported as HIGH. |
-| Orchestrator | `.claude/skills/aod-run/SKILL.md` and its `references/` | `project_plan` calls `aod.plan`. `tasks` is a check of both files, and calls `aod.plan` only when the check fails. A return rule covers every way Plan can end. |
+| Orchestrator | `.claude/skills/aod-run/SKILL.md` and its `references/` | `project_plan` calls `aod.plan`. `tasks` is a check of both files, and calls `aod.plan` only when the check fails. A return rule covers every way Plan can end. *Replaced by Feature 214: Plan is one stage without substages, checked by `run-stage-check.sh`.* |
 | Scripts | `.aod/scripts/bash/setup-plan.sh`, `check-prerequisites.sh` | `setup-plan.sh` keeps an existing plan.md; before, it overwrote it. Messages name `/aod.plan`. |
 | Reviewer rules | `.claude/hooks/reviewer-guard.sh`, REPRO REQUEST in `.claude/commands/aod.build.md` | The guard allows `SubagentHandback`, which delivers a reviewer's report in auto mode. A test file that a reviewer asks to run needs no confirmation only when it is tracked, unchanged and outside `.aod/results/`, and gets no further arguments. |
 | Governance text | `.aod/memory/constitution.md` 1.2.0, `.claude/rules/governance.md`, Triad agent files, `docs/standards/TRIAD_COLLABORATION.md` | One Plan gate, signed by all three roles on both files. Gate counts: Light 5, Standard 6, Full 6. |
@@ -1465,12 +1465,12 @@ On P5 (plan.md approved, tasks.md not) the review covers tasks.md only, and plan
 - **A changed spec is noticed.** `planned_from` in both plan files holds a 12-character `git hash-object` fingerprint of the PRD and of spec.md, taken without their frontmatter. A new sign-off or acceptance does not change it, and an edit on the same day does. A file without the key counts as current, so older features need no migration.
 - **Frontmatter.** When both files were reviewed, they carry the same three sign-offs and the same `rounds`. `owner_acceptance` stands in plan.md only. It is a record, not a sign-off: `/aod.build` does not require it.
 - **Vetoes kept.** The Team-Lead now signs plan.md too, and writes the estimate before its verdict, so its timeline veto rests on it. Any role can return a spec finding, which goes to Define. An override passes the Plan review, but `/aod.deliver` refuses the feature until a fresh approval replaces it.
-- **Orchestrator reads Plan from disk.** No gate of `/aod.run` reads the governance cache any more. The cache is still written and cleared until #214. Substage names and the run-state schema are unchanged.
+- **Orchestrator reads Plan from disk.** No gate of `/aod.run` reads the governance cache any more. The cache is still written and cleared until #214. Substage names and the run-state schema are unchanged. *Replaced by Feature 214: Plan has no substages, `/aod.run` no longer writes the cache, and the schema stays `1.0` with additive keys.*
 - **Size.** The Plan prompts went from 1,037 to 850 lines (18.0% fewer) but from 8,200 to 9,799 words (19.5% more). The target of 675 lines is missed. A run without rejections uses 3 reviewer runs instead of 6.
 - **Verified.** Live runs on scratch features: new plan, stop and resume, Keep and Revise after a changed spec, tasks only on an old plan.md, autonomous, and the stops. 92 of 103 suites pass, and the same 11 fail on the same assertions as in the baseline taken before the change. New suite: `tests/unit/plan_scope.test.sh`, in the `enforcement-tests-bash32` CI job.
 
 **Known limits**:
-- Checked by paper traces only, not run live: `/aod.run` through the new Plan, BLOCKED and overrides, the three-round limit, and a spec finding from a reviewer. The reworded question after a changed spec was read, not run.
+- Checked by paper traces only, not run live: `/aod.run` through the new Plan, BLOCKED and overrides, the three-round limit, and a spec finding from a reviewer. The reworded question after a changed spec was read, not run. *Replaced by Feature 214 for `/aod.run`, whose loop it rewrote.*
 - `/aod.build` does not notice that the PRD or spec.md changed after planning (suggested for #213).
 - `delivery-cost.sh` counts plan.md and tasks.md separately, so one rejected Plan round shows as two in the total (#265).
 - The open points for #213, #214 and #265 are in [handover.md](../../../specs/212-consolidate-plan/handover.md).
@@ -1542,3 +1542,68 @@ Resume at a rejection: code changed -> review again; unchanged -> fix, or after 
 **Adopter impact**: run `/aod.update`. Features in the middle of Build need no migration: `/aod.build` goes on with the open tasks, and runs the checkpoint first when it is missing. A script or CI job that waits for `security-scan.md`, `economy-check.md` or `design-check.md` must change. The constitution and a few other files are not updated for adopters, so the release note carries the edits to apply by hand. In constitution 1.3.0, Principle IX asks for a passed security review instead of a passed scan. Release note: [DOWNSTREAM_UPDATE.md § One checkpoint, one final review in Build](../../guides/DOWNSTREAM_UPDATE.md#release-notes--one-checkpoint-one-final-review-in-build-213).
 
 See [plan.md](../../../specs/213-streamline-build-gates/plan.md) + [spec.md](../../../specs/213-streamline-build-gates/spec.md) + [contracts/](../../../specs/213-streamline-build-gates/contracts/) + [build-review.md](../../../specs/213-streamline-build-gates/build-review.md). No new ADR: the plan's Decisions 1 to 12 and the contracts record the design. [ADR-008](../02_ADRs/ADR-008-opt-out-flag-for-default-quality-gates.md), [ADR-011](../02_ADRs/ADR-011-multi-flag-opt-out-and-step-insertion-pattern.md) and [ADR-017](../02_ADRs/ADR-017-native-enforcement.md) carry amendments of 2026-12-23, and the constitution's 1.3.0 Sync Impact Report records the governance change. No new pattern: a commit that decides whether a review verdict still holds has one instance. With `planned_from` (#212), that makes two uses of a pin that notices stale state, below the Rule of Three.
+
+### Feature 214: align-aod-run
+
+`/aod.run` is a plain chain of the six stage commands: Discover, Define, Plan, Build, Deliver, Document. Plan is one stage without substages: new run states write `"substages": null` for it, an old `substages` object stays as history, and `current_substage` is null after normalization. `--autonomous` sets the top-level `autonomous_mode` key, saved before the first stage, with no consent question. A new run takes its mode from the flag; a resumed run keeps the saved mode, and the flag switches an interactive one on. Define and Plan pass only on what their files say, read by the new `run-stage-check.sh`, which the real run, the entry modes, the dry run and the status display all call. `run-state.sh` gains three functions: `aod_state_normalize` brings an old state file to the current shape (schema stays `1.0`; the dry run and the status display never call it), `aod_state_record_acceptance` records the decision at Define or Plan, and `aod_state_lifecycle_summary` prints the figures of the Lifecycle Complete summary. The owner's Stop is one of the recorded decisions: only the owner's acceptance clears it, and the function refuses to write an automatic acceptance over it.
+
+#### Components
+
+| Component | File | Change |
+|---|---|---|
+| Stage checks | `.aod/scripts/bash/run-stage-check.sh` (new) | `define` and `plan` checks from frontmatter, one result line ([stage-check.md](../../../specs/214-align-aod-run/contracts/stage-check.md)) |
+| State functions | `.aod/scripts/bash/run-state.sh` | `aod_state_normalize`, `aod_state_record_acceptance`, `aod_state_lifecycle_summary` ([run-state.md](../../../specs/214-align-aod-run/contracts/run-state.md)) |
+| Orchestrator | `.claude/skills/aod-run/SKILL.md` | Rewritten: loop, stage table, return rules, acceptance, Stop rule, display ([run-loop.md](../../../specs/214-align-aod-run/contracts/run-loop.md)) |
+| Entry and status | `references/entry-modes.md` | New idea, issue, resume, status and branch finding through the checks; the new-state JSON with the mode and no Plan substages; no label choices |
+| Rejections | `references/governance.md` | Stage-end handling replaces retries and the circuit breaker; current tier table; no cache writes |
+| Preview | `references/dry-run.md` | Six stages, the same checks, Document row, read-only |
+| Errors and completion | `references/error-recovery.md` | Build and Deliver halts moved here; Lifecycle Complete from the summary function; empty state file |
+| Command | `.claude/commands/aod.run.md` | `--autonomous` with every mode; usage and behavior text |
+| Stage commands | `aod.define.md` (3 lines), `aod.plan.md` (1 row) | Under `/aod.run`, the run goes on in the same turn |
+| Rule text | constitution (1.4.0), `.claude/rules/governance.md`, `docs/AOD_TRIAD.md`, `docs/standards/TRIAD_COLLABORATION.md`, `docs/guides/AOD_LIFECYCLE.md` | One sentence for when `/aod.run` asks (FR-034) |
+| Guides | `AOD_LIFECYCLE.md`, `AOD_QUICKSTART.md`, `AOD_INFOGRAPHIC.md`, `AOD_TRIAD.md`, `.claude/rules/commands.md`, `docs/architecture/01_system_design/README.md` | Six stages, `--autonomous`, no Plan substages |
+| Architecture docs | `docs/architecture/03_patterns/README.md`, `docs/architecture/00_Tech_Stack/README.md` | The circuit-breaker example no longer names the removed governance circuit breaker; the script table names `run-stage-check.sh` and the three new `run-state.sh` functions; the cache line says "cleared, not written" |
+| Release note | `docs/guides/DOWNSTREAM_UPDATE.md` | A section for #214, as #211 to #213 have: runs in flight (old state files are normalized on resume; under Standard and Full, a state at Build asks once at Define when spec.md has no acceptance, from before #211, and once at Plan when plan.md has none, from before #212), `--autonomous` and the saved mode, and the lines to copy by hand: the FR-034 sentence and version 1.4.0 into the constitution, and the `/aod.run` line of `.claude/rules/commands.md`. Both files are `user` in the template manifest, so `/aod.update` never ships them |
+| Tests | 2 new suites, `governance_cache_bypass.bats`, `.github/workflows/manifest-coverage.yml` | New suites in the bash 3.2 list; T4a follows the removed handler |
+
+#### Data Flow
+
+```
+Entry:  flags -> mode (new state: the flag; loaded state: saved, --autonomous switches on)
+        -> state (new, or read + normalized) -> branch -> position
+        (dry run, status: read only, no normalize, no write)
+Position: discover done when the issue exists; define/plan from run-stage-check.sh;
+          build/deliver/document from the state, or without a state file from the label,
+          and only when both checks pass;
+          note which of spec.md and plan.md exist without an acceptance at entry
+Loop:   stage check passes? -> record completed, no call (FR-003)
+        else -> args (mode, Stop rule) -> stage command -> return rule -> record
+          pass      -> acceptance record -> checkpoint -> label -> next stage, same turn
+          stopped   -> record "stopped" -> halt
+          cap       -> autonomous: halt | interactive: Address now / Override / Pause
+          blocked   -> halt (owner chose Abort, or autonomous)
+          spec find -> Define --revision (autonomous: once) -> Plan again
+          error     -> halt with the command's message
+End:    Document completed -> Lifecycle Complete (summary function) -> archive
+```
+
+#### Delivered State
+
+- **The files decide Define and Plan.** A label, a cached verdict or a file that is merely there never completes either stage. `run-stage-check.sh` only reads. Exit 2 (`ambiguous`, `unreadable`) halts the run and never counts as done. Once Build is completed, the run does not check the two stages again.
+- **The acceptance is read by allowlist.** `owner_acceptance` counts only as a map of plain `key: value` pairs with one `decision`, exactly `accepted` or `auto-accepted`. No key, or `null`, is `none`. Anything else makes the result `unreadable`. The first version read some malformed values as `accepted`, which could clear the owner's Stop. The final review found it (C1, R2-W1 in [build-review.md](../../../specs/214-align-aod-run/build-review.md)).
+- **The owner's Stop holds in code.** `aod_state_record_acceptance` refuses an automatic acceptance over a recorded Stop (exit 3), so the rule does not depend on prompt text. The run then asks the owner, in every tier and also when it is autonomous.
+- **One retry layer.** Each stage command owns its review loop. After three rejections in a row an autonomous run halts, and an interactive one asks: address now, override with at least 20 characters, or pause. A blocked review halts both. A spec finding at Plan goes back to Define, in an autonomous run once.
+- **Old state files.** `aod_state_normalize` maps the `spec` substage to Define, and `project_plan` and `tasks` to Plan. It keeps every other key, and `version` stays `1.0`. A stage that is marked done but does not pass its check is reopened, and `build_progress` is kept.
+- **Size.** `SKILL.md` went from 763 to 409 lines (target: under 500).
+- **Verified.** The full comparison ran at wave 5: 106 suites, of which 95 pass, 10 fail on the same assertions as on main, and the docker suite did not run. The new suites `run_stage_check.test.sh` and `run_state_legacy.test.sh` run in the `enforcement-tests-bash32` CI job, which passed again on the last code commit (`0764f32`). The routing rests on 40 paper traces, all passing after two defects were fixed.
+
+**Known limits**:
+- No live `/aod.run` was made. Loop 11 (`/aod.run #216 --autonomous`) is the first, and it measures SC-001 and SC-002. If the return of a Skill call ends the turn whatever the prompt says, #53 is still open.
+- The traces are older than the prompt fixes of the final review: labels without a state file, the character check on branch names, and hyphens in titles. Those have no automated test.
+- Nothing switches a saved autonomous mode back to interactive.
+- Under the Light tier a Stop lives only in the run state, so deleting `.aod/run-state.json` drops it.
+- Without a state file, a failing check under a `stage:document` label runs Build and Deliver again (R2-S3, accepted with the approval).
+
+**Adopter impact**: run `/aod.update`. Runs in flight need no migration: the next resume brings the state file to the new shape. A new run is interactive unless it gets `--autonomous`; before, the run asked, and the default answer was autonomous. The constitution (1.4.0), `.claude/rules/commands.md` and `.gitignore` are not updated for adopters, so the release note carries the edits to apply by hand: [DOWNSTREAM_UPDATE.md § A plain six-stage run](../../guides/DOWNSTREAM_UPDATE.md#release-notes--a-plain-six-stage-run-214).
+
+See [plan.md](../../../specs/214-align-aod-run/plan.md) + [spec.md](../../../specs/214-align-aod-run/spec.md) + [contracts/](../../../specs/214-align-aod-run/contracts/) + [build-review.md](../../../specs/214-align-aod-run/build-review.md) + [delivery.md](../../../specs/214-align-aod-run/delivery.md). No new ADR: the plan's Decisions 1 to 19 and the contracts record the design, and the constitution's 1.4.0 Sync Impact Report records the governance change. [ADR-001](../02_ADRs/ADR-001-atomic-state-persistence.md) and [ADR-002](../02_ADRs/ADR-002-prompt-segmentation.md) still hold: every state write is atomic, and `SKILL.md` keeps its four references. No new pattern: reading governance frontmatter by allowlist has one instance.

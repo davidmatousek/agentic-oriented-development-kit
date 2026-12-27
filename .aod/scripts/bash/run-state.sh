@@ -25,6 +25,9 @@
 #   aod_state_cache_governance <art> <rev> <status> <summary> — Cache verdict
 #   aod_state_clear_governance_cache <art> — Invalidate cache for artifact
 #   aod_state_signoff_present <spec> <plan> <tasks> — Role-tagged APPROVED + DoD-ack check (0/1/2)
+#   aod_state_normalize [--autonomous] - Bring a loaded state to the current shape
+#   aod_state_record_acceptance <stage> <decision> <actor> [reason] - Record acceptance (0/1/2/3)
+#   aod_state_lifecycle_summary     - key=value figures for the Lifecycle Complete summary
 #
 # Requires: jq (JSON processor)
 # Bash 3.2 compatible (macOS default)
@@ -678,4 +681,165 @@ aod_state_signoff_present() {
     grep -qF '<!-- DOD-ACK -->' "$tasks" || return 1
 
     return 0
+}
+
+# ============================================================================
+# Run Alignment (Feature 214) — specs/214-align-aod-run/contracts/run-state.md
+# ============================================================================
+
+# True when the state file holds exactly one JSON object. `jq .` alone accepts
+# empty input with exit 0, so a 0-byte file passes aod_state_read.
+_aod_state_is_object() {
+    jq -es 'length == 1 and (.[0] | type == "object")' "$AOD_STATE_FILE" >/dev/null 2>&1
+}
+
+# Bring a loaded state to the current shape (data-model.md, "Legacy mapping").
+# Args: [--autonomous]
+# Output: one "normalized: ..." line per change; nothing when nothing changed.
+# Returns: 0 done, 1 no state file / jq missing / write failed, 2 empty or unparsable
+aod_state_normalize() {
+    aod_state_check_jq || return 1
+
+    local auto=false
+    case "${1:-}" in
+        "") ;;
+        --autonomous) auto=true ;;
+        *)
+            echo "[aod] ERROR: Unknown argument to aod_state_normalize: $1" >&2
+            return 1
+            ;;
+    esac
+
+    if ! aod_state_exists; then
+        echo "[aod] ERROR: No state file found at $AOD_STATE_FILE" >&2
+        return 1
+    fi
+    if ! _aod_state_is_object; then
+        echo "[aod] ERROR: State file is empty or not valid JSON" >&2
+        return 2
+    fi
+
+    local state substage saved_mode new_stage
+    state=$(jq --argjson auto "$auto" '
+        (if .current_stage == "plan" and .current_substage == "spec" then
+             .current_stage = "define"
+             | .stages.define.status = "in_progress"
+             | .stages.plan.status = "pending"
+         elif .current_stage == "plan"
+              and (.current_substage == "project_plan" or .current_substage == "tasks")
+              and .stages.plan.status != "completed" then
+             .stages.plan.status = "in_progress"
+         else . end)
+        | .current_substage = null
+        | if $auto then .autonomous_mode = true else .autonomous_mode //= false end
+    ' "$AOD_STATE_FILE") || return 1
+
+    substage=$(jq -r '.current_substage // empty' "$AOD_STATE_FILE") || return 1
+    saved_mode=$(jq -r '.autonomous_mode' "$AOD_STATE_FILE") || return 1
+
+    local changes=""
+    if [[ -n "$substage" ]]; then
+        new_stage=$(echo "$state" | jq -r '.current_stage') || return 1
+        changes="normalized: current_substage $substage -> current_stage $new_stage"$'\n'
+    fi
+    if [[ "$auto" == "true" && "$saved_mode" != "true" ]]; then
+        changes="${changes}normalized: autonomous_mode true (--autonomous)"$'\n'
+    elif [[ "$saved_mode" == "null" ]]; then
+        changes="${changes}normalized: autonomous_mode false (not saved before)"$'\n'
+    fi
+
+    [[ -n "$changes" ]] || return 0
+    aod_state_write "$state" || return 1
+    printf '%s' "$changes"
+}
+
+# Record the owner-acceptance outcome of Define or Plan.
+# Args: $1 = stage (define|plan), $2 = decision (accepted|auto-accepted|stopped),
+#       $3 = actor (owner|autonomous-run),
+#       $4 = reason, only for auto-accepted (autonomous run|light tier|spec finding)
+# Returns: 0 written, 2 bad arguments, 3 auto-accept refused over a stop, 1 other
+aod_state_record_acceptance() {
+    aod_state_check_jq || return 1
+
+    local stage="${1:-}" decision="${2:-}" actor="${3:-}" reason="${4:-}"
+    local bad=""
+
+    [[ $# -le 4 ]] || bad="too many arguments"
+    case "$stage" in define|plan) ;; *) bad="stage must be define or plan" ;; esac
+    case "$actor" in owner|autonomous-run) ;; *) bad="actor must be owner or autonomous-run" ;; esac
+    case "$decision" in
+        accepted|stopped)
+            [[ -z "$reason" ]] || bad="a reason is only allowed with auto-accepted"
+            ;;
+        auto-accepted)
+            case "$reason" in
+                "autonomous run"|"light tier"|"spec finding") ;;
+                *) bad="auto-accepted needs a reason: autonomous run, light tier or spec finding" ;;
+            esac
+            ;;
+        *) bad="decision must be accepted, auto-accepted or stopped" ;;
+    esac
+    if [[ -n "$bad" ]]; then
+        echo "[aod] ERROR: aod_state_record_acceptance: $bad" >&2
+        return 2
+    fi
+
+    if ! aod_state_exists || ! _aod_state_is_object; then
+        echo "[aod] ERROR: No readable state file at $AOD_STATE_FILE" >&2
+        return 1
+    fi
+
+    # A stop is the owner's: only an explicit accepted or stopped replaces it.
+    if [[ "$decision" == "auto-accepted" ]]; then
+        local since
+        since=$(jq -r --arg s "$stage" \
+            '.stages[$s].acceptance | if .decision == "stopped" then .date else empty end' \
+            "$AOD_STATE_FILE") || return 1
+        if [[ -n "$since" ]]; then
+            echo "stop pending at $stage since $since" >&2
+            return 3
+        fi
+    fi
+
+    local state
+    state=$(jq --arg s "$stage" --arg d "$decision" --arg a "$actor" --arg r "$reason" \
+        --arg day "$(date +%Y-%m-%d)" --arg ts "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" '
+        .stages[$s].acceptance =
+            ({decision: $d, actor: $a, date: $day}
+             + (if $r == "" then {} else {reason: $r} end))
+        | if $d == "auto-accepted" then
+              .autonomous_decisions += [{decision: "auto_accept", stage: $s, reason: $r, timestamp: $ts}]
+          else . end
+    ' "$AOD_STATE_FILE") || return 1
+
+    aod_state_write "$state" || return 1
+}
+
+# Figures for the Lifecycle Complete summary, one key=value per line.
+# Gates are Define and Plan only; the acceptance never counts as a gate.
+# Returns: 0, or 1 when there is no readable state file or jq is missing
+aod_state_lifecycle_summary() {
+    aod_state_check_jq || return 1
+
+    if ! aod_state_exists || ! _aod_state_is_object; then
+        echo "[aod] ERROR: No readable state file at $AOD_STATE_FILE" >&2
+        return 1
+    fi
+
+    jq -r '
+        def acceptance($s):
+            .stages[$s].acceptance
+            | if . == null then "none" else "\(.decision) (\(.reason // .actor), \(.date))" end;
+        [.stages.define, .stages.plan] as $gates
+        | "stages_completed=\([.stages[]? | select(.status == "completed")] | length)",
+          "sessions=\(.session_count // 0)",
+          "duration_hours=\(try (((.updated_at | fromdateiso8601) - (.started_at | fromdateiso8601)) / 3600 | floor) catch "unknown")",
+          "rejections=\(.gate_rejections // [] | length)",
+          "interventions=\(.intervention_count // 0)",
+          "define_acceptance=\(acceptance("define"))",
+          "plan_acceptance=\(acceptance("plan"))",
+          "gates_passed=\([$gates[] | select(.status == "completed")] | length)",
+          "gates_total=\($gates | length)",
+          "gates_overridden=\([$gates[] | select([.governance | .. | strings] | index("BLOCKED_OVERRIDDEN"))] | length)"
+    ' "$AOD_STATE_FILE" || return 1
 }

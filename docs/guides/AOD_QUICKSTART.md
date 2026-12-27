@@ -87,7 +87,7 @@ Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define
 | `/aod.roadmap` | Scaffold quarterly roadmap from completed PRDs |
 | `/aod.okrs` | Scaffold OKR document with standard template |
 | `/aod.stack` | Manage stack packs (activate, remove, list, scaffold) |
-| `/aod.run` | Full lifecycle orchestrator — chains stages 1-5 |
+| `/aod.run` | Full lifecycle orchestrator — chains all six stages, Discover to Document; add `--autonomous` to run without pausing for your acceptance |
 
 ### Template Maintenance Commands
 
@@ -101,7 +101,7 @@ Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define
 |----------|-----------|
 | Raw idea, need validation | `/aod.discover` |
 | Requirements already clear | `/aod.define` |
-| Want full automation (stages 1-5) | `/aod.run` |
+| Want full automation (all six stages, Document included) | `/aod.run --autonomous` |
 | Multiple features from a blueprint | `/aod.orchestrate` |
 
 ---

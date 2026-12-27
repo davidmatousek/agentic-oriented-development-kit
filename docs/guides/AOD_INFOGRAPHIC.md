@@ -141,8 +141,8 @@
        | Gate: Human approval per step (accept / reject / skip)          |
        +-----------------------------------------------------------------+
 
-  NOTE: Stage 6 is NOT part of /aod.run. It runs separately after Deliver
-  because it requires sustained human interaction and judgment.
+  NOTE: /aod.run runs Stage 6 after Deliver. With --autonomous it calls
+  /aod.document --autonomous, which leaves API sync findings for you.
 
 ================================================================================================
   ARTIFACT TRAIL
@@ -159,7 +159,9 @@
                    /aod.kickstart        POC kickstart: consumer guide + seed features
                    /aod.blueprint        Multi-feature story generation from consumer guide
 
-  ORCHESTRATION    /aod.run              Full lifecycle orchestrator (chains stages 1-5)
+  ORCHESTRATION    /aod.run              Chains all 6 stages, Discover to Document
+                                         (--autonomous: no acceptance pauses,
+                                         except after a Stop or on resume)
                    /aod.orchestrate      Multi-feature parallel wave execution (P0/P1/P2)
 
   TEMPLATE SYNC    /aod.update           Adopter pulls upstream template updates (F129)

@@ -357,7 +357,7 @@ Blocked by the {product manager | architect}: {blocker, in one sentence}. Nothin
 Change the PRD or spec to remove the blocker, then run /aod.define #{number} for a new review.
 ```
 
-Under `/aod.run`, print the message and return to the run's loop.
+Under `/aod.run`, print the message and return to the run's loop; the run goes on in the same turn.
 
 ## Step 7: Record the result
 
@@ -479,7 +479,7 @@ Stopped. The files are saved, and nothing is marked as accepted.
 To decide later: /aod.define #{number}
 ```
 
-Under `/aod.run`, print it and return to the run's loop.
+Under `/aod.run`, print it and return to the run's loop; the run goes on in the same turn.
 
 ### 8.3 Record
 
@@ -506,4 +506,4 @@ To change the scope before planning: /aod.define #{number} --revision
 Next: /aod.plan #{number}
 ```
 
-Under `/aod.run`, print them and return to the run's loop.
+Under `/aod.run`, print them and return to the run's loop; the run goes on in the same turn.

@@ -23,7 +23,7 @@ The AOD Lifecycle is a single, linear sequence of **6 stages** organized into **
                                                     New ideas --> Discover
 ```
 
-Stages 1-5 are orchestrated by `/aod.run`. Stage 6 (Document) is a separate human-driven command (`/aod.document`) for post-delivery quality review.
+`/aod.run` chains all six stages: Discover, Define, Plan, Build, Deliver, Document. With `--autonomous` it runs without pausing for your acceptance; [Plan](#3-plan-delivery-phase) below names the exception. You can also run Stage 6 by hand with `/aod.document` after delivery.
 
 <!-- pr_per_cycle:single -->
 #### Document stage (single mode)
@@ -119,7 +119,7 @@ On `main`, give the issue number (`/aod.plan #NNN`): the command checks that the
 1. `plan.md`, its design files and `tasks.md` are written
 2. The files are checked against each other, and problems found are fixed
 3. The PM, Architect, and Team-Lead review `plan.md` and `tasks.md` together. The Team-Lead also writes the agent assignments and the timeline estimate. If a reviewer asks for changes, the files are revised and reviewed again
-4. You see a summary with the estimate and the open concerns, and choose **Accept**, **Request changes**, or **Stop**. The Light tier and autonomous runs record the acceptance without asking. One exception: `/aod.run` asks you while it is at Plan and finds `plan.md` and `tasks.md` approved but not yet accepted, because you may have chosen Stop earlier (under the Light tier it still records the acceptance without asking)
+4. You see a summary with the estimate and the open concerns, and choose **Accept**, **Request changes**, or **Stop**. The Light tier records the acceptance without asking. Autonomous runs do not pause for acceptance in any tier, with one exception: `/aod.run` asks the owner at Define or Plan when the owner stopped there and has not accepted since (an automatic acceptance does not count), or when a resumed or restarted run finds that stage's spec.md or plan.md without an acceptance; under the Light tier it asks only after such a stop.
 
 To change the plan later, run `/aod.plan #NNN --revision`. If what the feature delivers changes, change the spec first with `/aod.define #NNN --revision`, then run `/aod.plan #NNN`: it notices the change and offers to revise or keep the plan.
 
@@ -204,7 +204,7 @@ The in-deliver figure stops earlier than the close commit, because deliver captu
 | API Sync | Compares code endpoints against OpenAPI spec, flags mismatches |
 | KB Review | Reviews institutional knowledge entries captured during Build/Deliver |
 
-**Note**: Stage 6 is NOT part of the `/aod.run` orchestrator. It runs separately after Deliver because it requires sustained human interaction and judgment.
+**Note**: `/aod.run` runs Document after Deliver as its sixth stage. An interactive run asks for your approval at each step, as above. `/aod.run --autonomous` calls `/aod.document --autonomous`, which accepts the simplification, docstring, CHANGELOG and KB changes itself and leaves API sync findings for you to review.
 
 ---
 
@@ -309,7 +309,7 @@ Which gates activate at each stage, per tier.
 
 | Command | Purpose |
 |---------|---------|
-| `/aod.run` | Full lifecycle orchestrator — chains stages 1-5 with session-resilient state and governance gates at every boundary. See [`aod.run.md`](../../.claude/commands/aod.run.md). |
+| `/aod.run` | Full lifecycle orchestrator — chains all six stages (Discover, Define, Plan, Build, Deliver, Document) with session-resilient state and governance gates at every boundary; `--autonomous` runs without pausing for your acceptance. See [`aod.run.md`](../../.claude/commands/aod.run.md). |
 | `/aod.orchestrate` | Multi-feature parallel wave execution from `/aod.blueprint` output; groups GitHub Issues into P0/P1/P2 waves and spawns batch sessions. |
 | `/aod.kickstart` | POC kickstart — transforms a raw project idea into a sequenced consumer guide with 6-10 seed features. See [`aod.kickstart.md`](../../.claude/commands/aod.kickstart.md). |
 | `/aod.blueprint` | Generate ICE-scored, dependency-ordered GitHub Issues from a consumer guide; feeds `/aod.orchestrate`. See [`aod.blueprint.md`](../../.claude/commands/aod.blueprint.md). |
