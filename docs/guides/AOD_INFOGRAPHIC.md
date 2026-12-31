@@ -162,7 +162,7 @@
   ORCHESTRATION    /aod.run              Chains all 6 stages, Discover to Document
                                          (--autonomous: no acceptance pauses,
                                          except after a Stop or on resume)
-                   /aod.orchestrate      Multi-feature parallel wave execution (P0/P1/P2)
+                                         (several features: one run per feature)
 
   TEMPLATE SYNC    /aod.update           Adopter pulls upstream template updates (F129)
 ```

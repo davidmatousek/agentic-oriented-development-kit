@@ -310,9 +310,8 @@ Which gates activate at each stage, per tier.
 | Command | Purpose |
 |---------|---------|
 | `/aod.run` | Full lifecycle orchestrator — chains all six stages (Discover, Define, Plan, Build, Deliver, Document) with session-resilient state and governance gates at every boundary; `--autonomous` runs without pausing for your acceptance. See [`aod.run.md`](../../.claude/commands/aod.run.md). |
-| `/aod.orchestrate` | Multi-feature parallel wave execution from `/aod.blueprint` output; groups GitHub Issues into P0/P1/P2 waves and spawns batch sessions. |
 | `/aod.kickstart` | POC kickstart — transforms a raw project idea into a sequenced consumer guide with 6-10 seed features. See [`aod.kickstart.md`](../../.claude/commands/aod.kickstart.md). |
-| `/aod.blueprint` | Generate ICE-scored, dependency-ordered GitHub Issues from a consumer guide; feeds `/aod.orchestrate`. See [`aod.blueprint.md`](../../.claude/commands/aod.blueprint.md). |
+| `/aod.blueprint` | Generate ICE-scored, dependency-ordered GitHub Issues from a consumer guide; you then run `/aod.run` per feature. See [`aod.blueprint.md`](../../.claude/commands/aod.blueprint.md). |
 
 ### Scaffolding Commands
 

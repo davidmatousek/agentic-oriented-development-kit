@@ -975,7 +975,7 @@ Process terminates at exit 10. Step 10 (Collect Test Evidence), Step 11 (Generat
 **Integration notes** (for later waves):
 - T032 (Wave 4 / US-5): heal-PR creation populates `HEAL_PR_URL` and `HEAL_PR_NUMBER` before Step 9e fires — until then, the fallback stdout form is emitted.
 - T047 (Wave 5 / US-8): auto-fix loop determines final `RECOVERY_STATUS` before halt record is written — until then, `"not_attempted"` is correct.
-- T022-T023 (Wave 4 / US-3): `aod-orchestrate` and `aod-run` skills read the halt record and branch.
+- T022-T023 (Wave 4 / US-3): the `aod-run` skill reads the halt record and branches.
 
 ---
 

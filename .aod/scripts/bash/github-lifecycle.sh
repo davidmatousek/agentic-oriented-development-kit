@@ -8,7 +8,8 @@
 # Usage: source this file, then call functions directly.
 #
 # Functions:
-#   aod_gh_check_available    — verify gh CLI + remote configured
+#   aod_gh_resolve_repo       — resolve owner/name, set AOD_REPO and GH_REPO
+#   aod_gh_check_available    — verify gh CLI + remote configured + repository
 #   aod_gh_check_board_prereqs — verify gh version >= 2.40 and project scope
 #   aod_gh_validate_cache     — validate board cache file integrity
 #   aod_gh_check_board        — board availability check (prereqs + cache + hint)
@@ -19,6 +20,7 @@
 #   aod_gh_update_stage       — transition issue to new stage label
 #   aod_gh_reconcile_board    — reconcile all open issues: label ↔ board column
 #   aod_gh_find_issue         — find existing issue by number or title match
+#   aod_gh_find_exact_title   — find an issue with exactly this title (fails closed)
 #
 # Expected Issue body format:
 #   # Title
@@ -67,9 +69,19 @@ AOD_GH_SCOPE_WARNED=".aod/memory/.gh-scope-warned"
 # Load AOD_REPO and AOD_BOARD from .env if not already set
 # AOD_REPO ensures gh commands target the correct repository.
 # AOD_BOARD (optional) pins the project board number, skipping title-based discovery.
+# AOD_REPO_SOURCE records where the value came from, for aod_gh_resolve_repo.
+AOD_REPO="${AOD_REPO:-}"
+AOD_REPO_SOURCE=""
+if [[ -n "$AOD_REPO" ]]; then
+    AOD_REPO_SOURCE="env"
+fi
+_AOD_REPO_RESOLVED=0
 if [[ -f ".env" ]]; then
-    if [[ -z "${AOD_REPO:-}" ]]; then
-        AOD_REPO=$(grep -E '^AOD_REPO=' .env 2>/dev/null | head -1 | cut -d'=' -f2- | tr -d '"' | tr -d "'") || true
+    if [[ -z "$AOD_REPO" ]]; then
+        AOD_REPO=$(grep -E '^AOD_REPO=' .env 2>/dev/null | head -1 | cut -d'=' -f2- | tr -d '"' | tr -d "'" | tr -d '\r') || true
+        if [[ -n "$AOD_REPO" ]]; then
+            AOD_REPO_SOURCE=".env"
+        fi
     fi
     if [[ -z "${AOD_BOARD:-}" ]]; then
         AOD_BOARD=$(grep -E '^AOD_BOARD=' .env 2>/dev/null | head -1 | cut -d'=' -f2- | tr -d '"' | tr -d "'") || true
@@ -84,6 +96,84 @@ fi
 if [[ -n "${AOD_REPO:-}" ]]; then
     export GH_REPO="$AOD_REPO"
 fi
+
+# Trim leading and trailing whitespace, including a trailing carriage return
+_aod_gh_trim() {
+    local value="${1:-}"
+    value="${value#"${value%%[![:space:]]*}"}"
+    printf '%s' "${value%"${value##*[![:space:]]}"}"
+}
+
+# The origin remote as https://{host}/{owner}/{name}; fails without an origin.
+# Credentials embedded in an https URL are dropped, so they never reach gh's argv.
+_aod_gh_origin_url() {
+    local url
+    url=$(git remote get-url origin 2>/dev/null) || return 1
+    case "$url" in
+        git@*:*)     url="${url#git@}"; url="https://${url%%:*}/${url#*:}" ;;
+        ssh://git@*) url="https://${url#ssh://git@}" ;;
+        https://*@*) url="https://${url#https://*@}" ;;
+    esac
+    printf '%s' "${url%.git}"
+}
+
+# Resolve the repository every gh call targets. The first source with a value
+# wins: AOD_REPO (environment, then .env), GH_REPO, the origin remote.
+# origin counts only with write access: a clone of the public kit has the kit as
+# origin, and anyone can open issues there, so ideas would be posted in public.
+# Sets AOD_REPO and AOD_REPO_SOURCE (env, .env, GH_REPO, gh) and exports GH_REPO.
+# Returns: 0 on success (later calls return at once), 1 with a message on stderr.
+#          An invalid value is an error: the next source is not tried.
+aod_gh_resolve_repo() {
+    if [[ "$_AOD_REPO_RESOLVED" == "1" ]]; then
+        return 0
+    fi
+
+    local repo from url permission
+    repo=$(_aod_gh_trim "${AOD_REPO:-}")
+    from="${AOD_REPO_SOURCE:-env}"
+
+    if [[ -z "$repo" ]]; then
+        repo=$(_aod_gh_trim "${GH_REPO:-}")
+        from="GH_REPO"
+    fi
+
+    # Always pass the origin URL: without an argument, gh prefers an `upstream`
+    # remote, so a fork would resolve to its parent.
+    if [[ -z "$repo" ]] && url=$(_aod_gh_origin_url); then
+        repo=$(gh repo view "$url" --json nameWithOwner,viewerPermission \
+            -q '.nameWithOwner + " " + (.viewerPermission // "")' 2>/dev/null) || repo=""
+        permission="${repo#* }"
+        repo="${repo%% *}"
+        from="gh"
+        case "$permission" in
+            ADMIN|MAINTAIN|WRITE) ;;
+            *)
+                if [[ -n "$repo" ]]; then
+                    echo "[aod] Error: You have no write access to ${repo}, the origin of this checkout, so nothing is sent there. Point origin at your own repository, or set AOD_REPO=owner/name (in the environment or .env)." >&2
+                    return 1
+                fi
+                ;;
+        esac
+    fi
+
+    if [[ -z "$repo" ]]; then
+        echo "[aod] Error: Could not determine the GitHub repository. Set AOD_REPO=owner/name (in the environment or .env), or run inside a checkout whose origin is on GitHub." >&2
+        return 1
+    fi
+
+    local pattern='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+    if ! [[ "$repo" =~ $pattern ]] || [[ "/$repo/" == */./* || "/$repo/" == */../* ]]; then
+        echo "[aod] Error: AOD_REPO from ${from} is not owner/name: '${repo}'." >&2
+        return 1
+    fi
+
+    AOD_REPO="$repo"
+    AOD_REPO_SOURCE="$from"
+    export GH_REPO="$repo"
+    _AOD_REPO_RESOLVED=1
+    return 0
+}
 
 # Check board prerequisites: gh CLI version >= 2.40 and project scope
 # Returns: 0 if both pass, 1 if not (with one-time warnings on stderr)
@@ -846,7 +936,8 @@ aod_gh_move_on_board() {
     return 0
 }
 
-# Check if gh CLI is available and authenticated with a remote
+# Check if gh CLI is available and authenticated with a remote, and resolve the
+# repository
 # Returns: 0 if available, 1 if not (with warning on stderr)
 aod_gh_check_available() {
     if ! command -v gh &>/dev/null; then
@@ -865,8 +956,8 @@ aod_gh_check_available() {
         return 1
     fi
 
-    # GH_REPO is now exported at source time (top of file).
-    # No need to set it here — kept as comment for traceability.
+    # Sets AOD_REPO and GH_REPO for every gh call that follows
+    aod_gh_resolve_repo || return 1
 
     return 0
 }
@@ -891,6 +982,10 @@ aod_gh_find_issue() {
     fi
 
     # Fallback: search by exact title or tag in issue title
+    # Callers run this on its own, so resolve here: the lookup and a later
+    # creation must target the same repository
+    aod_gh_resolve_repo || return 0
+
     local result
     result=$(gh issue list --search "\"$search_query\" in:title" --json number --limit 1 2>/dev/null) || return 0
 
@@ -903,18 +998,52 @@ aod_gh_find_issue() {
     fi
 }
 
+# Find an issue, open or closed, whose title is exactly $1: case-insensitive,
+# outer whitespace trimmed. Pull requests are not issues. Unlike
+# aod_gh_find_issue it fails closed: a failed listing is never "no match".
+# The title is compared here in the shell, never placed in a filter or query.
+# AOD-SIMPLIFICATION: one paginated listing per call — upgrade: list once and pass a file when callers create many issues
+# Args: $1 = title
+# Returns: 0, with the number of the first match on stdout or nothing;
+#          2 with a message on stderr when the listing failed
+aod_gh_find_exact_title() {
+    aod_gh_resolve_repo || return 2
+
+    # Raw "\(...)" output, not @tsv, which would escape backslashes in titles
+    local want listing number title
+    if ! want=$(_aod_gh_trim "${1:-}" | tr '[:upper:]' '[:lower:]') ||
+       ! listing=$(gh api --paginate "repos/$AOD_REPO/issues?state=all&per_page=100" \
+            --jq '.[] | select(has("pull_request") | not) | "\(.number)\t\(.title)"') ||
+       ! listing=$(printf '%s\n' "$listing" | tr '[:upper:]' '[:lower:]'); then
+        echo "[aod] Error: Could not list issues of ${AOD_REPO}; nothing created." >&2
+        return 2
+    fi
+
+    # read trims the title's outer spaces and tabs
+    while read -r number title; do
+        if [[ "$title" == "$want" ]]; then
+            echo "$number"
+            return 0
+        fi
+    done <<< "$listing"
+
+    return 0
+}
+
 # Create a GitHub Issue with a stage:* label, or update if duplicate found
 # Args:
 #   $1 = title (required)
 #   $2 = body (required, markdown)
 #   $3 = stage (required, one of: discover, define, plan, build, deliver, document, done)
 #   $4 = issue_type (optional, e.g., "idea" or "retro" — adds type:* label)
+#   $5 = "create_only" (optional) — never search for or update an existing issue
 # Returns: 0 always (graceful degradation), issue number on stdout if created
 aod_gh_create_issue() {
     local title="${1:-}"
     local body="${2:-}"
     local stage="${3:-discover}"
     local issue_type="${4:-}"
+    local create_only="${5:-}"
 
     if [[ -z "$title" ]]; then
         echo "[aod] Warning: No title provided for GitHub Issue. Skipping." >&2
@@ -944,7 +1073,9 @@ aod_gh_create_issue() {
 
     # Duplicate detection: title-based matching (sole mechanism)
     local existing_number=""
-    existing_number=$(aod_gh_find_issue "$title")
+    if [[ "$create_only" != "create_only" ]]; then
+        existing_number=$(aod_gh_find_issue "$title")
+    fi
 
     if [[ -n "$existing_number" ]]; then
         # Update existing issue instead of creating duplicate

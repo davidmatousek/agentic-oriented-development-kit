@@ -13,10 +13,27 @@
 #     --title "Feature title" \
 #     --body "Markdown body" \
 #     --stage discover \
-#     [--type idea]
+#     [--type idea] \
+#     [--skip-existing]
 #
-# Output (stdout): the created/updated issue number (e.g. "80")
+# --skip-existing never updates an issue: when one, open or closed, already has
+# exactly this title (case-insensitive), it is reported and left unchanged.
+#
+# The repository is resolved with aod_gh_resolve_repo (AOD_REPO, .env, GH_REPO,
+# then the origin remote) before any change, and printed on stderr:
+#   [aod] Repository: owner/name (from env|.env|GH_REPO|gh)
+#
+# Output (stdout): the created/updated issue number (e.g. "80"), or nothing
 # Errors/warnings go to stderr.
+#
+# Exit codes:
+#   0  issue number on stdout: created or updated. Empty stdout (without
+#      --skip-existing only): gh missing or not authenticated, or the library
+#      degraded after an error it printed
+#   1  usage error, or no repository could be resolved (message names the fix);
+#      with --skip-existing: gh missing or not authenticated, the issue listing
+#      failed, or no issue number came back
+#   3  --skip-existing found the title: existing number on stdout, nothing changed
 
 set -euo pipefail
 
@@ -34,6 +51,8 @@ TITLE=""
 BODY=""
 STAGE="discover"
 ISSUE_TYPE=""
+CREATE_MODE=""
+NO_ISSUE_RC=0   # exit code when there is no issue number to print
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -49,9 +68,11 @@ while [[ $# -gt 0 ]]; do
         --type)
             [[ $# -ge 2 ]] || { echo "[aod] Error: --type requires a value" >&2; exit 1; }
             ISSUE_TYPE="$2"; shift 2 ;;
+        --skip-existing)
+            CREATE_MODE="create_only"; NO_ISSUE_RC=1; shift ;;
         *)
             echo "[aod] Error: Unknown argument '$1'" >&2
-            echo "Usage: bash create-issue.sh --title \"...\" --body \"...\" --stage discover [--type idea]" >&2
+            echo "Usage: bash create-issue.sh --title \"...\" --body \"...\" --stage discover [--type idea] [--skip-existing]" >&2
             exit 1
             ;;
     esac
@@ -70,21 +91,42 @@ esac
 
 # --- Verify gh is available ---
 # Gate before the library call so a missing gh emits exactly one wrapper-level
-# message (FR-004 / US3 Independent Test). Other failure modes (auth, rate limit,
-# network) flow through `aod_gh_create_issue` and surface real `gh` stderr via
-# T010's mktemp pattern.
+# message (FR-004 / US3 Independent Test). Auth is checked next, here too. Rate
+# limit and network failures surface from the library calls below with `gh`'s
+# own stderr.
 if ! command -v gh >/dev/null 2>&1; then
     echo "[aod] gh not found on PATH. Skipping issue creation." >&2
-    exit 0
+    exit "$NO_ISSUE_RC"
+fi
+
+# Auth comes before the resolver, so a logged-out gh is not reported as a
+# missing repository.
+if ! gh auth status >/dev/null 2>&1; then
+    echo "[aod] Warning: gh CLI not authenticated. Run 'gh auth login'. GitHub operations skipped." >&2
+    exit "$NO_ISSUE_RC"
+fi
+
+# --- Resolve the repository (before any change) ---
+aod_gh_resolve_repo || exit 1
+echo "[aod] Repository: ${AOD_REPO} (from ${AOD_REPO_SOURCE})" >&2
+
+# --- With --skip-existing, stop at an issue that already has this title ---
+if [[ -n "$CREATE_MODE" ]]; then
+    existing_number=$(aod_gh_find_exact_title "$TITLE") || exit 1
+    if [[ -n "$existing_number" ]]; then
+        echo "[aod] Skipped: Issue #${existing_number} already has this title. Nothing changed." >&2
+        echo "$existing_number"
+        exit 3
+    fi
 fi
 
 # --- Create the issue (includes board sync) ---
-issue_number=$(aod_gh_create_issue "$TITLE" "$BODY" "$STAGE" "$ISSUE_TYPE")
+issue_number=$(aod_gh_create_issue "$TITLE" "$BODY" "$STAGE" "$ISSUE_TYPE" "$CREATE_MODE")
 
 if [[ -z "$issue_number" ]]; then
-    # Library already surfaced the real cause via stderr; exit 0 to keep the
-    # broader flow non-blocking.
-    exit 0
+    # Library already surfaced the real cause via stderr. Exit 0 keeps the
+    # broader flow non-blocking; with --skip-existing, 0 means a number.
+    exit "$NO_ISSUE_RC"
 fi
 
 echo "$issue_number"
