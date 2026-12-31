@@ -103,6 +103,7 @@ FRONTEND_URL=http://localhost:{{FRONTEND_PORT}}
 **Optional Variables**:
 ```
 AOD_LOG_FILE=.aod/logs/aod.log
+AOD_REPO=owner/name
 AOD_BOARD=3
 CI=                      # when set, scripts/update.sh defaults to --dry-run
 AOD_UPDATE_TMP_DIR=      # override staging dir for cross-filesystem environments
@@ -110,6 +111,8 @@ FORCE_RETAG=             # bypass the upstream retag tripwire (logs a WARN)
 ```
 
 The `AOD_LOG_FILE` variable controls where the logging utility writes its output. If not specified, it defaults to `.aod/logs/aod.log`. You can override this to write logs to a different location.
+
+The `AOD_REPO` variable names the GitHub repository (`owner/name`) that the GitHub scripts target. It is optional since Feature 216, and `make init` writes it to `.env`. The first of these that has a value wins: `AOD_REPO` in the environment, `AOD_REPO` in `.env`, `GH_REPO`, then the repository of the checkout's `origin` remote as `gh` reports it (never a fork's `upstream` parent). With neither `AOD_REPO` nor `GH_REPO` set, each process that touches GitHub makes one extra `gh repo view` call. On GitHub Enterprise, set `GH_HOST` and `AOD_REPO=owner/name`; the `HOST/OWNER/REPO` form is rejected.
 
 The `AOD_BOARD` variable pins the GitHub Projects board number for issue-board sync. When set, `github-lifecycle.sh` skips title-based board discovery and targets this board directly. If not specified, the script discovers the board by matching the title pattern `{repo-name}-backlog`; if no matching board exists, one is created automatically.
 

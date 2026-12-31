@@ -11,10 +11,10 @@ Terms used on this page and across the AOD docs. Skim this once — the modes ta
 | Term | Meaning in AOD |
 |---|---|
 | **Loop** | One feature taken through the six-stage lifecycle (Discover → Define → Plan → Build → Deliver → Document). A single unit of delivery, one full revolution of the lifecycle gated end to end. |
-| **Epic** | A multi-loop effort. Typically 6-10 related features sequenced by `/aod.kickstart` (into a consumer guide) and then executed as a batch via `/aod.blueprint` + `/aod.orchestrate`. |
+| **Epic** | A multi-loop effort. Typically 6-10 related features sequenced by `/aod.kickstart` (into a consumer guide), turned into GitHub Issues by `/aod.blueprint`, and then built by running `/aod.run` per feature. |
 | **Consumer guide** | The markdown output of `/aod.kickstart` — a dependency-ordered backlog of seed features with user stories, acceptance criteria, and interface contracts. Input to `/aod.blueprint`. |
-| **Blueprint** | ICE-scored GitHub Issues generated from a consumer guide. The structured backlog that `/aod.orchestrate` consumes. |
-| **Wave** | A group of GitHub Issues `/aod.orchestrate` runs in parallel. Grouped by priority tier (P0, P1, P2); waves execute sequentially but issues within a wave run concurrently. |
+| **Blueprint** | ICE-scored GitHub Issues generated from a consumer guide. The structured backlog you work through by running `/aod.run` per feature. |
+| **Wave** | A group of tasks `/aod.build` runs at the same time. Waves run one after another. |
 | **Stage** | One of the six lifecycle steps. Each produces a specific artifact (scored idea, PRD, spec.md, plan.md, tasks.md, shipped code, retrospective, quality review). |
 | **Phase** | A grouping of stages — Discovery (stages 1-2), Delivery (stages 3-5), Quality (stage 6). |
 | **Triad** | The three governance roles that sign off at gates: PM (what/why), Architect (how), Team-Lead (when/who). |
@@ -42,7 +42,7 @@ Eight modes organized by intent.
 |---|---|---|
 | POC kickstart — turn a raw idea into a sequenced consumer guide with seed features | `/aod.kickstart` | [AOD_KICKSTART.md](AOD_KICKSTART.md) |
 | Multi-loop epic (generate backlog) — convert a consumer guide into ICE-scored GitHub Issues | `/aod.blueprint` | [`aod.blueprint.md`](../../.claude/commands/aod.blueprint.md) |
-| Multi-loop epic (execute autonomously) — run the backlog in P0/P1/P2 parallel waves | `/aod.orchestrate` | [`aod.orchestrate.md`](../../.claude/commands/aod.orchestrate.md) |
+| Multi-loop epic (execute) — you run `/aod.run` per feature, in priority order | `/aod.run` | [`aod.run.md`](../../.claude/commands/aod.run.md) |
 
 ### Setup (one-time, post-init)
 

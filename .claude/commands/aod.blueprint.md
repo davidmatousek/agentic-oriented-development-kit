@@ -4,7 +4,7 @@ description: "Unified project setup & story generation — auto-detects new vs e
 
 ## Overview
 
-Transform a project idea into a registered project with dependency-ordered, ICE-scored stories ready for the AOD lifecycle. Auto-detects new vs existing projects and supports interactive intake or demo mode (`--demo`).
+Turn a project idea into dependency-ordered, ICE-scored GitHub issues and a consumer guide. It works for a new or an existing repository and auto-detects which.
 
 ## User Input
 

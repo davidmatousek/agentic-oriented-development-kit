@@ -11,7 +11,7 @@ The AOD Kit comprises four core component types:
 | Component | Count | Location | Purpose |
 |-----------|-------|----------|---------|
 | Agents | 13 | `.claude/agents/` | Specialized AI personas (PM, Architect, Team-Lead, etc.) |
-| Skills | 21 | `.claude/skills/` | Automation capabilities (12 public, 9 internal) |
+| Skills | 20 | `.claude/skills/` | Automation capabilities (11 public, 9 internal) |
 | Commands | 22 | `.claude/commands/` | User-invocable slash commands |
 | Rules | 9 | `.claude/rules/` | Behavioral constraints and standards |
 
@@ -20,7 +20,7 @@ The AOD Kit comprises four core component types:
 - **Specialized Support** (6): devops, code-reviewer, debugger, web-researcher, ux-ui-designer, security-analyst
 
 ### Skill Types
-- **Public** (12): User-invocable via `/skill-name` (e.g., `/aod.foundation`, `/security`)
+- **Public** (11): User-invocable via `/skill-name` (e.g., `/aod.foundation`, `/security`)
 - **Internal** (9): Hidden from the `/` menu by `user-invocable: false`, invoked by commands or orchestrator (e.g., `aod-run`)
 
 ---
@@ -988,12 +988,12 @@ See [plan.md](../../../specs/193-code-economy-ruleset/plan.md) + [spec.md](../..
 
 | Component | File | Change |
 |-----------|------|--------|
-| Config + mode resolver | `.aod/scripts/bash/aod-config.sh` (NEW) | Validated reads (`aod_config_get`: rc 3 on malformed JSON / non-object root / missing `jq`) and tmp+`mv` jq-merge writes that preserve other keys (`aod_config_set_string`, now also used by `aod-orchestrate` Step 2.5). `aod_pr_mode` is the single entry point: pin first, then config via `aod_pr_mode_from_config` (`has()` + `type == "string"`, never jq `//`; invalid → rc 4, prints `split`). gh-free `aod_default_branch`, and `aod_feature_branch_candidates` as the one definition of "the feature branch for NNN" (`NNN-*`, local or `origin/`, excluding `*-heal-*` and `*-document-stage`), shared with `pr-closeout.sh resolve`. |
+| Config + mode resolver | `.aod/scripts/bash/aod-config.sh` (NEW) | Validated reads (`aod_config_get`: rc 3 on malformed JSON / non-object root / missing `jq`) and tmp+`mv` jq-merge writes that preserve other keys (`aod_config_set_string`). `aod_pr_mode` is the single entry point: pin first, then config via `aod_pr_mode_from_config` (`has()` + `type == "string"`, never jq `//`; invalid → rc 4, prints `split`). gh-free `aod_default_branch`, and `aod_feature_branch_candidates` as the one definition of "the feature branch for NNN" (`NNN-*`, local or `origin/`, excluding `*-heal-*` and `*-document-stage`), shared with `pr-closeout.sh resolve`. |
 | Per-feature pin | `.aod/pr-mode/{NNN}` (committed, `user\|` in the manifest, not shipped) | One line, `single` or `split`. Keyed by NNN only, so it never creates or depends on a `specs/` dir. Written by plan Step 1, `aod-run` after Discover, or the first stage that resolves on the feature branch; never on the default branch. Wins over later config changes and lands on main with the squash. |
 | Closeout | `.aod/scripts/bash/pr-closeout.sh` (NEW, standalone entry point) | Subcommands `resolve` / `verify` / `prepare` / `merge` / `post-merge` / `outcome` (contract: [pr-closeout-cli.md](../../../specs/204-single-pr-per-cycle/contracts/pr-closeout-cli.md)). One shared diff-based classifier, `_commits_needing_verification` (code-touching, non-merge commits after the newest `docs: close Feature NNN - update all documentation` anchor), feeds both `verify` and the `_prc_gate` verification gate. |
 | Document halt record | `halt-signal.sh::write_document_halt_record` (NEW sibling function) | Atomic tmp+`mv` `document-{NNN}.halt.json` under `AOD_HALT_STATE_DIR`; closed reason enum (`head_mismatch`, `conflict`, `checks_failed`, `tests_failed`, `heal_pr_open`, `gh_unavailable`, `not_merged`, `invalid_config`, `precondition_failed`). Deliver's `write_halt_record` is untouched. |
 | Tripwire | `check-no-merge-heal.sh` (EDIT) | Adds a `.claude/commands/**/*.md` scan root next to `.claude/skills/`, same pattern and exclusions. |
-| Mode-branching prose | `aod-plan`, `aod.deliver.md` + `aod-deliver` references, `aod.document.md`, `aod-run`, `aod-orchestrate` (EDIT) | Branch on the resolved mode and call the libraries; no merge decision lives in prose. Deliver gains `--orchestrated`. |
+| Mode-branching prose | `aod-plan`, `aod.deliver.md` + `aod-deliver` references, `aod.document.md`, `aod-run` (EDIT) | Branch on the resolved mode and call the libraries; no merge decision lives in prose. Deliver gains `--orchestrated`. |
 
 **Merge-authorization flow** (single mode, Document Step 5b → Step 6):
 - **`verify`** (every entry, including re-entry): no in-scope commit → `skipped`. Otherwise run the active stack pack's `TEST_COMMAND` and commit `specs/{NNN}-*/test-results/post-refactor.json` (`verified_sha`, `result`). No stack pack → `not_reverified` (allowed, reported). A stack pack whose command cannot be resolved → `tests_failed`.
@@ -1607,3 +1607,57 @@ End:    Document completed -> Lifecycle Complete (summary function) -> archive
 **Adopter impact**: run `/aod.update`. Runs in flight need no migration: the next resume brings the state file to the new shape. A new run is interactive unless it gets `--autonomous`; before, the run asked, and the default answer was autonomous. The constitution (1.4.0), `.claude/rules/commands.md` and `.gitignore` are not updated for adopters, so the release note carries the edits to apply by hand: [DOWNSTREAM_UPDATE.md § A plain six-stage run](../../guides/DOWNSTREAM_UPDATE.md#release-notes--a-plain-six-stage-run-214).
 
 See [plan.md](../../../specs/214-align-aod-run/plan.md) + [spec.md](../../../specs/214-align-aod-run/spec.md) + [contracts/](../../../specs/214-align-aod-run/contracts/) + [build-review.md](../../../specs/214-align-aod-run/build-review.md) + [delivery.md](../../../specs/214-align-aod-run/delivery.md). No new ADR: the plan's Decisions 1 to 19 and the contracts record the design, and the constitution's 1.4.0 Sync Impact Report records the governance change. [ADR-001](../02_ADRs/ADR-001-atomic-state-persistence.md) and [ADR-002](../02_ADRs/ADR-002-prompt-segmentation.md) still hold: every state write is atomic, and `SKILL.md` keeps its four references. No new pattern: reading governance frontmatter by allowlist has one instance.
+
+### Feature 216: remove-orchestrator-api-dependency-retire-aod-orch
+
+#### Components
+
+| Component | Change |
+|---|---|
+| `aod_gh_resolve_repo` (github-lifecycle.sh) | New. Resolves `owner/name`; the first source with a value wins: `AOD_REPO` from the environment, then `.env`, then `GH_REPO`, then the checkout's `origin`. The last source is `gh repo view` given the checkout's `origin` URL (normalised to `https://{host}/{owner}/{name}`), never `gh repo view` with no argument, so a fork never resolves to its `upstream` parent. It counts only when `viewerPermission` is `ADMIN`, `MAINTAIN` or `WRITE`; otherwise the resolver fails and nothing is sent (final review finding 1). Trims whitespace and a trailing carriage return, validates against `^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$` and rejects `.` and `..` segments (build checkpoint finding 2), sets `AOD_REPO`, exports `GH_REPO`, sets `AOD_REPO_SOURCE` (`env`, `.env`, `GH_REPO`, `gh`). Returns 1 with the fix message when nothing resolves. Idempotent: a second call returns at once. Full contract: [contracts/repo-resolution.md](../../../specs/216-remove-orchestrator-api-dependency-retire-aod-orch/contracts/repo-resolution.md) |
+| Source-time `.env` read | Unchanged in what it reads; also records `AOD_REPO_SOURCE=.env` when it supplies the value, and `env` when `AOD_REPO` was already set, so the resolver can name the source |
+| `aod_gh_check_available` | Calls the resolver after the auth and `origin` checks, so every library caller (create, labels, backlog, board) has a repository or a clear message |
+| `aod_gh_find_issue` | Calls the resolver before its title search (not for a numeric argument); on failure it returns 0 with empty output, as it degrades today. `/aod.define` and `/aod.discover` call it on its own, before `create-issue.sh`, so without this the lookup and the creation could target different repositories (FR-010) |
+| `aod_gh_find_exact_title` | New. Lists all issues, open and closed, through `gh api --paginate "repos/$AOD_REPO/issues?state=all&per_page=100" --jq '.[] \| select(has("pull_request") \| not) \| "\(.number)\t\(.title)"'` (string interpolation, not `@tsv`, which escapes backslashes and would break matching of titles that hold one), and compares titles in the shell (lower-cased with `tr`, outer whitespace trimmed). The title is never placed inside a `--jq` filter, an `awk` program or a search query. Prints the number of the first match. Fails closed: when the listing fails it returns 2 with a message, and the caller must not create |
+| `aod_gh_create_issue` | Takes an optional fifth argument `create_only`. With it, the phrase-search update path is skipped entirely |
+| `reconcile-board.sh` (hook) | Calls `aod_gh_resolve_repo` before its `gh issue view`, so the board sync reads the same repository as issue creation; still exits 0 on every path |
+| `create-issue.sh` | New flag `--skip-existing`. Resolves the repository after its `gh`-on-`PATH` and `gh auth status` checks (so an unauthenticated `gh` gets the auth message, not the repository message) and prints `[aod] Repository: {owner/name} (from {source})` on stderr before any change. With `--skip-existing` it exits 0 only with an issue number on stdout. Exit codes in [contracts/create-issue-cli.md](../../../specs/216-remove-orchestrator-api-dependency-retire-aod-orch/contracts/create-issue-cli.md) |
+| `aod-blueprint` | GitHub-only flow (below). No API, no demo mode, no project ID |
+| Orchestrate skill | Deleted (#216); recorded as a retired path |
+
+#### Data Flow
+
+```
+/aod.blueprint
+  Step 0  gh installed and authenticated? ── no ──> stop, name the fix (FR-006)
+  Step 1  mode from the checkout (D4); {repo} is what the resolver prints, checked with gh repo view {repo}:
+            not a git repository ................................ stop: run `git init` first
+            resolver fails, origin exists ....................... stop: fix origin or set AOD_REPO (also: no write access to origin)
+            resolver fails, no origin ........................... first-run, name {gh user}/{project_name}
+            {repo} exists on GitHub, origin exists .............. subsequent-run
+            {repo} exists on GitHub, no origin .................. stop: add origin for {repo}
+            {repo} not on GitHub, no origin, or origin names it . first-run, name {repo} (state after `make init`)
+            {repo} not on GitHub, origin names another repo ..... stop: origin is not {repo}; fix one of them
+          display: Repository: {repo} (from {source}) | none
+          resolver call from the skill (Bash tool is zsh: always through bash -c):
+            bash -c 'source .aod/scripts/bash/github-lifecycle.sh && aod_gh_resolve_repo && printf "%s\t%s\n" "$AOD_REPO" "$AOD_REPO_SOURCE"'
+  Step 2  (first-run) ask: create {name} private | public | stop (FR-003)
+          gh repo create {name} --private|--public, plus --source=. --remote=origin when there is no origin ; resolve again
+  Step 3  intake -> 6-10 stories
+  Step 4  per story: create-issue.sh --skip-existing --title ... --stage discover
+            exit 0 + number on stdout -> created #N
+            exit 3                    -> duplicate #N (unchanged)
+            anything else (exit 1, or exit 0 with empty stdout) -> not created: report the [aod] message, go on ; sleep 1
+  Step 5  write docs/guides/BLUEPRINT_{PROJECT}.md
+  Step 6  report: created, duplicates, stories not created (with the reason), guide path, guide overwritten (FR-007)
+```
+
+#### Tech Stack
+
+No change: Bash 3.2, `gh`, `git`, Markdown. The external orchestration service is no longer a dependency.
+
+**Adopter impact**: run `/aod.update`. It removes an unmodified copy of the retired skill through `.aod/retired-paths.txt` ([ADR-016](../02_ADRs/ADR-016-fingerprint-gated-template-retirement.md)); an edited copy is listed for review. `/aod.blueprint` now needs only `git` and an authenticated `gh`. With neither `AOD_REPO` nor `GH_REPO` set, each process that touches GitHub makes one `gh repo view` call; `AOD_REPO=owner/name` in `.env` avoids it. On GitHub Enterprise, set `GH_HOST` and `AOD_REPO`. Two `user` files are edited by hand: [DOWNSTREAM_UPDATE.md § No orchestrator service](../../guides/DOWNSTREAM_UPDATE.md#release-notes--no-orchestrator-service-216).
+
+**Accepted concerns** (final review in build-review.md, open): (1) without `AOD_REPO`, a checkout whose `origin` is the public kit resolves to the kit, so ideas can be filed there without a prompt; (2) the resolver keeps only `owner/name`, so on GitHub Enterprise calls go to github.com unless `GH_HOST` is set; (3) `pr-closeout.sh` and direct `gh issue` calls in prompts do not call the resolver and can reach an `upstream` parent in a fork; (4) board code still calls the bare `gh repo view`. Each is a follow-up candidate, not part of this design.
+
+See [plan.md](../../../specs/216-remove-orchestrator-api-dependency-retire-aod-orch/plan.md) + [spec.md](../../../specs/216-remove-orchestrator-api-dependency-retire-aod-orch/spec.md) + [contracts/](../../../specs/216-remove-orchestrator-api-dependency-retire-aod-orch/contracts/) + [build-review.md](../../../specs/216-remove-orchestrator-api-dependency-retire-aod-orch/build-review.md) + [delivery.md](../../../specs/216-remove-orchestrator-api-dependency-retire-aod-orch/delivery.md). No new ADR: plan decisions D1 to D8 and the two contracts record the design, and [ADR-013](../02_ADRs/ADR-013-delivery-verification-first.md) carries a dated note. No new pattern: repository resolution and the create-only path each have one instance.

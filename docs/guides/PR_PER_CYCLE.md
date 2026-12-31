@@ -15,7 +15,7 @@ You if:
 
 - You want one PR per feature that carries plan, build, delivery docs and documentation, reviewed and merged once.
 - Your constitution says a human decides merges, and you do not want `/aod.deliver` pushing closure docs straight to the default branch.
-- You run `/aod.orchestrate` or `/aod.run` and want a single merge at the end of each feature.
+- You run `/aod.run` and want a single merge at the end of each feature.
 
 If the current flow works for you, do nothing. `split` is the default and is not deprecated.
 
@@ -44,7 +44,7 @@ source .aod/scripts/bash/aod-config.sh && aod_config_set_string pr_per_cycle sin
 git add .aod/config.json && git commit -m "chore: opt in to pr_per_cycle=single"
 ```
 
-`aod_config_set_string` merges into the existing file, so other keys (`deliver.*`, `project_id`) survive. If `.aod/config.json` is malformed it refuses (rc 3) and leaves the file untouched instead of overwriting it.
+`aod_config_set_string` merges into the existing file, so other keys (`deliver.*`, `document.*`) survive. If `.aod/config.json` is malformed it refuses (rc 3) and leaves the file untouched instead of overwriting it.
 
 Once the change reaches the default branch, features started with `/aod.plan` or `/aod.run` are pinned `single`. Features already pinned keep their mode.
 
@@ -131,11 +131,9 @@ These two look alike but halt differently:
 
 ---
 
-## Recommended: one orchestrate session at a time
+## Recommended: one feature at a time
 
-In single mode every feature edits shared files (`BACKLOG.md`, CHANGELOG, index files) on its own branch, and each merge changes them under the next one. Run `/aod.orchestrate` with `max_concurrent_sessions: 1` for single-mode projects, so waves run one feature at a time and merges do not conflict.
-
-`/aod.orchestrate` writes `project_id` with `aod_config_set_string`, so it no longer discards `pr_per_cycle` or other keys.
+In single mode every feature edits shared files (`BACKLOG.md`, CHANGELOG, index files) on its own branch, and each merge changes them under the next one. For several features, run `/aod.run` per feature and let each one merge before you start the next, so merges do not conflict.
 
 ---
 

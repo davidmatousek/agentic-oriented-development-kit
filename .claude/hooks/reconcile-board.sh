@@ -49,21 +49,20 @@ if [[ -z "$ISSUE_NUM" ]]; then
     exit 0
 fi
 
-# Get the current stage label for this issue
-CURRENT_LABEL=$(gh issue view "$ISSUE_NUM" --json labels --jq '.labels[].name' 2>/dev/null | grep '^stage:' | head -1) || true
+# Point every gh call below at the project's repository (not an upstream parent)
+aod_gh_resolve_repo || exit 0
 
-if [[ -z "$CURRENT_LABEL" ]]; then
+# Get the issue's first stage label and its URL in one call: "<label><TAB><url>"
+ISSUE_INFO=$(gh issue view "$ISSUE_NUM" --json labels,url \
+    --jq '[([.labels[].name | select(startswith("stage:"))][0] // ""), .url] | @tsv' 2>/dev/null) || true
+CURRENT_LABEL="${ISSUE_INFO%%$'\t'*}"
+ISSUE_URL="${ISSUE_INFO#*$'\t'}"
+
+if [[ -z "$CURRENT_LABEL" || -z "$ISSUE_URL" || "$ISSUE_URL" == "$ISSUE_INFO" ]]; then
     exit 0
 fi
 
 EXPECTED_STAGE="${CURRENT_LABEL#stage:}"
-
-# Get the issue URL
-ISSUE_URL=$(gh issue view "$ISSUE_NUM" --json url --jq '.url' 2>/dev/null) || true
-
-if [[ -z "$ISSUE_URL" ]]; then
-    exit 0
-fi
 
 # Verify board column matches — fix if not
 aod_gh_move_on_board "$ISSUE_URL" "$EXPECTED_STAGE" 2>/dev/null || true

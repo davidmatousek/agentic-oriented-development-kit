@@ -152,7 +152,7 @@ Each stage maps to a stage command, called with the Skill tool (`skill: "{name}"
 | Define | `aod.define` | `#{n} {title}` | `--autonomous #{n} {title}` |
 | Plan | `aod.plan` | `#{n} --orchestrated` | `--autonomous #{n} --orchestrated` |
 | Build | `aod.build` | `--orchestrated` | `--orchestrated --autonomous` |
-| Deliver | `aod.deliver` | `"FEATURE: {NNN} - {name}" {deliver_flags...}` | `--autonomous "FEATURE: {NNN} - {name}" {deliver_flags...}` |
+| Deliver | `aod.deliver` | `"FEATURE: {NNN} - {name}"` | `--autonomous "FEATURE: {NNN} - {name}"` |
 | Document | `aod.document` | no args | `--autonomous` |
 
 - The column is the saved mode, except where [Who Asks](#who-asks-at-define-and-plan) removes `--autonomous` from Define or Plan.
@@ -160,12 +160,11 @@ Each stage maps to a stage command, called with the Skill tool (`skill: "{name}"
 - Define passes the number before the title, because a title can itself contain `#45`. Plan passes the number so that a wrong branch is noticed.
 - After a spec finding, Define gets `--revision` (`references/governance.md`). After "Address now", the stage gets `--revision` (the same file).
 - Build on resume follows the saved mode like every other stage; `aod.build` continues from the `[X]` markers in tasks.md.
-- `{deliver_flags...}` expands the per-feature flags forwarded from `/aod.orchestrate` via the Task description (e.g. `--no-tests="<reason>"`). When `/aod.run` is invoked standalone (not via `/aod.orchestrate`), `{deliver_flags...}` is empty. See aod-orchestrate SKILL.md Step 4.7 and Step 7.1.1 step 2.5 for the upstream contract.
 
 <!-- pr_per_cycle:single -->
 #### Deliver args (single mode)
 
-When the pin is `single`, append `--orchestrated` to the Deliver args in both interactive and autonomous runs, for example `args: "--orchestrated --autonomous FEATURE: {NNN} - {feature_name} {deliver_flags...}"` (autonomous) or `args: "--orchestrated FEATURE: {NNN} - {feature_name} {deliver_flags...}"` (interactive). Deliver then never starts `/aod.document`; Document runs as its own stage and merges once through `pr-closeout.sh`. Split args are unchanged.
+When the pin is `single`, append `--orchestrated` to the Deliver args in both interactive and autonomous runs, for example `args: "--orchestrated --autonomous FEATURE: {NNN} - {feature_name}"` (autonomous) or `args: "--orchestrated FEATURE: {NNN} - {feature_name}"` (interactive). Deliver then never starts `/aod.document`; Document runs as its own stage and merges once through `pr-closeout.sh`. Split args are unchanged.
 <!-- /pr_per_cycle:single -->
 
 ### Who Asks at Define and Plan

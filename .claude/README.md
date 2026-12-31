@@ -1,13 +1,13 @@
 # Claude Agent Infrastructure
 
-This directory contains the complete agent orchestration infrastructure for {{PROJECT_NAME}}, including 13 specialized agents, 21 automation skills, 22 slash commands, and 6 design archetypes for streamlined feature development.
+This directory contains the complete agent orchestration infrastructure for {{PROJECT_NAME}}, including 13 specialized agents, 20 automation skills, 22 slash commands, and 6 design archetypes for streamlined feature development.
 
 ## Overview
 
 The infrastructure is organized into four main components:
 
 1. **Agents** (`agents/`) - 13 specialized AI agents for different development roles
-2. **Skills** (`skills/`) - 21 reusable automation capabilities
+2. **Skills** (`skills/`) - 20 reusable automation capabilities
 3. **Commands** (`commands/`) - 22 slash commands for workflow automation
 4. **Design** (`design/`) - 6 design archetypes for brand identity generation
 
@@ -74,7 +74,6 @@ Skills marked *(internal)* set `user-invocable: false`: they are hidden from the
 | **aod-run** *(internal)* | Full lifecycle orchestrator: chains all 6 stages | Invoked automatically — use `/aod.run` instead |
 | **aod-deliver** *(internal)* | Structured delivery retrospective and feature closure | Invoked automatically — use `/aod.deliver` instead |
 | **aod-status** *(internal)* | Backlog snapshot and lifecycle stage summary | Invoked automatically — use `/aod.status` instead |
-| **aod-orchestrate** | Multi-feature wave execution from blueprint output | After `/aod.blueprint`, executing features in priority waves |
 
 ### Product & Planning Skills
 
@@ -181,7 +180,6 @@ Key outputs: `specs/{NNN}-*/security-scan.md` (human-readable), `.security/scan-
 | Command | Purpose | Use Case |
 |---------|---------|----------|
 | `/aod.run` | Full lifecycle orchestrator — chains all 6 stages with governance gates | End-to-end feature development |
-| `/aod.orchestrate` | Multi-feature wave execution from blueprint output | Batch feature execution in priority waves |
 | `/execute` | Execute any task with optimal agent orchestration | General-purpose task execution |
 | `/continue` | Generate session continuation prompt | Long features spanning multiple sessions |
 
@@ -300,7 +298,7 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │   ├── ux-ui-designer.md
 │   └── security-analyst.md
 │
-├── skills/           → 21 automation capabilities
+├── skills/           → 20 automation capabilities
 │   ├── aod-blueprint/
 │   ├── aod-bugfix/
 │   ├── aod-define/
@@ -309,7 +307,6 @@ Agent(subagent_type="tester", prompt="Implement T050-T060")
 │   ├── aod-foundation/
 │   ├── aod-kickstart/
 │   ├── aod-lens/
-│   ├── aod-orchestrate/
 │   ├── aod-plan/
 │   ├── aod-run/
 │   ├── aod-score/

@@ -10,6 +10,56 @@
 
 ---
 
+## Release Notes — No orchestrator service (#216)
+
+`/aod.orchestrate` and the external orchestrator service it called are retired. `/aod.blueprint` and issue creation now need only git and GitHub. `/aod.update` brings the change. It does not edit your own files, so [two edits are yours](#files-to-edit-yourself-orchestrator).
+
+If you skipped the previous release, read the note below this one too ([A plain six-stage run](#release-notes--a-plain-six-stage-run-214)).
+
+### `/aod.orchestrate` is gone
+
+The update removes `.claude/skills/aod-orchestrate/SKILL.md`, which is listed in `.aod/retired-paths.txt`. It does so only if you never changed the file, and only after you confirm or pass `--yes`. A copy you edited stays in your project and is listed under "needs your review" as `modified` (see [Removals](#removals)): save anything you want to keep, then `git rm` it. If your installed updater predates Feature 225, run `/aod.update` twice: the first run installs the new updater, the second removes the file.
+
+To build several features, run `/aod.run` for each one.
+
+### What changes in Blueprint
+
+- `/aod.blueprint` no longer needs the orchestrator service.
+- `--demo` is gone.
+- It decides from GitHub whether this is a first run, and asks before it creates a repository.
+- It skips a story whose title already exists as an issue, open or closed. It never edits an existing issue.
+
+### Issue creation works without `AOD_REPO`
+
+The GitHub scripts now find the repository themselves. The first of these that has a value wins:
+
+1. `AOD_REPO` in the environment
+2. `AOD_REPO` in `.env`
+3. `GH_REPO`
+4. The repository of your checkout's `origin`, as `gh` reports it, if you have write access to it. It is never the `upstream` parent of a fork.
+
+Without write access the scripts stop with a message and send nothing. A clone of the public kit has the kit as its `origin`, so your ideas would otherwise be posted there as public issues. Run `make init`, point `origin` at your own repository, or set `AOD_REPO`.
+
+With neither `AOD_REPO` nor `GH_REPO` set, each process that touches GitHub makes one extra `gh repo view` call. To avoid it, set `AOD_REPO=owner/name` in `.env`. `make init` writes that line for you.
+
+**GitHub Enterprise:** `GH_REPO` in `HOST/OWNER/REPO` form is rejected, and the error names the source. Set `GH_HOST` to your host and `AOD_REPO=owner/name` instead.
+
+`create-issue.sh` also changes in two ways:
+
+- It has a new `--skip-existing` flag. When an issue with the same title exists, it changes nothing and exits 3.
+- When no repository can be determined, it exits 1 with a message that names the fix. Before, it crashed with "unbound variable".
+
+### Files to edit yourself (Orchestrator)
+
+The preview does not list your `user` files at all, so work from this table.
+
+| File | Category | What to change |
+|---|---|---|
+| `.claude/rules/commands.md` | `user` | Delete the `/aod.orchestrate` line. |
+| `.aod/config.json` | `user` | If it has a `project_id` key, written by the old orchestrate skill, you can delete that key. Nothing reads it. Keep the rest of the file. This is not the GitHub Projects board ID in `.aod/memory/github-project.json`: leave that one. |
+
+---
+
 ## Release Notes — A plain six-stage run (#214)
 
 `/aod.run` is now a plain chain of the six stage commands: Discover, Define, Plan, Build, Deliver, Document. `/aod.update` brings the new command. It does not edit your constitution or your other own files, so [some edits are yours](#files-to-edit-yourself-run).

@@ -300,7 +300,7 @@ user|specs/**
 # Per-feature pr_per_cycle mode pins (Feature 204): adopter-owned, not shipped
 user|.aod/pr-mode/**
 
-# Project settings (pr_per_cycle, deliver.*, project_id): written by the adopter
+# Project settings (pr_per_cycle, deliver.*): written by the adopter
 # and by aod_config_set_string after init, never shipped (the template ships
 # only .aod/config.json.example)
 user|.aod/config.json

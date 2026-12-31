@@ -83,7 +83,6 @@ Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define
 | `/aod.constitution` | View or update governance constitution |
 | `/aod.kickstart` | POC kickstart — generate consumer guide with seed features |
 | `/aod.blueprint` | Multi-feature story generation from consumer guide |
-| `/aod.orchestrate` | Multi-feature parallel wave execution from `/aod.blueprint` output |
 | `/aod.roadmap` | Scaffold quarterly roadmap from completed PRDs |
 | `/aod.okrs` | Scaffold OKR document with standard template |
 | `/aod.stack` | Manage stack packs (activate, remove, list, scaffold) |
@@ -102,7 +101,7 @@ Here `#21` is the GitHub Issue number that `/aod.discover` created. `/aod.define
 | Raw idea, need validation | `/aod.discover` |
 | Requirements already clear | `/aod.define` |
 | Want full automation (all six stages, Document included) | `/aod.run --autonomous` |
-| Multiple features from a blueprint | `/aod.orchestrate` |
+| Multiple features from a blueprint | `/aod.run`, once per feature |
 
 ---
 

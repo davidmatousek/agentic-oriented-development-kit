@@ -14,7 +14,7 @@
 
 You if:
 
-- Your project runs `/aod.deliver` as part of its lifecycle, interactively or via `/aod.run` / `/aod.orchestrate`.
+- Your project runs `/aod.deliver` as part of its lifecycle, interactively or via `/aod.run`.
 - You have relied on the pre-v2.x+1 soft-gate behavior where failing E2E tests produced a warning but delivery still proceeded.
 - You invoke `/aod.deliver --autonomous` from CI pipelines or batch orchestration jobs.
 - You currently pass `--require-tests` to force the hard gate explicitly.
@@ -91,7 +91,6 @@ Remove `--require-tests` from:
 
 - Shell scripts that invoke `/aod.deliver`
 - CI workflow files (`.github/workflows/*.yml`, `.gitlab-ci.yml`, etc.)
-- Blueprint YAML files' `deliver_flags` arrays (if you migrated to orchestrator-based delivery per US-3)
 - Internal runbooks and developer documentation
 - Team wiki pages describing the release process
 
